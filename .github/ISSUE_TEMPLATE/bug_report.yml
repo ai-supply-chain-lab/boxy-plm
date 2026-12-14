@@ -1,0 +1,47 @@
+name: Bug report
+description: Something in Boxy does not work as expected
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Use only fictional data in this report. Do not paste real part numbers, prices, supplier names or anything from your employer.
+        For a security problem, do not use this form. Open an issue titled "Security contact" with no details instead.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open the demo
+        2. Go to Supply plan
+        3. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Where did it happen?
+      options:
+        - Offline demo (dist/index.html)
+        - Team server (node team.mjs)
+        - Development server (npm run dev)
+        - Hosted or cloud setup
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Browser, operating system and Node version
+      placeholder: Chrome 140, macOS 26, Node 24.14
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshots or error messages
+      description: Paste console errors or attach screenshots. Remove any real data first.

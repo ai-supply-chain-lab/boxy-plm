@@ -1,0 +1,14 @@
+node_modules
+dist
+backups
+.git
+*.sqlite
+*.sqlite-*
+*.tsv
+*.png
+infra/terraform/.terraform
+infra/terraform/*.tfstate*
+infra/terraform/*.tfvars
+*.cjs
+*-check.mjs
+proof.mjs

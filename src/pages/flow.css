@@ -1,0 +1,107 @@
+.flow,
+.flowtable {
+  min-width: 0;
+  max-width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+.flowrow,
+.flowtabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 0;
+}
+.flowrow {
+  border-bottom: 1px solid var(--line);
+}
+.flow summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 10px 0;
+}
+.flowform,
+.flowtabs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(195px, 100%), 1fr));
+  align-items: end;
+  gap: 12px;
+}
+.flowform label {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.flowform :is(select, input) {
+  width: 100%;
+  min-width: 0;
+}
+.flowtable {
+  overflow: auto;
+  margin-block: 12px;
+  max-height: 440px;
+}
+.flowtable table {
+  min-width: max-content;
+  width: 100%;
+}
+.flowtable thead th {
+  position: sticky;
+  top: 0;
+  background: var(--panel);
+  z-index: 1;
+}
+.flowmark {
+  border-left: 3px solid var(--line);
+  padding-left: 8px;
+}
+.flowmark.added {
+  border-color: #359885;
+}
+.flowmark.removed {
+  border-color: #d16759;
+}
+.flowmark.changed,
+.flowmark.cost {
+  border-color: #e6ac44;
+}
+.flowtabs button {
+  display: grid;
+  text-align: left;
+  gap: 6px;
+  padding: 14px;
+  background: var(--panel);
+  color: inherit;
+  border: 1px solid var(--line);
+  height: 100%;
+}
+.flowtabs button[aria-pressed="true"] {
+  border-color: #329bb0;
+  background: color-mix(in srgb, #48b6ca 12%, var(--panel));
+  box-shadow: inset 0 -3px #329bb0;
+}
+.flowtabs strong {
+  font-size: 25px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.view-reports .pane.flow {
+  grid-column: 1/-1;
+  align-self: stretch;
+  justify-self: stretch;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.view-reports .flowtabs button {
+  min-height: 84px;
+  display: flex;
+  align-items: flex-start;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.view-reports .flowtabs button[aria-pressed="true"] {
+  border-color: #329bb0;
+  box-shadow: inset 0 -3px #329bb0;
+}

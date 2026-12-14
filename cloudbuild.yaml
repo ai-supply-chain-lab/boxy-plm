@@ -1,0 +1,57 @@
+# Boxy PLM: Cloud Build pipeline. Builds the container, stores it in Artifact
+# Registry and rolls it out to the Cloud Run service that Terraform created.
+#
+# Run it by hand (Terraform prints this command with your values filled in):
+#
+#   gcloud builds submit --config=cloudbuild.yaml \
+#     --region=YOUR_REGION \
+#     --service-account=projects/YOUR_PROJECT_ID/serviceAccounts/boxy-build@YOUR_PROJECT_ID.iam.gserviceaccount.com \
+#     --substitutions=_REGION=YOUR_REGION,_SERVICE_NAME=boxy-plm,_REPOSITORY=boxy
+#
+# Settings such as sign-in, the database and secrets belong to Terraform.
+# This pipeline only changes which image the service runs.
+
+substitutions:
+  _REGION: ''
+  _SERVICE_NAME: boxy-plm
+  _REPOSITORY: boxy
+
+steps:
+  - id: test
+    name: node:24-slim
+    entrypoint: bash
+    args: ['-c', 'npm ci --no-audit --no-fund && npm test']
+
+  - id: build
+    name: gcr.io/cloud-builders/docker
+    args:
+      - build
+      - -f
+      - infra/Dockerfile
+      - -t
+      - $_REGION-docker.pkg.dev/$PROJECT_ID/$_REPOSITORY/$_SERVICE_NAME:$BUILD_ID
+      - -t
+      - $_REGION-docker.pkg.dev/$PROJECT_ID/$_REPOSITORY/$_SERVICE_NAME:latest
+      - .
+
+  - id: push
+    name: gcr.io/cloud-builders/docker
+    args: [push, --all-tags, "$_REGION-docker.pkg.dev/$PROJECT_ID/$_REPOSITORY/$_SERVICE_NAME"]
+
+  - id: deploy
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    entrypoint: gcloud
+    args:
+      - run
+      - deploy
+      - $_SERVICE_NAME
+      - --image=$_REGION-docker.pkg.dev/$PROJECT_ID/$_REPOSITORY/$_SERVICE_NAME:$BUILD_ID
+      - --region=$_REGION
+      - --quiet
+
+images:
+  - $_REGION-docker.pkg.dev/$PROJECT_ID/$_REPOSITORY/$_SERVICE_NAME:$BUILD_ID
+  - $_REGION-docker.pkg.dev/$PROJECT_ID/$_REPOSITORY/$_SERVICE_NAME:latest
+
+options:
+  logging: CLOUD_LOGGING_ONLY

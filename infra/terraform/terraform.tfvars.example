@@ -1,0 +1,18 @@
+# Copy this file to terraform.tfvars and fill in your own values.
+# terraform.tfvars is ignored by Docker and Cloud Build uploads. Do not share it.
+
+project_id  = "YOUR_PROJECT_ID"
+region      = "YOUR_REGION" # for example us-central1 or europe-west1
+admin_email = "you@example.com"
+
+# Everyone who may reach the sign-in page. A Google group is easiest to maintain.
+members = [
+  "user:you@example.com",
+  # "group:boxy-users@example.com",
+  # "domain:example.com",
+]
+
+# Optional extras
+# allowed_domain = "example.com"
+# db_tier        = "db-g1-small"
+# min_instances  = 1

@@ -1,0 +1,153 @@
+.horizon {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.hz-tabs,
+.hz-head,
+.hz-controls,
+.hz-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.hz-tabs {
+  margin: 16px 0;
+}
+.hz-head {
+  justify-content: space-between;
+}
+.horizon :is(p, h2, h3) {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.horizon p,
+.hz-controls span,
+.hz-impact span {
+  font-size: 13px;
+  color: var(--muted);
+}
+.horizon details {
+  background: var(--soft);
+  border-radius: 10px;
+  padding: 12px 14px;
+}
+.horizon summary {
+  font-weight: 600;
+  cursor: pointer;
+}
+.horizon details p {
+  margin: 10px 0;
+  line-height: 1.6;
+}
+.hz-controls {
+  align-items: end;
+}
+.hz-controls label {
+  display: grid;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  max-width: 100%;
+}
+.horizon :is(input, select) {
+  max-width: 100%;
+  min-width: 0;
+  width: auto;
+}
+.hz-actions,
+.hz-controls,
+.hz-head > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.hz-actions label {
+  cursor: pointer;
+}
+.horizon input[hidden] {
+  display: none;
+}
+.hz-impact {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(270px, 100%), 1fr));
+}
+.hz-impact button {
+  height: auto;
+  display: grid;
+  white-space: normal;
+  text-align: left;
+  background: var(--panel);
+  padding: 16px;
+  border: 1px solid var(--hair);
+  border-radius: 10px;
+  color: var(--ink);
+  gap: 5px;
+  justify-content: start;
+}
+.hz-impact b {
+  font-size: 18px;
+  margin-top: 6px;
+}
+.hz-scroll {
+  max-height: 350px;
+  overflow: auto;
+  border: 1px solid var(--hair);
+  border-radius: 10px;
+}
+.hz-scroll table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.hz-scroll :is(th, td) {
+  background: var(--panel);
+  text-align: right;
+  white-space: nowrap;
+  padding: 9px 12px;
+  font-size: 13px;
+  border-bottom: 1px solid var(--hair);
+  min-width: 86px;
+}
+.hz-scroll th {
+  position: sticky;
+  left: 0;
+  text-align: left;
+  z-index: 1;
+  background: var(--soft);
+}
+.hz-scroll thead th {
+  top: 0;
+  z-index: 2;
+  text-align: right;
+}
+.hz-scroll thead th:first-child {
+  z-index: 3;
+  text-align: left;
+}
+.hz-scroll button {
+  padding: 0;
+  height: auto;
+  background: none;
+  box-shadow: none;
+  color: inherit;
+  border: none;
+}
+.hz-scroll tr[aria-selected="true"] th {
+  box-shadow: inset 4px 0 var(--chart-cyan);
+}
+.hz-scroll td.hz-gap,
+.horizon .hz-note {
+  background: color-mix(in srgb, #dc9627 15%, var(--panel));
+  color: var(--ink);
+  font-weight: 600;
+}
+.horizon .hz-note,
+.horizon p[role="alert"] {
+  padding: 11px 14px;
+  border-left: 3px solid #cc8b26;
+  border-radius: 4px;
+}

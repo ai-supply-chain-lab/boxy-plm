@@ -1,0 +1,103 @@
+/* Guided story: invitation on Overview and the bar that follows the reader. */
+.story-invite {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 8px 0 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-left: 4px solid #e9b949;
+  border-radius: 12px;
+  background: var(--panel);
+}
+.story-invite > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.story-invite span { color: var(--muted); font-size: 14px; }
+.story-invite button { flex: none; }
+.story-invite .ghost { min-height: 36px; padding: 6px 8px; }
+
+.story-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  z-index: 40;
+  width: min(720px, calc(100vw - 24px));
+  padding: 12px 16px 14px;
+  border-radius: 14px;
+  background: #19212b;
+  color: #f3f1ea;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.35);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.story-bar p { margin: 4px 0 0; color: #f3f1ea; }
+.story-bar .story-why { color: #b9c2cc; font-size: 13px; }
+.story-bar .story-why b { color: #ffd06b; font-weight: 600; }
+.story-head { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
+.story-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #ffd06b;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.story-dots { display: flex; gap: 4px; flex: 1; }
+.story-dots i { height: 4px; flex: 1; max-width: 36px; border-radius: 2px; background: #3a4654; }
+.story-dots i.done { background: #7fcf9f; }
+.story-dots i.now { background: #ffd06b; }
+.story-tools { margin-left: auto; display: flex; gap: 2px; }
+.story-bar .ghost {
+  min-height: 28px;
+  padding: 4px 6px;
+  border-color: transparent;
+  background: transparent;
+  color: #b9c2cc;
+}
+.story-bar .ghost:hover { color: #fff; background: #2a3441; }
+.story-title { display: block; font-size: 16px; }
+.story-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 10px; }
+.story-who, .story-wait { color: #b9c2cc; font-size: 13px; }
+.story-who { margin-right: auto; }
+.story-bar .story-actions button {
+  min-height: 36px;
+  padding: 6px 14px;
+  border-color: #56616e;
+  background: transparent;
+  color: #f3f1ea;
+}
+.story-bar .story-actions button.go { background: #ffd06b; border-color: #ffd06b; color: #19212b; font-weight: 600; }
+.story-bar.done { border: 1px solid #7fcf9f; }
+.story-bar.done .story-count { color: #7fcf9f; }
+
+.story-pill {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  z-index: 40;
+  min-height: 36px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border-color: #19212b;
+  background: #19212b;
+  color: #ffd06b;
+  font-weight: 600;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+}
+
+/* Keep the last rows of a page clear of the bar. */
+body.story-on main { padding-bottom: 220px; }
+
+@media (max-width: 640px) {
+  .story-invite { flex-wrap: wrap; }
+  .story-bar { bottom: 8px; padding: 10px 12px 12px; }
+  .story-dots { display: none; }
+  .story-who { flex-basis: 100%; }
+}
+@media print { .story-bar, .story-pill, .story-invite { display: none; } }
+/* The bar sits where confirmations normally appear, so they move to the top. */
+body.story-on .toast { bottom: auto; top: 84px; }

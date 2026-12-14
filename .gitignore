@@ -1,0 +1,30 @@
+# Dependencies and build output
+node_modules/
+dist/
+
+# Local team server data: database, sign-in codes, backups
+*.sqlite
+*.sqlite-*
+access-codes.tsv
+test-codes.tsv
+backups/
+
+# Secrets and cloud state
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+infra/terraform/.terraform/
+infra/terraform/*.tfstate*
+infra/terraform/*.tfvars
+!infra/terraform/terraform.tfvars.example
+
+# Screenshots written by the check scripts
+/*.png
+
+# Archives, logs and OS files
+*.tgz
+*.zip
+*.log
+.DS_Store

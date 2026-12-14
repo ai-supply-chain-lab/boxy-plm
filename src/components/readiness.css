@@ -1,0 +1,15 @@
+.reviewPanel[data-slot=card]{padding:18px 20px;gap:12px;margin:16px 0;min-width:0;overflow-wrap:anywhere;background:var(--panel);border:1px solid var(--hair);box-shadow:none}
+.reviewPanel :is(h2,p){margin:0}
+.reviewPanel p,.reviewLine span{color:var(--muted)}
+.reviewLine{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;min-width:0}
+.reviewLine>strong,.reviewLine>h2{flex:1 1 175px}
+.reviewPanel details>.reviewLine{border-top:1px solid var(--hair);padding:9px 0}
+.reviewPanel summary,.quickLinks summary{cursor:pointer;font-size:13px;font-weight:600}
+.quickLinks{margin:14px 0}
+.quickLinks details[open]{flex-basis:100%}
+.quickLinks details .reviewLine{padding:12px 0}
+.horizons{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(175px,100%),1fr));gap:16px}
+.horizons a{background:var(--soft);padding:12px;border-radius:8px;color:var(--ink);font-size:13px}
+.horizons b{font-size:21px;font-variant-numeric:tabular-nums}
+.reviewPanel progress{accent-color:var(--chart-cyan);max-width:100%;height:7px}
+.horizons progress{display:block;width:100%;margin-top:8px}

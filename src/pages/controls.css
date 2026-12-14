@@ -1,0 +1,142 @@
+.lab .inline {
+  align-items: center;
+  gap: 10px;
+  margin-block: 9px;
+}
+.labform,
+.labstats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+.labform label,
+.lab form label {
+  display: grid;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 550;
+}
+.labform input,
+.labform select {
+  width: 100%;
+}
+.labform .wide {
+  grid-column: 1/-1;
+  margin: 0;
+  color: var(--muted);
+}
+.labform .span2 {
+  grid-column: span 2;
+}
+.labstats > div {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+}
+.labstats strong {
+  font-size: clamp(19px, 1.8vw, 29px);
+  letter-spacing: -0.05em;
+  overflow-wrap: anywhere;
+}
+.labstats small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.workrow {
+  border-top: 1px solid var(--hair);
+  padding: 12px 0;
+  overflow-wrap: anywhere;
+}
+.workrow > summary {
+  display: grid;
+  grid-template-columns: 100px 2fr 1fr 1fr 104px;
+  align-items: center;
+  gap: 12px;
+}
+.workrow .stamp {
+  justify-self: start;
+}
+.workrow > div {
+  background: var(--soft);
+  padding: 14px;
+  border-radius: 10px;
+  margin-top: 12px;
+}
+.timelineRow {
+  display: grid;
+  grid-template-columns: 35% 1fr;
+  gap: 16px;
+  margin: 10px 0;
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+.timelineRow > div {
+  background: var(--soft);
+}
+.timelineRow i {
+  display: block;
+  height: 12px;
+  border-radius: 4px;
+  min-width: 3px;
+}
+.worksheet {
+  max-height: 60vh;
+}
+.worksheet th,
+.worksheet td {
+  white-space: nowrap;
+  text-align: right;
+}
+.worksheet :is(th, td):first-child {
+  position: sticky;
+  left: 0;
+  background: var(--panel);
+  z-index: 1;
+}
+.worksheet th:first-child {
+  z-index: 3;
+}
+.worksheet input {
+  width: 88px;
+  text-align: right;
+}
+.worksheet input:invalid {
+  border: 2px solid var(--bad);
+}
+.worksheet th {
+  resize: horizontal;
+  overflow: auto;
+  min-width: 85px;
+}
+.lab .inline input {
+  max-width: 100%;
+}
+@media (max-width: 950px) {
+  .labform,
+  .labstats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .workrow > summary {
+    grid-template-columns: 1fr 2fr;
+  }
+}
+@media (max-width: 550px) {
+  .labform {
+    grid-template-columns: 1fr;
+  }
+  .labform .span2 {
+    grid-column: 1;
+  }
+  .lab .inline {
+    flex-wrap: wrap;
+  }
+  .labstats strong {
+    font-size: 17px;
+  }
+  .labstats {
+    gap: 12px;
+  }
+  .lab .inline input {
+    width: 100%;
+  }
+}
