@@ -113,6 +113,19 @@ describe("financial ECO gate", () => {
     expect(st.valid).toBe(false);
     expect(st.reason).toMatch(/edited after sign-off/);
   });
+  it("voids the sign-off when new purchases grow after signing", () => {
+    let { s, ecoId } = swapEco();
+    s = approveAll(s, ecoId);
+    s = run(as(s, "u3"), "operation", { kind: "financeSign", id: ecoId, fields: { note: "ok" } }).state;
+    const signed = changeById(s, ecoId).finance.totals.newBuys;
+    for (const p of s.buildPlan)
+      s = run(as(s, "u3"), "setBuildQty", { itemId: p.itemId, qty: p.qty * 10 }).state;
+    expect(assess(s, ecoId).totals.newBuys).toBeGreaterThan(signed * 1.1 + 1000);
+    const st = financeState(s, changeById(s, ecoId));
+    expect(st.valid).toBe(false);
+    expect(st.reason).toMatch(/purchases/);
+    expect(apply(as(s, "u1"), "releaseChange", { changeId: ecoId }).error).toMatch(/financial gate/);
+  });
   it("shows savings beside the gate without letting them unblock it", () => {
     const { s, ecoId } = swapEco();
     const a = assess(s, ecoId);

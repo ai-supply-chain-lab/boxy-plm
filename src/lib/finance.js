@@ -140,6 +140,9 @@ export function financeState(s, c, a = assess(s, c.id)) {
   else if (signed.totals && t.exposure > signed.totals.exposure * 1.1 + 1000)
     reason =
       "Exposure has grown more than 10% since sign-off because stock or orders moved. Sign again.";
+  else if (signed.totals && t.newBuys > signed.totals.newBuys * 1.1 + 1000)
+    reason =
+      "New purchases have grown more than 10% since sign-off because the build plan or stock moved. Sign again.";
   return {
     required,
     signed,
