@@ -4,6 +4,7 @@ import { Button } from "../components/kit/button";
 import { Compare } from "./Flow.jsx";
 import { upload, ReplaceFile, VersionHistory, FileLink } from "./Workspace.jsx";
 import { useState } from "react";
+import { TitleBlock, RevBubble } from "../components/TitleBlock.jsx";
 import { DataTable } from "../components/DataTable.jsx";
 import { useStore } from "../lib/store.jsx";
 import {
@@ -44,6 +45,7 @@ import {
   isPurchased,
   sourcingFlags,
   changesForItem,
+  changeById,
   diffBom,
   diffAttrs,
   lineWarning,
@@ -145,51 +147,80 @@ export default function ItemDetail({ id }) {
 
   return (
     <>
-      <div className="page-head item-head">
-        <div>
-          <p className="crumb">
-            <Link to="items">Items</Link> / {item.category}
-          </p>
-          <h1>
-            <span className="pn-big">{item.number}</span> {rev.description}
-          </h1>
-          <div className="meta">
-            <label className="revpick">
-              Viewing revision
-              <select
-                value={rev.id}
-                onChange={(e) => setViewRevId(e.target.value)}
-                aria-label="Revision"
-              >
-                {allRevs.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.rev} · {r.status}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <Status value={rev.status} />
-            <Lifecycle value={rev.lifecycle} />
-            <span className="muted">Owner {item.owner}</span>
-            <Flags flags={flags} />
-          </div>
-        </div>
-        <div className="actions">
-          <Link to={`bom-${id}`} className="ghost btnlike">
-            BOM explorer
-          </Link>
-          {user.role !== "Viewer" && (
-            <Button
-              onClick={() => {
-                sessionStorage.setItem("plm-new-affected", id);
-                go("new-ecr");
-              }}
-            >
-              Raise ECR
-            </Button>
-          )}
-        </div>
-      </div>
+      <p className="crumb tb-crumb">
+        <Link to="items">Items</Link> / {item.category}
+      </p>
+      <TitleBlock
+        label="Part title block"
+        revLabel={<Term k="Rev">Rev</Term>}
+        rev={<RevBubble letter={rev.rev} pending={isUnreleased(rev)} />}
+        cells={[
+          {
+            key: "d",
+            label: "Description",
+            kind: "big",
+            children: <h1>{rev.description}</h1>,
+          },
+          {
+            key: "pn",
+            label: "Part number",
+            kind: "code",
+            children: <span className="pn-big">{item.number}</span>,
+          },
+          {
+            key: "lc",
+            label: <Term k="Lifecycle">Lifecycle</Term>,
+            children: (
+              <span className="tb-chips">
+                <Lifecycle value={rev.lifecycle} />
+                <Flags flags={flags} />
+              </span>
+            ),
+          },
+          { key: "cat", label: "Category", children: item.category },
+          { key: "own", label: "Owner", children: item.owner },
+        ]}
+        bar={
+          <>
+            <div className="tb-bar-left">
+              <label className="revpick">
+                Viewing revision
+                <select
+                  value={rev.id}
+                  onChange={(e) => setViewRevId(e.target.value)}
+                  aria-label="Revision"
+                >
+                  {allRevs.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.rev} · {r.status}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <Status value={rev.status} />
+            </div>
+            <div className="tb-bar-actions">
+              <Link to={`bom-${id}`} className="tb-quiet">
+                BOM explorer
+              </Link>
+              {user.role !== "Viewer" && (
+                <Button
+                  variant="outline"
+                  className={bannerHasPrimary(rev, pend, user) ? "tb-quiet" : "tb-primary"}
+                  onClick={() => {
+                    sessionStorage.setItem("plm-new-affected", id);
+                    go("new-ecr");
+                  }}
+                >
+                  Raise ECR
+                </Button>
+              )}
+            </div>
+          </>
+        }
+      >
+        <RevBanner rev={rev} pend={pend} itemId={id} onView={setViewRevId} />
+      </TitleBlock>
 
       <PageIntro
         id="item"
@@ -206,8 +237,6 @@ export default function ItemDetail({ id }) {
           "Raise a change request (ECR) if you think something is wrong.",
         ]}
       />
-
-      <RevBanner rev={rev} pend={pend} itemId={id} onView={setViewRevId} />
 
       <PlanningStrip
         item={item}
@@ -495,6 +524,17 @@ function SupplyTab({ item }) {
   );
 }
 
+/** Not released yet: pending in an ECO, or a working draft. Drawn with a dashed circle. */
+const isUnreleased = (r) => r.status === "Pending" || r.status === "Working";
+
+/** True when the lock bar under the title block carries the page's amber action. */
+function bannerHasPrimary(rev, pend, user) {
+  if (rev.status === "Pending") return true;
+  if (rev.status === "Released" && !pend) return canEdit(user);
+  if (rev.status === "Working") return canEdit(user);
+  return false;
+}
+
 function RevBanner({ rev, pend, itemId, onView }) {
   const { user } = useStore();
   const startEco = () => {
@@ -510,7 +550,7 @@ function RevBanner({ rev, pend, itemId, onView }) {
           <ChangeLink id={pend.ecoId} />. Rev {rev.rev} stays in use until that
           change is released.
         </div>
-        <Button variant="outline" className="ghost" onClick={() => onView(pend.id)}>
+        <Button variant="outline" className="tb-quiet" onClick={() => onView(pend.id)}>
           View pending Rev {pend.rev}
         </Button>
       </div>
@@ -525,7 +565,7 @@ function RevBanner({ rev, pend, itemId, onView }) {
           {String.fromCharCode(rev.rev.charCodeAt(0) + 1)} for you to edit.
         </div>
         {canEdit(user) && (
-          <Button variant="outline" className="ghost" onClick={startEco}>
+          <Button variant="outline" className="tb-primary" onClick={startEco}>
             Start an ECO for this part
           </Button>
         )}
@@ -541,7 +581,7 @@ function RevBanner({ rev, pend, itemId, onView }) {
           until that ECO is released.
           {!canEdit(user) && " Switch to an Engineer to edit."}
         </div>
-        <Link to={`change-${rev.ecoId}`} className="btn">
+        <Link to={`change-${rev.ecoId}`} className="btn tb-primary">
           Back to {rev.ecoId}
         </Link>
       </div>
@@ -555,7 +595,7 @@ function RevBanner({ rev, pend, itemId, onView }) {
           edit it freely. To make it official, add it to an ECO.
         </div>
         {canEdit(user) && (
-          <Button variant="outline" className="ghost" onClick={startEco}>
+          <Button variant="outline" className="tb-primary" onClick={startEco}>
             Release it through an ECO
           </Button>
         )}
@@ -1412,6 +1452,46 @@ function ChangesTab({ changes, itemId }) {
   );
 }
 
+function approvedBy(s, r) {
+  const c = changeById(s, r.ecoId);
+  const names = (c?.approvals || [])
+    .filter((a) => a.decision === "Approved" && a.by)
+    .map((a) => a.by);
+  if (names.length)
+    return [...new Set(names)].join(", ") + (isUnreleased(r) ? " (so far)" : "");
+  return r.releasedBy || (isUnreleased(r) ? "Not yet approved" : "");
+}
+
+function RevChange({ s, r, first }) {
+  const c = changeById(s, r.ecoId);
+  if (!r.ecoId)
+    return (
+      <span className="rb-what">
+        {r.status === "Working"
+          ? "New part, working draft"
+          : first
+            ? "First release"
+            : "No change order on record"}
+        <span className="muted">Lifecycle {r.lifecycle}</span>
+      </span>
+    );
+  return (
+    <span className="rb-what">
+      <span>
+        <ChangeLink id={r.ecoId} /> {c?.title}
+      </span>
+      <span className="muted">Lifecycle {r.lifecycle}</span>
+    </span>
+  );
+}
+
+function RevEffective({ s, r }) {
+  if (r.releasedAt) return shortDate(r.releasedAt);
+  const eff = changeById(s, r.ecoId)?.effectiveDate;
+  if (eff) return <span className="muted">Planned {shortDate(eff + "T12:00:00")}</span>;
+  return <span className="muted">Not released</span>;
+}
+
 function History({ item, revs }) {
   const { s } = useStore();
   const [a, setA] = useState(revs[1]?.id || revs[0]?.id);
@@ -1430,16 +1510,46 @@ function History({ item, revs }) {
     <>
       <DataTable
         inline
+        toolbar={false}
         label="Revision history"
         data={revs}
         getRowId={(r) => r.id}
+        rowProps={(r) => (isUnreleased(r) ? { className: "rb-pend" } : {})}
         columns={[
-          { id: "rev", header: "Rev", size: 70, accessorFn: (r) => r.rev, cell: ({ getValue }) => <b>{getValue()}</b> },
-          { id: "st", header: "Status", size: 120, accessorFn: (r) => r.status, cell: ({ row }) => <Status value={row.original.status} /> },
-          { id: "lc", header: "Lifecycle", size: 130, accessorFn: (r) => r.lifecycle, cell: ({ row }) => <Lifecycle value={row.original.lifecycle} /> },
-          { id: "rel", header: "Released", size: 120, accessorFn: (r) => r.releasedAt || "", cell: ({ row }) => shortDate(row.original.releasedAt) },
-          { id: "by", header: "By", size: 140, accessorFn: (r) => r.releasedBy || "" },
-          { id: "eco", header: "Change", size: 110, accessorFn: (r) => r.ecoId || "", cell: ({ row }) => (row.original.ecoId ? <ChangeLink id={row.original.ecoId} /> : "") },
+          {
+            id: "rev",
+            header: "Rev",
+            size: 150,
+            accessorFn: (r) => r.rev,
+            cell: ({ row }) => (
+              <span className="rb-rev">
+                <RevBubble letter={row.original.rev} pending={isUnreleased(row.original)} size="sm" />
+                <Status value={row.original.status} />
+              </span>
+            ),
+          },
+          {
+            id: "what",
+            header: "What changed",
+            size: 340,
+            accessorFn: (r) => changeById(s, r.ecoId)?.title || "",
+            cell: ({ row }) => (
+              <RevChange s={s} r={row.original} first={row.original.id === revs[revs.length - 1]?.id} />
+            ),
+          },
+          {
+            id: "eff",
+            header: "Effective",
+            size: 130,
+            accessorFn: (r) => r.releasedAt || changeById(s, r.ecoId)?.effectiveDate || "",
+            cell: ({ row }) => <RevEffective s={s} r={row.original} />,
+          },
+          {
+            id: "by",
+            header: "Approved by",
+            size: 200,
+            accessorFn: (r) => approvedBy(s, r),
+          },
         ]}
       />
       {revs.length > 1 && (

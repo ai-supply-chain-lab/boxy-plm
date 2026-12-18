@@ -1,6 +1,6 @@
 import {Button} from "../components/kit/button"
 import { Card } from "../components/kit/card";
-import { Pie, PieChart, ResponsiveContainer } from "recharts";
+import { Pie } from "../components/Pie.jsx";
 import { useState } from "react";
 import { X, ArrowRight } from "lucide-react";
 const dollars = (n) =>
@@ -201,30 +201,27 @@ export function SpendCharts({ rows, deadline }) {
         </div>
         <p>Estimated purchases across all builds</p>
         <div className="supplierchart">
-          <div
-            className="kit-donut"
-            aria-label="Supplier share of planned spend"
-          >
-            <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-              <PieChart>
-                <Pie
-                  data={slices}
-                  nameKey="key"
-                  dataKey="value"
-                  innerRadius="70%"
-                  outerRadius="96%"
-                  cornerRadius={3}
-                  paddingAngle={2}
-                  startAngle={90}
-                  endAngle={-270}
-                  stroke="none"
-                  isAnimationActive={false}
-                  onMouseEnter={(_, i) => setHover(slices[i]?.key)}
-                  onMouseLeave={() => setHover(null)}
-                  onClick={(_, i) => slices[i] && pick("vendor", slices[i].key)}
-                />
-              </PieChart>
-            </ResponsiveContainer>
+          <div className="kit-donut">
+            <Pie
+              data={slices}
+              activeKey={active?.key}
+              label={
+                "Supplier share of planned spend: " +
+                slices
+                  .map(
+                    (g) =>
+                      g.key +
+                      " " +
+                      Math.round((100 * g.value) / total) +
+                      "% (" +
+                      dollars(g.value) +
+                      ")",
+                  )
+                  .join(", ")
+              }
+              onHover={setHover}
+              onPick={(key) => pick("vendor", key)}
+            />
             <div className="share-value">
               <strong>
                 {active

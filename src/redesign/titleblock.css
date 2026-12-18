@@ -1,0 +1,295 @@
+/* Lattice redesign: titleblock (owned by one agent; loaded after polish.css) */
+/* Engineering-drawing title block on the part and change pages. Tokens only. */
+
+.studio .main .tb-crumb,
+.tb-crumb {
+  margin: 0 0 8px;
+}
+
+.tb-wrap {
+  margin: 0 0 18px;
+  color: var(--ink);
+}
+
+/* grid: inner 1px rules come from the 1px gap over an ink background */
+.tb-wrap .tb {
+  display: grid;
+  grid-template-columns: minmax(0, 2.2fr) repeat(4, minmax(0, 1fr)) 96px;
+  gap: 1px;
+  background: var(--ink);
+  border: 2px solid var(--ink);
+  border-radius: 0;
+}
+.tb-wrap .tb-cell {
+  background: var(--panel);
+  padding: 8px 12px 10px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.tb-wrap .tb-label {
+  display: block;
+  font-size: 12px;
+  line-height: 1.3;
+  color: var(--ink2);
+  font-weight: 500;
+}
+.tb-wrap .tb-value {
+  font-size: 14px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.tb-wrap .tb-sub {
+  display: block;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* description / title: large, condensed */
+.studio .main .tb-wrap .tb-big h1,
+.tb-wrap .tb-big h1 {
+  margin: 0;
+  font-family: var(--head);
+  font-size: clamp(22px, 2.4vw, 30px);
+  line-height: 1.1;
+  font-weight: 700;
+  font-variation-settings: var(--font-cond, normal);
+  font-stretch: 85%;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+/* part number / change id */
+.studio .main .tb-wrap .tb-code .pn-big,
+.tb-wrap .tb-code .pn-big {
+  font-family: var(--code);
+  font-weight: 600;
+  font-size: clamp(17px, 1.6vw, 22px);
+  line-height: 1.2;
+  letter-spacing: 0;
+  margin: 0;
+  color: var(--ink);
+}
+
+.tb-wrap .tb-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+.tb-wrap .tb-chips .flags {
+  display: contents;
+}
+.tb-wrap .tb-chips .badge,
+.tb-wrap .tb-chips .flag {
+  font-size: 12px;
+  border-radius: var(--radius-chip, 999px);
+}
+
+/* revision cell: heavier left rule (1px gap + 1px inset = 2px) */
+.tb-wrap .tb-rev {
+  box-shadow: inset 1px 0 0 var(--ink);
+  align-items: center;
+  text-align: center;
+}
+.tb-wrap .tb-rev-body {
+  flex: 1;
+  display: grid;
+  place-items: center;
+}
+.tb-wrap .tb-revs {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 4px;
+}
+.tb-wrap .tb-more {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink2);
+}
+.tb-wrap .tb-kind {
+  font-family: var(--head);
+  font-weight: 700;
+  font-size: 24px;
+  font-variation-settings: var(--font-cond, normal);
+}
+
+/* the circled revision letter */
+.rev-bub {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  color: var(--ink);
+  font-family: var(--head);
+  font-weight: 700;
+  font-variation-settings: var(--font-cond, normal);
+  line-height: 1;
+  background: var(--panel);
+}
+.rev-bub.is-pending {
+  border-style: dashed;
+}
+.rev-bub-lg {
+  width: 58px;
+  height: 58px;
+  font-size: 30px;
+}
+.rev-bub-md {
+  width: 36px;
+  height: 36px;
+  font-size: 18px;
+}
+.rev-bub-sm {
+  width: 28px;
+  height: 28px;
+  font-size: 14px;
+  border-width: 1.5px;
+}
+
+/* row of controls inside the block */
+.tb-wrap .tb-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px 16px;
+  padding: 8px 12px;
+  background: var(--panel);
+  border: 2px solid var(--ink);
+  border-top: 1px solid var(--ink);
+  margin-top: -1px;
+}
+.tb-wrap .tb-bar-left,
+.tb-wrap .tb-bar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.tb-wrap .tb-bar-actions {
+  margin-left: auto;
+}
+.tb-wrap .revpick select {
+  min-height: 32px;
+  border-radius: var(--radius-control, 2px);
+}
+
+/* one amber primary, quiet everything else */
+.studio .main .tb-wrap .tb-primary,
+.studio .main .tb-wrap a.btn.tb-primary,
+.tb-wrap .tb-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 0 16px;
+  background: var(--signal);
+  color: var(--signal-ink);
+  border: 1px solid var(--signal-border);
+  border-radius: var(--radius-button, 6px);
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: none;
+}
+.studio .main .tb-wrap .tb-primary:hover:not(:disabled),
+.tb-wrap .tb-primary:hover:not(:disabled) {
+  background: var(--signal-hover);
+  color: var(--signal-ink);
+}
+.studio .main .tb-wrap .tb-quiet,
+.studio .main .tb-wrap a.btn.tb-quiet,
+.tb-wrap .tb-quiet {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 0 14px;
+  background: transparent;
+  color: var(--ink);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-button, 6px);
+  font-weight: 600;
+  text-decoration: none;
+  box-shadow: none;
+}
+.studio .main .tb-wrap .tb-quiet:hover,
+.tb-wrap .tb-quiet:hover {
+  background: var(--highlight);
+  color: var(--ink);
+}
+@media (pointer: coarse) {
+  .tb-wrap .tb-primary,
+  .tb-wrap .tb-quiet,
+  .tb-wrap .revpick select,
+  .tb-wrap .tb-attach button {
+    min-height: 44px;
+  }
+}
+
+/* message attached under the block: same 2px border, no top border, no gap */
+.studio .main .tb-wrap .tb-attach > .banner,
+.studio .main .tb-wrap .tb-attach > .nextstep,
+.tb-wrap .tb-attach > .banner,
+.tb-wrap .tb-attach > .nextstep {
+  margin: 0;
+  border: 2px solid var(--ink);
+  border-top: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.tb-wrap .tb-attach > .banner {
+  padding: 12px 14px;
+  gap: 14px;
+}
+.tb-wrap .tb-attach > .banner.quiet {
+  background: var(--panel);
+}
+.tb-wrap .tb-attach > .banner > .icon {
+  color: var(--ink2);
+}
+
+/* revision block (History tab) */
+.rb-rev {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.rb-what {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.rb-what .muted {
+  font-size: 13px;
+}
+.studio .main .dt tr.rb-pend > td,
+.dt tr.rb-pend > td {
+  background: var(--warn-bg);
+}
+
+/* mobile: two columns plus the revision cell */
+@media (max-width: 860px) {
+  .tb-wrap .tb {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) 80px;
+  }
+  .tb-wrap .tb-cell:first-child {
+    grid-column: 1 / -1;
+  }
+  .tb-wrap .tb-rev {
+    grid-column: 3;
+    grid-row: 2 / span 2;
+  }
+  .tb-wrap .tb-bar-actions {
+    margin-left: 0;
+  }
+  .rev-bub-lg {
+    width: 50px;
+    height: 50px;
+    font-size: 26px;
+  }
+}

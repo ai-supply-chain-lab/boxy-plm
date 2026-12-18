@@ -9,6 +9,10 @@ import "./studio.css";
 import "@xyflow/react/dist/style.css";
 import "./kit.css";
 import "./polish.css";
+import "./redesign/overview.css";
+import "./redesign/titleblock.css";
+import "./redesign/table.css";
+import "./redesign/charts.css";
 
 createRoot(document.getElementById("root")).render(
   <StoreProvider>

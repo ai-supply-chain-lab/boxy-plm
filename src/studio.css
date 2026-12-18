@@ -17,7 +17,7 @@ body {
   width: clamp(122px, 13vw, 218px);
   min-width: 86px;
   flex: 0 1 auto;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
 }
 .mast .topnav {
   margin-left: 6px;
@@ -34,7 +34,7 @@ body {
   font-family: inherit;
   font-size: 13px;
   font-weight: 600;
-  border-radius: 8px;
+  border-radius: var(--radius-button);
 }
 .mast .asklink:hover {
   background: var(--active);
@@ -68,7 +68,7 @@ body {
 }
 .studio
   :is(button, a, input, select, summary, textarea, [tabindex]):focus-visible {
-  outline: 3px solid var(--chart-cyan);
+  outline: 3px solid var(--signal);
   outline-offset: 2px;
 }
 .studio :is(#approvals, #affected-items, #eco-money, .worklist) {
@@ -143,7 +143,7 @@ body {
   background: #ffffff25;
 }
 .studio .deskhead:not(.minimal) :focus-visible {
-  outline-color: #ffd266;
+  outline-color: var(--signal);
 }
 .studio .deskhead:not(.minimal) .togglecover {
   top: 14px;
@@ -240,7 +240,7 @@ body {
   background: light-dark(#fff0ed, #472928);
   color: light-dark(#a93320, #ffb4a1);
   border: 1px solid light-dark(#ffd7cd, #6a3835);
-  border-radius: 24px;
+  border-radius: var(--radius-button);
   padding: 4px 9px;
   gap: 5px;
   font-family: inherit;
@@ -342,18 +342,18 @@ body {
   padding: 12px;
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius);
   gap: 10px;
 }
 .studio .filters :is(input, select) {
   border-color: light-dark(#abbcc7, #637a87);
   min-height: 38px;
-  border-radius: 7px;
+  border-radius: var(--radius-control);
 }
 .studio .main .planstrip {
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--radius);
   padding: 16px 18px;
 }
 .studio .main .planstrip dl {
@@ -612,7 +612,7 @@ body {
 .studio .main .library-tools {
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 12px 12px 0 0;
+  border-radius: var(--radius-table) var(--radius-table) 0 0;
 }
 .studio .main .library-tools .filters {
   border: none;
@@ -622,7 +622,7 @@ body {
 }
 .studio .main .library-tools + .card.flush {
   margin-top: 0;
-  border-radius: 0 0 12px 12px;
+  border-radius: 0 0 var(--radius-table) var(--radius-table);
   border-top: 0;
 }
 .library-risks {
@@ -649,7 +649,7 @@ body {
   font-weight: 620;
   background: var(--soft);
   padding: 2px 6px;
-  border-radius: 5px;
+  border-radius: var(--radius-chip);
 }
 .library-risks [aria-pressed="true"] span {
   background: var(--active);

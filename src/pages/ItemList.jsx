@@ -55,7 +55,8 @@ const columns = [
     id: "description",
     header: "Description",
     accessorFn: (x) => x.r.description,
-    size: 220,
+    size: 260,
+    meta: { truncate: true },
   },
   { id: "category", header: "Category", accessorFn: (x) => x.i.category, size: 120 },
   {

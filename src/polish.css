@@ -1,44 +1,64 @@
-/* Boxy PLM — Precision Industrial visual hierarchy, domain identity & workbench upgrades */
+/* Boxy PLM: ruled sheets, condensed headings, one amber action per screen */
 
-/* 1. Typography, surfaces & dark-mode elevation */
+/* 0. Global type and focus (tokens in tokens.css) */
+body {
+  font-variation-settings: var(--font-body);
+}
+/* Headings and key figures: Archivo condensed, bold */
+h1,
+h2,
+.kpi strong,
+.amount strong,
+.buybox b,
+.glance b,
+.learn-total b,
+.sim-stat strong {
+  font-weight: 700;
+  font-variation-settings: var(--font-cond);
+  font-variant-numeric: tabular-nums;
+}
+/* One focus ring everywhere: amber, 3px, 2px off the element.
+   The 2px ink ring underneath keeps it above 3:1 on white, where amber alone is 1.9:1. */
+:focus-visible {
+  outline: 3px solid var(--signal);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--ink);
+}
+
+/* 1. Typography and surfaces */
 .studio h1 {
   font-size: clamp(24px, 2vw, 30px);
-  line-height: 1.2;
-  font-weight: 660;
-  letter-spacing: -0.035em;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
   color: var(--ink);
 }
 .studio h2,
 .studio .sectiontitle h2 {
-  font-size: 17px;
-  line-height: 1.3;
-  font-weight: 650;
-  letter-spacing: -0.02em;
+  font-size: 18px;
+  line-height: 1.25;
+  letter-spacing: -0.005em;
   color: var(--ink);
 }
-.studio .main .surface,
+/* Objects (a part, a change, a dialog body) keep a card; no shadow */
 .studio .main .card,
-.studio .main .pane,
 .studio .main .foryou {
   border-radius: var(--radius);
   border-color: var(--line);
   background: var(--panel);
-  box-shadow: var(--edge);
+  box-shadow: none;
 }
-:root[data-theme="dark"] .studio .main .surface,
-:root[data-theme="dark"] .studio .main .card,
-:root[data-theme="dark"] .studio .main .pane,
-:root[data-theme="dark"] .studio .main .metric-panel[data-slot="card"],
-:root[data-theme="dark"] .studio .main .foryou {
-  box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.06) inset,
-    0 2px 8px rgba(0, 0, 0, 0.25);
+.studio .main .card.flush {
+  border-radius: var(--radius-table);
 }
-:root[data-theme="dark"] .studio .mast {
-  background: var(--raised);
-  box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.07) inset,
-    0 4px 16px rgba(0, 0, 0, 0.35);
+/* Page sections are separated by a hairline rule, not boxed */
+.studio .main .surface,
+.studio .main .pane {
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--rule);
+  border-radius: 0;
+  box-shadow: none;
+  padding-inline: 0;
 }
 
 /* 2. Unified Signal Yellow primary CTA & clean button hierarchy (strictly scoped to primary actions) */
@@ -49,10 +69,10 @@
   background: var(--signal);
   color: var(--signal-ink);
   border: 1px solid var(--signal-border);
-  border-radius: var(--radius-sm);
-  font-weight: 650;
+  border-radius: var(--radius-button);
+  font-weight: 700;
   text-decoration: none;
-  box-shadow: 0 1px 2px rgba(20, 37, 52, 0.1);
+  box-shadow: none;
 }
 .studio .main .btn:not(.ghost):not(.plain):not(.danger):not(.go):hover:not(:disabled),
 .studio .main .deskhead .btn:not(.ghost):hover,
@@ -60,7 +80,7 @@
 .studio .main .page-head .actions > button[data-slot="button"]:not(.ghost):not(.plain):not(.danger):not(.go):not([data-variant="outline"]):not([data-variant="ghost"]):hover:not(:disabled) {
   background: var(--signal-hover);
   filter: none;
-  box-shadow: 0 2px 6px rgba(20, 37, 52, 0.16);
+  box-shadow: none;
 }
 .studio .main .btn:disabled,
 .studio .main button[data-slot="button"]:disabled {
@@ -70,7 +90,7 @@
 .studio .main .ghost,
 .studio .main .btn.ghost,
 .studio .main .btnlike.ghost {
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-button);
   text-decoration: none;
   border-color: var(--line);
   background: var(--panel);
@@ -108,12 +128,12 @@
   align-items: center;
   gap: 6px;
   padding: 4px 11px;
-  min-height: 30px;
-  border-radius: var(--radius-sm);
+  min-height: 32px;
+  border-radius: var(--radius-button);
   border: 1px solid var(--line);
   background: var(--panel);
   color: var(--ink2);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 560;
   transition: border-color 0.12s ease, background 0.12s ease, color 0.12s ease;
 }
@@ -177,7 +197,7 @@
   position: relative;
   border-bottom: 2.5px solid transparent;
   margin-bottom: -1px;
-  border-radius: 7px 7px 0 0;
+  border-radius: var(--radius-control) var(--radius-control) 0 0;
   text-decoration: none;
   color: var(--muted);
   font-weight: 560;
@@ -270,7 +290,7 @@
 .studio .main .foryou li a {
   display: block;
   padding: 3px 9px;
-  border-radius: 6px;
+  border-radius: var(--radius-button);
   background: var(--soft);
   border: 1px solid var(--hair);
   color: var(--ink2);
@@ -292,7 +312,7 @@
   align-items: center;
   gap: 5px;
   padding: 6px 11px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-button);
   background: var(--domain-bg);
   color: var(--domain);
   border: 1px solid var(--domain-border);
@@ -435,11 +455,11 @@
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  padding: 2px 6px;
-  border-radius: 5px;
-  font-size: 11.5px;
+  padding: 2px 8px;
+  border-radius: var(--radius-chip);
+  font-size: 12px;
   font-weight: 650;
-  font-family: var(--code);
+  font-family: var(--font);
   border: 1px solid var(--line);
   background: var(--soft);
   color: var(--muted);
@@ -468,16 +488,16 @@
   padding: 3px;
   background: var(--soft);
   border: 1px solid var(--line);
-  border-radius: 9px;
+  border-radius: var(--radius-button);
 }
 .studio .qtabs button {
   min-height: 30px;
   padding: 4px 10px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-control);
   background: transparent;
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
   display: inline-flex;
   align-items: center;
@@ -491,11 +511,11 @@
 .studio .qtabs button[aria-pressed="true"] {
   background: var(--panel);
   color: var(--domain);
-  box-shadow: 0 1px 2px rgba(16, 37, 54, 0.08);
+  box-shadow: inset 0 0 0 1px var(--rule);
 }
 .studio .qtabs .qcount {
-  font-size: 11px;
-  padding: 0 5px;
+  font-size: 12px;
+  padding: 0 6px;
   border-radius: 999px;
   background: var(--domain-bg);
   color: var(--domain);
@@ -555,9 +575,9 @@
   margin-right: -11px;
 }
 .studio .bom-lvl-tag {
-  font: 600 10.5px var(--code);
-  padding: 1px 5px;
-  border-radius: 4px;
+  font: 600 12px var(--font);
+  padding: 0 5px;
+  border-radius: var(--radius-control);
   background: var(--domain-product-bg);
   color: var(--domain-product);
   flex: none;
@@ -577,7 +597,7 @@
   border-top: 3px solid var(--domain-product);
   border-radius: var(--radius);
   padding: 16px;
-  box-shadow: var(--edge);
+  box-shadow: none;
   display: grid;
   gap: 12px;
 }
@@ -652,7 +672,7 @@
   width: 24px;
   height: 24px;
   padding: 0;
-  border-radius: 5px;
+  border-radius: var(--radius-button);
   border: 1px solid transparent;
   background: transparent;
   color: var(--muted);
@@ -703,30 +723,31 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+/* What-if sections are ruled, not boxed */
 .studio .sim-card {
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  padding: 16px 18px;
-  box-shadow: var(--edge);
-}
-.studio .sim-card.assumptions {
-  border-top: 3px solid var(--domain-planning);
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--rule);
+  border-radius: 0;
+  padding: 16px 0;
+  box-shadow: none;
 }
 .studio .sim-card.commit-box {
-  border-top: 3px solid var(--signal-border);
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--warn-bg) 35%, var(--panel)) 0%,
-    var(--panel) 45%
-  );
+  padding-left: 18px;
+  border-left: 1px solid var(--rule);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   gap: 12px;
 }
+@media (max-width: 960px) {
+  .studio .sim-card.commit-box {
+    padding-left: 0;
+    border-left: 0;
+  }
+}
 .studio .sim-kicker {
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -741,18 +762,17 @@
 }
 .studio .sim-stat {
   padding: 10px 12px;
-  border-radius: 9px;
+  border-radius: var(--radius);
   background: var(--soft);
   border: 1px solid var(--hair);
 }
 .studio .sim-stat small {
   display: block;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--muted);
 }
 .studio .sim-stat strong {
-  font-size: 18px;
-  font-weight: 680;
+  font-size: 20px;
   font-variant-numeric: tabular-nums;
   color: var(--ink);
 }
@@ -765,7 +785,7 @@
 .studio .sim-chart-wrap {
   background: var(--soft);
   border: 1px solid var(--hair);
-  border-radius: 10px;
+  border-radius: var(--radius);
   padding: 10px 14px 8px;
   margin-bottom: 14px;
 }
@@ -780,7 +800,7 @@
   flex-wrap: wrap;
   gap: 8px;
   margin-top: 6px;
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--muted);
 }
 

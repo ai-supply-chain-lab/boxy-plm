@@ -4,7 +4,10 @@ One visual language, two layers. This file says which layer to use so the app st
 
 ## Layers
 
-1. **Tokens** live in `src/studio.css` (`:root`, using `light-dark()`): `--bg --panel --soft --ink --ink2 --muted --line --hair --link --active --highlight --edge`. Never write a hex colour in a component; use a token. `src/kit.css` maps the same tokens into Tailwind (`@theme inline`), so kit components and hand-written CSS always agree.
+1. **Tokens** live in `src/tokens.css` (`:root`, using `light-dark()`), the one token source. Never write a hex colour in a component; use a token. `src/kit.css` maps the same tokens into Tailwind (`@theme inline`), so kit components and hand-written CSS always agree.
+   - Colour: `--ink --ink2 --muted` (text), `--bg` (page ground, also `--sheet`), `--panel` (white sheet), `--line` (section rule, also `--rule`), `--hair` (row rule), `--link` (teal, also `--teal`: links, selection, the planning accent and `--chart-1`), `--active --highlight` (teal tints), `--signal` (amber, also `--amber`; text on it is `--signal-ink`), `--bad` (also `--late`, with `--late-bg --late-border`), plus the `ok warn info review` sets.
+   - Radius by role: `--radius-table` 2px, `--radius-control` 2px (inputs, selects), `--radius-button` 6px, `--radius-menu` 10px (menus, dialogs, popovers), `--radius-chip` 999px (status chips only), `--radius` 6px (object cards). The kit's `rounded-*` classes follow these.
+   - Type: `--font` is Archivo, `--code` is Spline Sans Mono, `--font-cond` is the condensed width for h1, h2 and key figures (weight 700).
 2. **Components**
    - New screens: use the kit in `src/components/kit` (Button, Card, Badge, Tabs, Dialog, Command) and the shared `DataTable`.
    - Old screens: keep their classes until the screen is touched, then migrate that screen fully. Do not mix both inside one component.
@@ -25,6 +28,9 @@ One visual language, two layers. This file says which layer to use so the app st
 - A new screen gets a line in `ROUTES` in `app.e2e.test.jsx`, so it is opened and checked for accessibility on every test run.
 - Every gate that can refuse a release must also show itself on the change order page before anyone presses Release (see `ComplianceGate`, `FinanceGate`). Release should never be the first place a person learns about a problem.
 - Sample data for the starter workspace lives in `src/data/starterRecords.js` (and `seed.js`), so no screen opens empty. The manufacturing demo replaces the starter's certificates and supplier ratings with its own.
+- Mono (`--code`) is only for part numbers and change IDs. Labels, badges, nav and figures use `--font`.
+- Amber is for one primary action per screen and the focus ring (3px, 2px offset) and nothing else. Red is only for a past order date and a real blocker.
+- Cards are for objects (a part, a change, a dialog). Page sections are separated by a 1px `--rule` line, not boxed, and nothing in the page casts a shadow; only menus, dialogs and toasts float.
 - Text is never smaller than 12px. Clickable controls are at least 32px (44px on touch).
 - Every explained term uses `<Term k="...">` with an entry in `GLOSSARY` (`src/components/ui.jsx`).
 - Load heavy, rarely used views (such as the assembly map) with `React.lazy` and show the `.sk` skeleton while they load.

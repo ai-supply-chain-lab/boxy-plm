@@ -14,6 +14,7 @@ import {
   CommandGroup,
 } from "./components/kit/command";
 import { Button } from "./components/kit/button";
+import { DropdownMenu } from "radix-ui";
 import { waiting } from "./lib/work.js";
 import { useState, useEffect, useRef } from "react";
 import { useStore } from "./lib/store.jsx";
@@ -67,8 +68,9 @@ import {
   FlaskConical,
   ShieldAlert,
   HelpCircle,
-  Radio,
   RefreshCw,
+  Check,
+  LogOut,
 } from "lucide-react";
 import { ControlPage } from "./pages/ControlPage.jsx";
 import { EdgePage, EDGE_PAGES } from "./pages/Edge.jsx";
@@ -519,7 +521,7 @@ function TopNavigation({ active, section }) {
   );
 }
 
-export function Shell({ h, nav, el, person }) {
+export function Shell({ h, nav, el }) {
   const {
     s,
     user,
@@ -536,6 +538,7 @@ export function Shell({ h, nav, el, person }) {
     pendingUpdate,
     pullLatest,
     triggerLiveSync,
+    run,
   } = useStore();
   const [root, arg] = h.split("/"),
     edge = Object.hasOwn(EDGE_PAGES, root),
@@ -547,13 +550,15 @@ export function Shell({ h, nav, el, person }) {
       ) || pageGroups.find((g) => g.slice(1).some((x) => x[0] === key)))?.[0] ||
       (helpPages.some((x) => x[0] === key) ? "Help" : "Workspace");
   const [dark, theme] = useState(localStorage.getItem("lp-tone") === "dark"),
-    [dense, compact] = useState(localStorage.getItem("lp-density") === "yes"),
+    // Compact rows are the default; only an explicit "no" keeps roomy rows.
+    [dense, compact] = useState(localStorage.getItem("lp-rows") !== "roomy"),
     [slim, fold] = useState(localStorage.getItem("lp-layout") !== "sidebar"),
     [search, find] = useState(false),
     [menu, open] = useState(false),
     [help, setHelp] = useState(false),
     [liveOpen, setLiveOpen] = useState(false);
   const liveRef = useRef(null);
+  const helpFromMenu = useRef(false);
   const familyRef = useRef(null);
   const domain =
     key === "changes" || h.startsWith("change-") || h.startsWith("new-ec")
@@ -568,7 +573,7 @@ export function Shell({ h, nav, el, person }) {
   useEffect(() => {
     document.documentElement.dataset.theme = dark ? "dark" : "light";
     localStorage.setItem("lp-tone", dark ? "dark" : "light");
-    localStorage.setItem("lp-density", dense ? "yes" : "no");
+    localStorage.setItem("lp-rows", dense ? "compact" : "roomy");
     localStorage.setItem("lp-layout", slim ? "top" : "sidebar");
   }, [dark, dense, slim]);
   useEffect(() => {
@@ -627,6 +632,21 @@ export function Shell({ h, nav, el, person }) {
       ?.scrollIntoView({ block: "nearest" });
   }, [h]);
   const alerts = waiting(s, user).length;
+  const sourceText =
+    syncState === "saving"
+      ? "Saving…"
+      : syncState === "conflict"
+        ? "Conflict"
+        : syncState === "offline"
+          ? "Reconnecting"
+          : window.team
+            ? "Live data"
+            : "Sandbox data";
+  const initials = user.name
+    .split(" ")
+    .map((x) => x[0])
+    .slice(0, 2)
+    .join("");
   const canSync = user.role === "Admin" || user.approvalRole === "Supply Chain";
   const fmtSync = (iso) =>
     iso
@@ -718,23 +738,14 @@ export function Shell({ h, nav, el, person }) {
           <div className="livewrap" ref={liveRef}>
             <button
               type="button"
-              className={"live-pill " + syncState}
+              className={"live-pill source-ind " + syncState + (window.team ? " team" : " sample")}
               aria-expanded={liveOpen}
-              aria-label={"Data status: " + (syncState === "saving" ? "Saving" : syncState === "conflict" ? "Conflict" : syncState === "offline" ? "Reconnecting" : window.team ? "Live" : "Sandbox")}
+              aria-label={"Data source: " + sourceText}
+              title={sourceText}
               onClick={() => setLiveOpen(!liveOpen)}
             >
-              <Radio size={13} aria-hidden="true" />
-              <span>
-                {syncState === "saving"
-                  ? "Saving…"
-                  : syncState === "conflict"
-                    ? "Conflict"
-                    : syncState === "offline"
-                      ? "Reconnecting"
-                      : window.team
-                        ? "Live"
-                        : "Sandbox"}
-              </span>
+              <i className="source-dot" aria-hidden="true" />
+              <span>{sourceText}</span>
             </button>
             {pendingUpdate && (
               <button
@@ -807,32 +818,6 @@ export function Shell({ h, nav, el, person }) {
             )}
           </div>
           <div className="masttools">
-            <button
-              className="plain"
-              title="Help, lessons & shortcuts (?)"
-              aria-label="Help and shortcuts"
-              onClick={() => setHelp(true)}
-            >
-              <HelpCircle size={18} />
-            </button>
-            <button
-              className="plain"
-              title={dense ? "Comfortable rows" : "Compact rows"}
-              aria-label="Compact rows"
-              aria-pressed={dense}
-              onClick={() => compact(!dense)}
-            >
-              {dense ? <Rows4 size={17} /> : <Rows3 size={17} />}
-            </button>
-            <button
-              className="plain"
-              title={dark ? "Light mode" : "Dark mode"}
-              aria-label="Dark mode"
-              aria-pressed={dark}
-              onClick={() => theme(!dark)}
-            >
-              {dark ? <Sun size={18} /> : <Moon size={18} />}
-            </button>
             <a
               className="plain notify"
               href="#inbox"
@@ -847,7 +832,7 @@ export function Shell({ h, nav, el, person }) {
                     position: "absolute",
                     top: -5,
                     right: -7,
-                    background: "#ffd06b",
+                    background: "var(--signal)",
                     color: "#19212b",
                     padding: "1px 4px",
                     borderRadius: 9,
@@ -859,46 +844,149 @@ export function Shell({ h, nav, el, person }) {
               )}
             </a>
           </div>
-          <div
-            className="identity"
-            title={user.name + " · " + (user.approvalRole || user.role)}
-          >
-            <span className="face">
-              {user.name
-                .split(" ")
-                .map((x) => x[0])
-                .slice(0, 2)
-                .join("")}
-            </span>
-            <div>
-              <b>{user.name}</b>
-              <small>
-                {user.approvalRole || user.role} ·{" "}
-                {window.team ? "Team" : "Demo"}
-              </small>
-            </div>
-            <ChevronDown size={14} />
-            {window.team ? (
+          <DropdownMenu.Root modal={false}>
+            <DropdownMenu.Trigger asChild>
               <button
-                aria-label="Sign out"
-                onClick={() =>
-                  askConfirm({
-                    title: "Sign out of the team workspace?",
-                    body: "Your active session will end on this browser. Any saved changes remain in the team database.",
-                    confirmLabel: "Sign out",
-                    onConfirm: () =>
-                      fetch("/logout", { method: "POST" }).then(() =>
-                        location.reload(),
-                      ),
-                  })
-                }
+                type="button"
+                className="identity identity-trigger"
+                aria-label={"Account and settings, " + user.name}
+                title={user.name + " · " + (user.approvalRole || user.role)}
               >
-                Sign out
+                <span className="face" aria-hidden="true">
+                  {initials}
+                </span>
+                <span className="identity-text">
+                  <b>{user.name}</b>
+                  <small>
+                    {user.approvalRole || user.role} ·{" "}
+                    {window.team ? "Team" : "Demo"}
+                  </small>
+                </span>
+                <ChevronDown size={14} aria-hidden="true" />
               </button>
-            ) : (
-              person
-            )}
-          </div>
+            </DropdownMenu.Trigger>
+            <DropdownMenu.Portal>
+              <DropdownMenu.Content
+                className="acct-menu"
+                align="end"
+                sideOffset={8}
+                collisionPadding={8}
+                onCloseAutoFocus={(e) => {
+                  // The help drawer takes focus itself; do not pull it back.
+                  if (helpFromMenu.current) {
+                    e.preventDefault();
+                    helpFromMenu.current = false;
+                  }
+                }}
+              >
+                <DropdownMenu.Label className="acct-who">
+                  <b>{user.name}</b>
+                  <small>
+                    {user.approvalRole || user.role} ·{" "}
+                    {window.team ? "Team workspace" : "Demo workspace"}
+                  </small>
+                </DropdownMenu.Label>
+                <DropdownMenu.Separator className="acct-sep" />
+                <DropdownMenu.Item
+                  className="acct-item"
+                  onSelect={() => {
+                    helpFromMenu.current = true;
+                    setHelp(true);
+                  }}
+                >
+                  <HelpCircle size={16} aria-hidden="true" />
+                  Help and shortcuts
+                  <kbd className="acct-kbd">?</kbd>
+                </DropdownMenu.Item>
+                <DropdownMenu.CheckboxItem
+                  className="acct-item"
+                  checked={dense}
+                  onCheckedChange={(v) => compact(v === true)}
+                  onSelect={(e) => e.preventDefault()}
+                >
+                  {dense ? (
+                    <Rows4 size={16} aria-hidden="true" />
+                  ) : (
+                    <Rows3 size={16} aria-hidden="true" />
+                  )}
+                  Compact rows
+                  <DropdownMenu.ItemIndicator className="acct-check">
+                    <Check size={15} aria-hidden="true" />
+                  </DropdownMenu.ItemIndicator>
+                </DropdownMenu.CheckboxItem>
+                <DropdownMenu.CheckboxItem
+                  className="acct-item"
+                  checked={dark}
+                  onCheckedChange={(v) => theme(v === true)}
+                  onSelect={(e) => e.preventDefault()}
+                >
+                  {dark ? (
+                    <Moon size={16} aria-hidden="true" />
+                  ) : (
+                    <Sun size={16} aria-hidden="true" />
+                  )}
+                  Dark mode
+                  <DropdownMenu.ItemIndicator className="acct-check">
+                    <Check size={15} aria-hidden="true" />
+                  </DropdownMenu.ItemIndicator>
+                </DropdownMenu.CheckboxItem>
+                <DropdownMenu.Separator className="acct-sep" />
+                {window.team ? (
+                  <DropdownMenu.Item
+                    className="acct-item"
+                    onSelect={() =>
+                      askConfirm({
+                        title: "Sign out of the team workspace?",
+                        body: "Your active session will end on this browser. Any saved changes remain in the team database.",
+                        confirmLabel: "Sign out",
+                        onConfirm: () =>
+                          fetch("/logout", { method: "POST" }).then(() =>
+                            location.reload(),
+                          ),
+                      })
+                    }
+                  >
+                    <LogOut size={16} aria-hidden="true" />
+                    Sign out
+                  </DropdownMenu.Item>
+                ) : (
+                  <DropdownMenu.Group>
+                    <DropdownMenu.Label className="acct-group">
+                      Acting as
+                    </DropdownMenu.Label>
+                    <DropdownMenu.RadioGroup
+                      value={user.id}
+                      onValueChange={(id) =>
+                        run(
+                          "setUser",
+                          { userId: id },
+                          `Now acting as ${s.users.find((u) => u.id === id)?.name}.`,
+                        )
+                      }
+                    >
+                      {s.users.map((u) => (
+                        <DropdownMenu.RadioItem
+                          key={u.id}
+                          value={u.id}
+                          className="acct-item acct-person"
+                        >
+                          <span>
+                            {u.name}
+                            <small>
+                              {u.role === "Approver" ? u.approvalRole : u.role}
+                            </small>
+                          </span>
+                          <DropdownMenu.ItemIndicator className="acct-check">
+                            <Check size={15} aria-hidden="true" />
+                          </DropdownMenu.ItemIndicator>
+                        </DropdownMenu.RadioItem>
+                      ))}
+                    </DropdownMenu.RadioGroup>
+                  </DropdownMenu.Group>
+                )}
+              </DropdownMenu.Content>
+            </DropdownMenu.Portal>
+          </DropdownMenu.Root>
         </header>
         <main className={"main view-" + key} id="main" tabIndex={-1}>
           {!["desk", "reports"].includes(key) && (

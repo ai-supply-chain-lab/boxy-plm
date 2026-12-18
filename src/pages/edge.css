@@ -127,7 +127,7 @@
   border: 1px solid var(--line);
   border-radius: 10px;
   padding: 12px;
-  font: 12px/1.5 "IBM Plex Mono", ui-monospace, monospace;
+  font: 12px/1.5 var(--code);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }

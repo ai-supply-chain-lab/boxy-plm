@@ -52,7 +52,7 @@ html:has(dialog[open]) {
   overflow: hidden;
 }
 :focus-visible {
-  outline: 3px solid var(--link);
+  outline: 3px solid var(--signal);
   outline-offset: 2px;
 }
 button,
@@ -62,7 +62,7 @@ textarea,
 .btn,
 .btnlike {
   font: 550 13px var(--font);
-  border-radius: 8px;
+  border-radius: var(--radius-button);
   min-height: 36px;
   padding: 8px 12px;
   max-width: 100%;
@@ -133,7 +133,7 @@ button:hover,
   min-width: 32px;
   padding: 0 6px;
   gap: 6px;
-  border-radius: 7px;
+  border-radius: var(--radius-button);
 }
 .plain:hover,
 .plain[aria-pressed="true"] {
@@ -276,7 +276,7 @@ button:hover,
   text-decoration: none;
   height: 36px;
   padding: 0 11px;
-  border-radius: 8px;
+  border-radius: var(--radius-button);
   margin: 2px 0;
   white-space: nowrap;
 }
@@ -366,7 +366,7 @@ button:hover,
   justify-content: flex-start;
   gap: 9px;
   border: 1px solid var(--line);
-  border-radius: 9px;
+  border-radius: var(--radius-control);
   background: var(--soft);
   font-weight: 430;
   color: var(--muted);
@@ -447,9 +447,9 @@ kbd {
   margin: 0;
   cursor: pointer;
 }
-.identity:focus-within {
-  outline: 2px solid var(--link);
-  border-radius: 7px;
+.identity:has(:focus-visible) {
+  outline: 3px solid var(--signal);
+  outline-offset: 2px;
 }
 .main {
   width: 100%;
@@ -478,7 +478,7 @@ kbd {
 dialog {
   background: var(--panel);
   color: var(--ink);
-  border-radius: 16px;
+  border-radius: var(--radius-menu);
   border: 1px solid var(--line);
   box-shadow: var(--floating);
   margin: auto;
@@ -494,7 +494,7 @@ dialog.finddialog {
   max-width: 590px;
   margin: 11dvh auto auto;
   padding: 0;
-  border-radius: 15px;
+  border-radius: var(--radius-menu);
 }
 .query {
   gap: 12px;
@@ -769,14 +769,15 @@ dialog.finddialog {
 .rowsearch {
   gap: 6px;
   border: 1px solid var(--line);
-  border-radius: 7px;
+  border-radius: var(--radius-control);
   padding: 0 9px;
   width: clamp(120px, 19cqw, 180px);
   height: 31px;
   color: var(--muted);
 }
-.rowsearch:focus-within {
-  outline: 2px solid var(--link);
+.rowsearch:has(:focus-visible) {
+  outline: 3px solid var(--signal);
+  outline-offset: 2px;
 }
 .rowsearch input {
   padding: 0;
@@ -805,7 +806,7 @@ dialog.finddialog {
   width: 218px;
   border: 1px solid var(--line);
   background: var(--panel);
-  border-radius: 11px;
+  border-radius: var(--radius-menu);
   box-shadow: var(--floating);
 }
 .popbox.filters {
@@ -964,7 +965,7 @@ dialog.finddialog {
   background: var(--bad-bg);
   color: var(--bad);
   padding: 2px 5px;
-  border-radius: 5px;
+  border-radius: var(--radius-chip);
 }
 .endtag {
   font-size: 12px;
@@ -1039,7 +1040,7 @@ dialog.finddialog {
   box-shadow: var(--floating);
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 9px;
+  border-radius: var(--radius);
   z-index: 3;
   font-size: 13px;
   width: 225px;
@@ -1257,7 +1258,7 @@ dialog.finddialog {
   padding: 16px 18px;
   margin: 20px 0 12px;
   background: var(--highlight);
-  border-radius: 12px;
+  border-radius: var(--radius);
   gap: 30px;
   color: var(--muted);
   font-size: 12px;
@@ -1377,7 +1378,7 @@ pre {
   overflow: auto;
   background: var(--soft);
   padding: 14px;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   font-size: 12px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -1391,7 +1392,7 @@ summary {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  border-radius: 6px;
+  border-radius: var(--radius-chip);
   font-size: 12px;
   padding: 3px 7px;
   font-weight: 600;
@@ -1421,7 +1422,7 @@ summary {
 .switches {
   background: var(--track);
   border: 0;
-  border-radius: 9px;
+  border-radius: var(--radius-button);
   padding: 3px;
   gap: 2px;
   max-width: 100%;
@@ -1461,7 +1462,7 @@ summary {
   padding: 12px 16px;
   border: 1px solid var(--line);
   background: var(--panel);
-  border-radius: 10px;
+  border-radius: var(--radius);
 }
 .intro .purpose {
   font-size: 13.5px;
@@ -2293,7 +2294,7 @@ summary {
   padding: 10px 13px;
   background: var(--ink);
   color: var(--panel);
-  border-radius: 8px;
+  border-radius: var(--radius-menu);
   box-shadow: var(--floating);
 }
 .popbox.filters select {
@@ -2308,10 +2309,10 @@ summary {
 }
 button.plain:focus-visible,
 .group:focus-visible,
-.identity:focus-within,
+.identity:has(:focus-visible),
 .viewtabs button:focus-visible {
-  outline: 2px solid var(--link);
-  outline-offset: 1px;
+  outline: 3px solid var(--signal);
+  outline-offset: 2px;
 }
 @media (max-width: 600px) {
   .exceptions .namecell small {

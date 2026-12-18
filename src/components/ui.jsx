@@ -77,7 +77,7 @@ export function Status({ value }) {
   return (
     <Badge
       variant="outline"
-      className={`badge ${ST[value] || ""}`}
+      className={`badge status-chip ${ST[value] || ""}`}
       title={GLOSSARY[value] || CHANGE_STATUS[value]}
     >
       {value}
@@ -112,14 +112,20 @@ export function Flags({ flags }) {
         <Badge
           variant="outline"
           key={f.text}
-          className={`flag ${f.level}`}
+          className={`flag ${f.level}${f.text === "Manufacturer EOL" ? " flag-eol" : ""}`}
           title={
             f.text === "Single source"
               ? GLOSSARY["Single source"]
               : FLAG_TIPS[f.text]
           }
         >
-          {f.text}
+          {f.text === "Manufacturer EOL" ? (
+            <>
+              <span className="sr">Manufacturer </span>EOL
+            </>
+          ) : (
+            f.text
+          )}
         </Badge>
       ))}
     </span>

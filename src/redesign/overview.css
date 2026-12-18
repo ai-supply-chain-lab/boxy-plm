@@ -1,0 +1,292 @@
+/* Lattice redesign: overview (owned by one agent; loaded after polish.css) */
+
+/* ---------- Banner: live finding on the chip band ---------- */
+.studio .main .deskhead.lp-band:not(.minimal) {
+  min-height: 300px;
+  justify-content: center;
+  gap: 22px;
+  padding: 28px clamp(20px, 3vw, 44px);
+  border-radius: var(--radius-menu, var(--radius-sm));
+}
+.studio .main .deskhead.lp-band:not(.minimal) .lp-dateline {
+  margin: 0;
+  font: 500 14px/1.4 var(--font);
+  letter-spacing: 0;
+  color: color-mix(in srgb, currentColor 80%, transparent);
+}
+.studio .main .deskhead.lp-band h1 {
+  font-family: var(--head);
+  font-weight: 700;
+  font-variation-settings: var(--font-cond, normal);
+  letter-spacing: -0.01em;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+.studio .main .deskhead.lp-band:not(.minimal) h1 {
+  font-size: clamp(30px, 3.4vw, 46px);
+  max-width: 20ch;
+  margin: 6px 0 0;
+  color: inherit;
+}
+.studio .main .deskhead.lp-band .inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.studio .main .deskhead.lp-band .inline > .lp-primary,
+.studio .main .deskhead.lp-band .inline > .lp-quiet {
+  min-height: 44px;
+  padding: 0 18px;
+  font: 700 14px/1 var(--font);
+  border-radius: var(--radius-button, var(--radius-sm));
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  text-decoration: none;
+  box-shadow: none;
+}
+.studio .main .deskhead.lp-band .inline > .lp-primary {
+  background: var(--amber, var(--signal));
+  color: var(--signal-ink);
+  border: 1px solid var(--amber, var(--signal-border));
+}
+.studio .main .deskhead.lp-band .inline > .lp-primary:hover {
+  background: var(--signal-hover);
+}
+.studio .main .deskhead.lp-band .inline > .lp-quiet {
+  background: transparent;
+  color: inherit;
+  font-weight: 600;
+  border: 1px solid color-mix(in srgb, currentColor 45%, transparent);
+}
+.studio .main .deskhead.lp-band .inline > .lp-quiet:hover {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+}
+.studio .main .deskhead.lp-band.minimal .inline > .lp-quiet {
+  color: var(--ink);
+  border-color: var(--line);
+}
+.studio .main .deskhead.lp-band :focus-visible {
+  outline: 3px solid var(--amber, var(--signal));
+  outline-offset: 2px;
+}
+@media (max-width: 760px) {
+  .studio .main .deskhead.lp-band:not(.minimal) {
+    min-height: 0;
+    padding: 22px 18px 20px;
+  }
+  .studio .main .deskhead.lp-band:not(.minimal) h1 {
+    font-size: 27px;
+    max-width: none;
+    padding-right: 36px;
+  }
+  .studio .main .deskhead.lp-band:not(.minimal) .lp-dateline {
+    padding-right: 44px;
+    font-size: 13px;
+    white-space: normal;
+    display: block;
+    max-width: 100%;
+  }
+  .studio .main .deskhead.lp-band .inline > * {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+}
+
+/* ---------- Ruled figure strip (replaces KPI cards) ---------- */
+.studio .main .lp-figs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-top: 1px solid var(--rule, var(--line));
+  border-bottom: 1px solid var(--rule, var(--line));
+  margin: 8px 0 0;
+}
+.studio .main .lp-figs .lp-fig {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  min-height: 44px;
+  padding: 14px 20px 16px;
+  border-left: 1px solid var(--rule, var(--line));
+  color: var(--ink);
+  cursor: pointer;
+  transition: background-color 0.14s ease;
+}
+.studio .main .lp-figs .lp-fig:first-child {
+  border-left: 0;
+  padding-left: 4px;
+}
+.studio .main .lp-figs .lp-fig:hover {
+  background: var(--highlight);
+}
+.studio .main .lp-figs .lp-fig:focus-visible {
+  outline: 3px solid var(--amber, var(--signal));
+  outline-offset: -3px;
+}
+.studio .main .lp-figs .lp-fig b {
+  font: 700 34px/1.1 var(--head);
+  font-variation-settings: var(--font-cond, normal);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+.studio .main .lp-figs .lp-fig span {
+  font-size: 14px;
+  line-height: 1.35;
+  color: var(--ink2);
+}
+.studio .main .lp-figs .lp-fig em {
+  font-style: normal;
+  font-weight: 600;
+  color: var(--late, var(--bad));
+}
+@media (max-width: 760px) {
+  .studio .main .lp-figs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .studio .main .lp-figs .lp-fig {
+    padding: 12px 14px 14px;
+  }
+  .studio .main .lp-figs .lp-fig:nth-child(odd) {
+    border-left: 0;
+    padding-left: 4px;
+  }
+  .studio .main .lp-figs .lp-fig:nth-child(n + 3) {
+    border-top: 1px solid var(--rule, var(--line));
+  }
+  .studio .main .lp-figs .lp-fig b {
+    font-size: 28px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .studio .main .lp-figs .lp-fig {
+    transition: none;
+  }
+}
+
+/* As-of line: one small muted line under the strip */
+.studio .main .lp-figs + .sourcebar {
+  min-height: 0;
+  padding: 8px 4px 4px;
+  margin-bottom: 8px;
+  font-size: 13px;
+  color: var(--ink2);
+}
+.studio .main .lp-figs + .sourcebar .sourceinfo svg {
+  display: none;
+}
+
+/* ---------- Parts covered, by product ---------- */
+.studio .main .lp-covsection .lp-cov {
+  list-style: none;
+  margin: 4px 0 8px;
+  padding: 0;
+  border-top: 1px solid var(--rule, var(--line));
+}
+.studio .main .lp-cov li {
+  border-bottom: 1px solid var(--hair);
+}
+.studio .main .lp-cov button {
+  all: unset;
+  box-sizing: border-box;
+  display: grid;
+  gap: 7px;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 4px;
+  cursor: pointer;
+  color: var(--ink);
+}
+.studio .main .lp-cov button:hover {
+  background: var(--highlight);
+}
+.studio .main .lp-cov button[aria-pressed="true"] {
+  background: var(--active);
+}
+.studio .main .lp-cov button:focus-visible {
+  outline: 3px solid var(--amber, var(--signal));
+  outline-offset: -3px;
+}
+.studio .main .lp-covhead {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 14px;
+}
+.studio .main .lp-covhead b {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.studio .main .lp-covhead small {
+  font-size: 13px;
+  color: var(--ink2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.studio .main .lp-covbar {
+  display: block;
+  height: 6px;
+  background: var(--hair);
+  border-radius: var(--radius-table, 2px);
+  overflow: hidden;
+}
+.studio .main .lp-covbar i {
+  display: block;
+  height: 100%;
+  background: var(--teal, var(--link));
+}
+
+/* ---------- Material exceptions cells ---------- */
+.studio .main .exceptions .namecell .lp-desc {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 34ch;
+  font-size: 13px;
+  color: var(--ink2);
+}
+.studio .main .exceptions .lp-flag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.4;
+  border-radius: var(--radius-chip, 999px);
+  background: var(--late-bg, var(--bad-bg));
+  color: var(--late, var(--bad));
+  vertical-align: 1px;
+}
+.studio .main .exceptions .lp-late {
+  color: var(--late, var(--bad));
+  font-weight: 700;
+}
+.studio .main .exceptions .past.lp-late {
+  background: var(--late-bg, var(--bad-bg));
+  border-radius: var(--radius-chip, 999px);
+  padding: 2px 8px;
+}
+.studio .main .exceptions .lp-cover > div {
+  width: 64px;
+  height: 4px;
+  border-radius: 0;
+  background: var(--hair);
+}
+.studio .main .exceptions .lp-cover i {
+  background: var(--ink2);
+  border-radius: 0;
+}
+.studio .main .exceptions .lp-cover i.lo {
+  background: var(--late, var(--bad));
+}
+.studio .main .exceptions tr.lp-row-late td {
+  background: transparent;
+}
+.studio .main .exceptions tbody tr.lp-row-late:hover td {
+  background: var(--highlight);
+}

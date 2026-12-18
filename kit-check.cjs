@@ -55,8 +55,10 @@ const { chromium } = require("playwright"),
     );
     await go("reports");
     await shot("reports");
-    const sector = p.locator(".kit-donut .recharts-sector").first();
-    const arc = { position:{ x:170, y:91 } }; await sector.hover(arc);
+    const sector = p.locator(".kit-donut .pie-sector").first();
+    const box = await sector.boundingBox();
+    const arc = { position: { x: 4, y: box.height / 2 } }; // 9 o'clock, on the ring of the largest slice
+    await sector.hover(arc);
     await p.waitForTimeout(200);
     assert.match(await p.locator(".share-value strong").innerText(), /%/);
     await sector.click(arc);
@@ -76,9 +78,14 @@ const { chromium } = require("playwright"),
     await p.getByLabel("Search BOM").fill("NO-MATCH-XYZ");
     await p.getByText(/No matching parts. Clear/).waitFor();
     await p.getByLabel("Search BOM").fill("320-00310");
-    await btn("Dark mode").click();
+    const darkMode = async () => {
+      await p.getByRole("button", { name: /^Account and settings/ }).click();
+      await p.getByRole("menuitemcheckbox", { name: "Dark mode" }).click();
+      await p.keyboard.press("Escape");
+    };
+    await darkMode();
     await shot("dark");
-    await btn("Dark mode").click();
+    await darkMode();
     await p.setViewportSize({ width: 390, height: 900 });
     await shot("phone");
     await p.locator(".map-stack .map-hit").waitFor();

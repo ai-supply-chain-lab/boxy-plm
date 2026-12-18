@@ -22,6 +22,18 @@ const load = (key) => {
 };
 // Above this many rows, only the rows on screen are drawn.
 export const VIRTUAL_FROM = 150;
+// Row heights in px (compact is the default density; roomy is the opt-out).
+const ROW_COMPACT = 44;
+const ROW_ROOMY = 52;
+
+/** One-line cell: ellipsis on overflow, full text on hover. Use meta: { truncate: true }. */
+function Trunc({ title, children }) {
+  return (
+    <span className="dt-trunc" title={typeof title === "string" ? title : undefined}>
+      {children}
+    </span>
+  );
+}
 
 export function DataTable({
   columns,
@@ -62,7 +74,8 @@ export function DataTable({
   const virtual = useVirtualizer({
     count: windowed ? allRows.length : 0,
     getScrollElement: () => scroller.current,
-    estimateSize: () => (document.querySelector(".studio.dense") ? 36 : 49),
+    estimateSize: () =>
+      document.querySelector(".studio.dense") ? ROW_COMPACT : ROW_ROOMY,
     overscan: 12,
   });
   const items = windowed ? virtual.getVirtualItems() : [];
@@ -217,12 +230,17 @@ export function DataTable({
                   data-l={cell.column.id==="number"?"Part number":typeof cell.column.columnDef.header==="string"?cell.column.columnDef.header:cell.column.id}
                   className={[
                     cell.column.columnDef.meta?.num ? "num" : "",
+                    cell.column.columnDef.meta?.truncate ? "dt-clip" : "",
                     sticky ? "dt-sticky" : "",
                   ]
                     .filter(Boolean)
                     .join(" ")}
                 >
-                  {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                  {cell.column.columnDef.meta?.truncate ? (
+                    <Trunc title={cell.getValue()}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</Trunc>
+                  ) : (
+                    flexRender(cell.column.columnDef.cell, cell.getContext())
+                  )}
                 </td>
                 );
               })}

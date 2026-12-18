@@ -1,16 +1,24 @@
 /* Single authoritative design token sheet for Boxy PLM (light + dark) */
 @font-face {
-  font-family: DM;
-  src: url("@fontsource-variable/dm-sans/files/dm-sans-latin-wght-normal.woff2")
+  font-family: Archivo;
+  src: url("@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2")
     format("woff2");
   font-weight: 100 900;
+  font-stretch: 62% 125%;
   font-display: swap;
 }
 @font-face {
-  font-family: Plex;
-  src: url("@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2")
+  font-family: "Spline Sans Mono";
+  src: url("@fontsource/spline-sans-mono/files/spline-sans-mono-latin-500-normal.woff2")
     format("woff2");
   font-weight: 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Spline Sans Mono";
+  src: url("@fontsource/spline-sans-mono/files/spline-sans-mono-latin-600-normal.woff2")
+    format("woff2");
+  font-weight: 600;
   font-display: swap;
 }
 
@@ -18,42 +26,50 @@
   color-scheme: light dark;
   --cover-image: url("./processor.jpg");
 
-  /* Typography */
-  --font: DM, system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* Typography: Archivo for everything, mono only for part numbers and change IDs */
+  --font: Archivo, system-ui, -apple-system, "Segoe UI", sans-serif;
   --head: var(--font);
-  --code: Plex, ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --code: "Spline Sans Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --font-cond: "wdth" 84;
+  --font-body: "wdth" 100;
 
-  /* Foundation surfaces (distinct elevation planes in light & dark) */
-  --bg: light-dark(#f3f6f9, #0c141d);
-  --panel: light-dark(#ffffff, #15212d);
-  --raised: light-dark(#ffffff, #1c2b3a);
-  --soft: light-dark(#f7f9fc, #1e2e3e);
-  --track: light-dark(#e2e8f0, #2a3d50);
+  /* Surfaces: white sheets on a pale sheet ground */
+  --bg: light-dark(#f3f6f6, #10262d);
+  --panel: light-dark(#ffffff, #0b1d23);
+  --raised: light-dark(#ffffff, #133039);
+  --soft: light-dark(#f7f9f9, #132d35);
+  --track: light-dark(#e6eded, #24414a);
 
-  /* Ink & borders (WCAG AA/AAA verified) */
-  --ink: light-dark(#102536, #eaf2fa);
-  --ink2: light-dark(#304659, #d0deeb);
-  --muted: light-dark(#536779, #aabed0);
-  --line: light-dark(#d8e2eb, #304558);
-  --hair: light-dark(#e8eef4, #243647);
-  --border-control: light-dark(#728599, #8298b0);
+  /* Ink and rules (AA checked on --bg and --panel, both themes) */
+  --ink: light-dark(#0f2a33, #e4eef0);
+  --ink2: light-dark(#4d6268, #9fb6bb);
+  --muted: light-dark(#586d73, #8fa8ad);
+  --line: light-dark(#d5dfe0, #24414a);
+  --hair: light-dark(#e6eded, #1a333b);
+  --border-control: light-dark(#6f8489, #6a8990);
 
-  /* Interactive & brand accents */
-  --link: light-dark(#006681, #65daf5);
-  --active: light-dark(#e1f5fb, #10394a);
-  --highlight: light-dark(#f0f8fc, #1c3345);
-  --signal: #ffcb60;
-  --signal-hover: #f4be4c;
-  --signal-border: light-dark(#d69e24, #ffcb60);
-  --signal-ink: #142534;
-  --brand-primary: #153945;
-  --brand-primary-hover: #205363;
-  --brand-tint: light-dark(#e1f5fb, #10394a);
+  /* Interactive and brand accents: teal for links and selection, amber for the one primary action */
+  --link: light-dark(#0b6f78, #5fc9cf);
+  --active: light-dark(#e2f1f2, #123a40);
+  --highlight: light-dark(#f0f7f7, #12303a);
+  --signal: #f2b33d;
+  --signal-hover: #e5a52c;
+  --signal-border: light-dark(#c98f1e, #f2b33d);
+  --signal-ink: #1c1300;
+  --brand-primary: #0f2a33;
+  --brand-primary-hover: #1a3d48;
+  --brand-tint: var(--active);
+
+  /* Role aliases (new names, same values) */
+  --sheet: var(--bg);
+  --rule: var(--line);
+  --teal: var(--link);
+  --amber: var(--signal);
 
   /* Domain palette: location & spatial orientation */
-  --domain-planning: light-dark(#006681, #65daf5);
-  --domain-planning-bg: light-dark(#e1f5fb, #10394a);
-  --domain-planning-border: light-dark(#9dd7e8, #1e5770);
+  --domain-planning: var(--link);
+  --domain-planning-bg: var(--active);
+  --domain-planning-border: light-dark(#a9d6d9, #1f5a60);
 
   --domain-product: light-dark(#334fb3, #a9bcff);
   --domain-product-bg: light-dark(#eaf0ff, #1f2d54);
@@ -77,18 +93,22 @@
   --domain-border: var(--domain-planning-border);
 
   /* Semantic status palette (WCAG AA verified >= 5.6:1) */
-  --ok: light-dark(#006950, #69e0b6);
-  --ok-bg: light-dark(#e1f6ed, #123d33);
-  --ok-border: light-dark(#a4e2c8, #1f6152);
+  --ok: light-dark(#1f7a4d, #77d3a2);
+  --ok-bg: light-dark(#e3f3ea, #133325);
+  --ok-border: light-dark(#a9dcc0, #24563f);
   --ok-solid-ink: light-dark(#ffffff, #0b261f);
 
   --warn: light-dark(#8a4b00, #ffcb76);
-  --warn-bg: light-dark(#fff1d5, #452f12);
+  --warn-bg: light-dark(#fff1d5, #3a2c12);
   --warn-border: light-dark(#f3cb81, #6e4b1c);
 
-  --bad: light-dark(#b12632, #ff9ca5);
-  --bad-bg: light-dark(#ffe9eb, #49242c);
-  --bad-border: light-dark(#f5b5bc, #783846);
+  /* Red only for a past order date and real blockers */
+  --bad: light-dark(#b3261e, #ff8a80);
+  --bad-bg: light-dark(#fde8e6, #3a1c1a);
+  --bad-border: light-dark(#f2b8b3, #6e2f2a);
+  --late: var(--bad);
+  --late-bg: var(--bad-bg);
+  --late-border: var(--bad-border);
 
   --info: light-dark(#334fb3, #a9bcff);
   --info-bg: light-dark(#eaf0ff, #1f2d54);
@@ -99,7 +119,7 @@
   --review-border: light-dark(#d2c0fa, #503d85);
 
   /* Accessible 6-hue chart palette (stable by entity identity) */
-  --chart-1: light-dark(#007c99, #58d2ed);
+  --chart-1: var(--link);
   --chart-2: light-dark(#465fc2, #91a9ff);
   --chart-3: light-dark(#00816c, #55d7b6);
   --chart-4: light-dark(#8050b5, #c9a1ff);
@@ -123,12 +143,18 @@
   /* Spacing, radii & elevation */
   --gutter: clamp(18px, 2.2vw, 38px);
   --gap: 16px;
-  --radius: 12px;
-  --radius-sm: 7px;
-  --radius-table: 10px;
-  --radius-badge: 5px;
-  --edge: 0 1px 2px light-dark(rgba(16, 37, 54, 0.06), rgba(0, 0, 0, 0.32));
-  --floating: 0 12px 36px light-dark(rgba(16, 37, 54, 0.14), rgba(0, 0, 0, 0.48));
+  /* Radius by role */
+  --radius-table: 2px; /* tables */
+  --radius-control: 2px; /* inputs, selects */
+  --radius-button: 6px; /* buttons */
+  --radius-menu: 10px; /* menus, dialogs, popovers */
+  --radius-chip: 999px; /* status chips only */
+  --radius: 6px; /* object cards */
+  --radius-sm: var(--radius-button);
+  --radius-badge: var(--radius-chip);
+  /* Elevation: sections are ruled, not shadowed; only floating layers cast a shadow */
+  --edge: none;
+  --floating: 0 12px 36px light-dark(rgba(15, 42, 51, 0.14), rgba(0, 0, 0, 0.48));
 }
 
 :root[data-theme="light"] {

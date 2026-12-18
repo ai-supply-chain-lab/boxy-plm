@@ -2,8 +2,6 @@ import { Shell } from "./Shell.jsx";
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { hasUnsaved } from "./components/UnsavedGuard.jsx";
-import { useStore } from "./lib/store.jsx";
-import { go, roleSummary } from "./components/ui.jsx";
 import Home from "./pages/Home.jsx";
 import ItemList from "./pages/ItemList.jsx";
 import ItemDetail from "./pages/ItemDetail.jsx";
@@ -77,31 +75,6 @@ function route(h) {
   }
 }
 
-function UserSwitch() {
-  const { s, user, run } = useStore();
-  return (
-    <label className="who">
-      <span className="sr">Acting as</span>
-      <select
-        value={user.id}
-        onChange={(e) =>
-          run(
-            "setUser",
-            { userId: e.target.value },
-            `Now acting as ${s.users.find((u) => u.id === e.target.value).name}.`,
-          )
-        }
-      >
-        {s.users.map((u) => (
-          <option key={u.id} value={u.id}>
-            {u.name} · {u.role === "Approver" ? u.approvalRole : u.role}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
-}
-
 export default function App() {
   const h = useHash();
   const { nav, el } = route(h);
@@ -110,8 +83,6 @@ export default function App() {
       h={h}
       nav={nav}
       el={el}
-
-      person={<UserSwitch />}
     />
   );
 }

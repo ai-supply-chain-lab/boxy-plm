@@ -1,8 +1,6 @@
 import {ReceiptHistory} from "../components/Manufacturing.jsx"
 import {Executive,WorkspaceLinks} from "../components/Readiness.jsx"
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { motion, useReducedMotion } from "motion/react";
-import { Card } from "../components/kit/card";
 import { Button } from "../components/kit/button";
 import { StoryInvite } from "../components/Story.jsx";
 import { SpendCharts } from "./SpendCharts.jsx";
@@ -17,21 +15,15 @@ import {
   ArrowDown,
   ArrowUp,
   ArrowUpDown,
-  ArrowUpRight,
   ArrowRight,
   ChevronsUp,
   ChevronsDown,
   Download,
-  GitPullRequest,
-  ShieldAlert,
-  PackageMinus,
-  Wallet,
   SlidersHorizontal,
   Search,
   ChevronRight,
   ChevronLeft,
   X,
-  CalendarDays,
   Bookmark,
   Columns3,
   Info,
@@ -129,81 +121,39 @@ function exportRows(rows) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(href), 1500);
 }
+const LOW_COVER = 40;
 function Meter({ n }) {
   return (
-    <div className="level" title={n + "% of demand covered after safety stock"}>
+    <div className="level lp-cover" title={n + "% of demand covered after safety stock"}>
       <div>
-        <i
-          style={{
-            width: n + "%",
-            background:
-              n < 35 ? "var(--tomato)" : n < 80 ? "var(--gold)" : "var(--jade)",
-          }}
-        />
+        <i className={n < LOW_COVER ? "lo" : ""} style={{ width: n + "%" }} />
       </div>
       {n}%
     </div>
   );
 }
-function Stats({ metrics }) {
-  const reduce = useReducedMotion();
+function Figures({ metrics }) {
   return (
-    <div className="kpis metric-deck">
-      {metrics.map(([title, num, detail, I, tone, act]) => (
-        <Card className={"metric-panel " + tone} key={title}>
-          <motion.button
-            whileHover={reduce ? undefined : { y: -2 }}
-            transition={{ duration: 0.14 }}
-            className={"kpi " + tone}
-            onClick={act}
-          >
-            <span>
-              <i>
-                <I size={18} />
-              </i>
-              {title}
-              <ArrowUpRight size={15} />
-            </span>
-            <div className="amount">
-              <strong>{num}</strong>
-              <small>{detail}</small>
-            </div>
-          </motion.button>
-        </Card>
+    <div className="lp-figs" role="group" aria-label="Key figures">
+      {metrics.map((m) => (
+        <button type="button" className="lp-fig" key={m.label} onClick={m.act}>
+          <b>{m.num}</b>
+          <span>
+            {m.label}
+            {m.note && ", "}
+            {m.note && (m.isLate ? <em>{m.note}</em> : m.note)}
+          </span>
+        </button>
       ))}
-    </div>
-  );
-}
-function Gauge({ covered, total }) {
-  const n = total ? covered / total : 0;
-  return (
-    <div className="gauge">
-      <svg viewBox="0 0 230 128" aria-hidden="true">
-        {Array.from({ length: 54 }, (_, i) => (
-          <path
-            key={i}
-            d="M 115 7 V 26"
-            stroke={i < Math.round(n * 54) ? "var(--jade)" : "var(--track)"}
-            strokeWidth="3.7"
-            strokeLinecap="round"
-            transform={"rotate(" + (-96 + (i * 192) / 53) + " 115 115)"}
-          />
-        ))}
-      </svg>
-      <div>
-        <strong>{total ? Math.round(n * 100) + "%" : "—"}</strong>
-        <small>Fully covered</small>
-      </div>
     </div>
   );
 }
 function Coverage({ all, product, pick }) {
   const { s } = useStore();
-  const covered = all.filter((x) => !x.net).length;
   return (
-    <section className="surface readiness">
+    <section className="surface readiness lp-covsection">
       <div className="sectiontitle">
-        <h2>Supply coverage</h2>
+        <h2>Parts covered, by product</h2>
         <details className="helper">
           <summary
             title="How coverage is calculated"
@@ -217,21 +167,7 @@ function Coverage({ all, product, pick }) {
           </p>
         </details>
       </div>
-      <Gauge covered={covered} total={all.length} />
-      <div className="glegend">
-        <span>
-          <i />
-          {covered} of {all.length} covered
-        </span>
-        <span>
-          <i />
-          {all.length - covered} short
-        </span>
-      </div>
-      <div className="productlist">
-        <h3>
-          By product <span>Parts covered</span>
-        </h3>
+      <ul className="lp-cov">
         {s.buildPlan.map((b) => {
           const parts = all.filter((x) =>
               x.byProduct.some((y) => y.item.id === b.itemId && y.need > 0),
@@ -239,31 +175,33 @@ function Coverage({ all, product, pick }) {
             n = parts.filter((x) => !x.net).length;
           const desc = currentRev(s, b.itemId)?.description || b.itemId;
           return (
-            <Button preserveLayout
-              key={b.itemId}
-              title={desc + " · " + b.itemId}
-              aria-pressed={b.itemId === product}
-              onClick={() => pick(b.itemId === product ? "" : b.itemId)}
-            >
-              <span>
-                <b>
-                  {
-                    desc
-                      .replace("4-card AI workstation, ", "4-card · ")
-                      .split(",")[0]
-                  }
-                </b>
-                <small>
-                  {n} / {parts.length}
-                </small>
-              </span>
-              <div className="meterline">
-                <i style={{ width: (n * 100) / (parts.length || 1) + "%" }} />
-              </div>
-            </Button>
+            <li key={b.itemId}>
+              <button
+                type="button"
+                title={desc + " · " + b.itemId}
+                aria-pressed={b.itemId === product}
+                onClick={() => pick(b.itemId === product ? "" : b.itemId)}
+              >
+                <span className="lp-covhead">
+                  <b>
+                    {
+                      desc
+                        .replace("4-card AI workstation, ", "4-card · ")
+                        .split(",")[0]
+                    }
+                  </b>
+                  <small>
+                    {n} / {parts.length}
+                  </small>
+                </span>
+                <span className="lp-covbar" aria-hidden="true">
+                  <i style={{ width: (n * 100) / (parts.length || 1) + "%" }} />
+                </span>
+              </button>
+            </li>
           );
         })}
-      </div>
+      </ul>
       <a className="footerlink" href="#supply">
         View supply plan <ArrowRight size={15} />
       </a>
@@ -586,8 +524,8 @@ export function Planner({ all, reports, children }) {
             <a href={"#item-" + x.id} className="pn">
               {x.id}
             </a>
-            {x.ltb && <span className="endtag">EOL</span>}
-            <small title={x.r.description}>{x.r.description}</small>
+            {x.ltb && <span className="lp-flag">EOL</span>}
+            <small className="lp-desc" title={x.r.description}>{x.r.description}</small>
           </div>
         ),
       },
@@ -618,8 +556,8 @@ export function Planner({ all, reports, children }) {
         id: "short",
         header: "Short",
         accessorFn: (x) => x.net,
-        cell: (c) => (
-          <b className={c.getValue() ? "urgent" : ""}>{fmt(c.getValue())}</b>
+        cell: ({ row: { original: x } }) => (
+          <b className={due(x) ? "lp-late" : ""}>{fmt(x.net)}</b>
         ),
       },
       {
@@ -646,7 +584,7 @@ export function Planner({ all, reports, children }) {
         accessorFn: (x) => deadline(x) || undefined,
         sortUndefined: "last",
         cell: ({ row: { original: x } }) => (
-          <div title={date(deadline(x), true)} className={due(x) ? "past" : ""}>
+          <div title={date(deadline(x), true)} className={due(x) ? "past lp-late" : ""}>
             {due(x) && <Clock3 size={13} />}
             {date(deadline(x))}
             {deadline(x) &&
@@ -721,51 +659,86 @@ export function Planner({ all, reports, children }) {
   };
   const ltb = all.filter((x) => x.ltb).length;
   const metrics = [
-    [
-      "Short parts",
-      short.length,
-      overdue
-        ? overdue + " past order date"
-        : "Of " + all.length + " required parts",
-      PackageMinus,
-      "red",
-      () => view("Shortages"),
-    ],
-    [
-      "Supply risks",
-      risk.length,
-      ltb + " last-time buy notice" + (ltb === 1 ? "" : "s"),
-      ShieldAlert,
-      "amber",
-      () => view("Supply risks"),
-    ],
-    [
-      "Open changes",
-      open.length,
-      review.length + " awaiting approval",
-      GitPullRequest,
-      "violet",
-      () => (location.hash = "changes"),
-    ],
-    [
-      "Planned spend",
-      cash(spend),
-      "Estimated USD",
-      Wallet,
-      "mint",
-      () => view("Shortages", true),
-    ],
+    {
+      num: short.length,
+      label: "short parts",
+      note: overdue ? overdue + " past order date" : "of " + all.length + " required",
+      isLate: overdue > 0,
+      act: () => view("Shortages"),
+    },
+    {
+      num: risk.length,
+      label: "supply risks",
+      note: ltb + " last-time buy notice" + (ltb === 1 ? "" : "s"),
+      act: () => view("Supply risks"),
+    },
+    {
+      num: open.length,
+      label: "open changes",
+      note: review.length + " awaiting approval",
+      act: () => (location.hash = "changes"),
+    },
+    {
+      num: cash(spend),
+      label: "planned spend",
+      note: "estimated USD",
+      act: () => view("Shortages", true),
+    },
   ];
-  const personal=[...metrics]
-  if(user.role==="Admin"){
-    const late=deadlines(s).filter(x=>x.overdue)
-    personal[3]=["Overdue gates",late.length,late.filter(x=>!x.owner).length+" unassigned",ShieldAlert,"red",()=>location.hash="due"]
-  }else if(user.approvalRole==="Quality"){
-    const issues=(s.records||[]).filter(r=>["Complaint","Audit","CAPA"].includes(r.type)&&r.state!=="Closed")
-    personal[3]=["Quality records",issues.length,"Open audits, complaints and CAPAs",ShieldAlert,"violet",()=>location.hash="quality"]
-  }else{
-    personal[3]=["My actions",waiting(s,user).length,"Assigned to me",GitPullRequest,"mint",()=>location.hash="inbox"]
+  const personal = [...metrics];
+  if (user.role === "Admin") {
+    const late = deadlines(s).filter((x) => x.overdue);
+    const unassigned = late.filter((x) => !x.owner).length;
+    personal[3] = {
+      num: late.length,
+      label: "overdue gates",
+      note: unassigned + " unassigned",
+      isLate: unassigned > 0,
+      act: () => (location.hash = "due"),
+    };
+  } else if (user.approvalRole === "Quality") {
+    const issues = (s.records || []).filter(
+      (r) => ["Complaint", "Audit", "CAPA"].includes(r.type) && r.state !== "Closed",
+    );
+    personal[3] = {
+      num: issues.length,
+      label: "quality records",
+      note: "open audits, complaints and CAPAs",
+      act: () => (location.hash = "quality"),
+    };
+  } else {
+    personal[3] = {
+      num: waiting(s, user).length,
+      label: "my actions",
+      note: "assigned to me",
+      act: () => (location.hash = "inbox"),
+    };
   }
+  const plural = (n, one, many) => n + " " + (n === 1 ? one : many);
+  const units = s.buildPlan.reduce((n, b) => n + b.qty, 0);
+  const finding = short.length
+    ? plural(short.length, "part is", "parts are") +
+      " short for the next builds." +
+      (overdue
+        ? " " +
+          (overdue === short.length && overdue > 1
+            ? "All " + overdue + " are"
+            : overdue + (overdue === 1 ? " is" : " are")) +
+          " already past " +
+          (overdue === 1 ? "its" : "their") +
+          " order date."
+        : " None is past its order date.")
+    : "No parts are short for the next builds.";
+  const showLate = () => {
+    reset("Shortages");
+    when("late");
+    holder.current?.scrollIntoView({ block: "start" });
+  };
+  const primary = overdue
+    ? ["Review the " + plural(overdue, "overdue part", "overdue parts"), showLate]
+    : short.length
+      ? ["Review the " + plural(short.length, "short part", "short parts"), () => view("Shortages")]
+      : ["Review all parts", () => view("Demanded parts")];
   function save() {
     localStorage.setItem(
       "lp-view",
@@ -775,12 +748,12 @@ export function Planner({ all, reports, children }) {
     menu("");
   }
   const [minimal, minimize] = useState(
-    () => localStorage.getItem("lp-minimal") !== "no",
+    () => localStorage.getItem("lp-minimal") === "yes",
   );
   const isFiltered = !!(product || timing);
   return (
     <>
-      <div className={"deskhead " + (minimal ? "minimal" : "")}>
+      <div className={"deskhead lp-band " + (minimal ? "minimal" : "")}>
         <Button preserveLayout
           className="plain togglecover"
           aria-label={minimal ? "Expand banner" : "Collapse banner"}
@@ -793,41 +766,31 @@ export function Planner({ all, reports, children }) {
           {minimal ? <ChevronsDown size={17} /> : <ChevronsUp size={17} />}
         </Button>
         <div>
-          <p>
-            {reports ? (
-              "Purchases, build costs and changes"
-            ) : (
-              <>
-                <CalendarDays size={15} />
-                {new Date().toLocaleDateString("en-US", {
+          <p className="lp-dateline">
+            {reports
+              ? "Purchases, build costs and changes"
+              : "Planner overview, " +
+                new Date().toLocaleDateString("en-US", {
                   month: "short",
                   day: "numeric",
                   year: "numeric",
-                })}
-                <i />{" "}
-                <span>
-                  {fmt(s.buildPlan.reduce((n, b) => n + b.qty, 0))} units across{" "}
-                  {s.buildPlan.length} builds
-                </span>
-              </>
-            )}
+                }) +
+                ". " +
+                fmt(units) +
+                " units across " +
+                plural(s.buildPlan.length, "build", "builds") +
+                "."}
           </p>
-          <h1>{reports ? "Performance reports" : "Planner overview"}</h1>
+          <h1>{reports ? "Performance reports" : finding}</h1>
         </div>
         <div className="inline">
-          <Button asChild>
-            <a href="#scenario" className="btn">
-              Run scenario <ArrowRight size={17} />
-            </a>
+          <Button className="btn lp-primary" onClick={primary[1]}>
+            {primary[0]} <ArrowRight size={17} />
           </Button>
-          <Button
-            variant="outline"
-            className="ghost"
-            disabled={!rows.length}
-            onClick={() => exportRows(chosen.length ? chosen : ordered)}
-          >
-            <Download size={16} />
-            {chosen.length ? "Export selected" : "Export CSV"}
+          <Button asChild variant="outline">
+            <a href="#scenario" className="ghost lp-quiet">
+              Run a what-if
+            </a>
           </Button>
         </div>
       </div>
@@ -862,7 +825,7 @@ export function Planner({ all, reports, children }) {
           Open my work
         </a>
       </section>
-      <Stats metrics={reports||user.approvalRole==="Supply Chain"||user.role==="Viewer"?metrics:personal} />
+      <Figures metrics={reports||user.approvalRole==="Supply Chain"||user.role==="Viewer"?metrics:personal} />
       <div className="sourcebar">
         <div className="sourceinfo">
           <Info size={14} aria-hidden="true" />
@@ -908,6 +871,14 @@ export function Planner({ all, reports, children }) {
               )}
             </div>
             <div className="righttools">
+              <Button preserveLayout
+                className="plain lp-export"
+                disabled={!rows.length}
+                onClick={() => exportRows(chosen.length ? chosen : ordered)}
+              >
+                <Download size={15} />
+                {chosen.length ? "Export selected" : "Export CSV"}
+              </Button>
               <Button preserveLayout
                 className="plain saveview"
                 onClick={save}
@@ -1167,14 +1138,7 @@ export function Planner({ all, reports, children }) {
                 ).map((row, i) => (
                   <tr
                     key={row.id}
-                    className={
-                      due(row.original) ||
-                      row.original.flags.some((f) => f.level === "error")
-                        ? "row-critical"
-                        : row.original.ltb
-                          ? "row-warn"
-                          : ""
-                    }
+                    className={due(row.original) ? "row-critical lp-row-late" : ""}
                     data-index={virtual ? indexes[i].index : i}
                     aria-rowindex={(virtual ? indexes[i].index : i) + 2}
                     ref={virtual ? windowed.measureElement : undefined}

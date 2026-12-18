@@ -2,6 +2,7 @@ import { readySteps, eligible } from "../lib/flow.js";
 import { Button } from "../components/kit/button";
 import { ChangeTools } from "./Workspace.jsx";
 import { useMemo, useState } from "react";
+import { TitleBlock, RevBubble } from "../components/TitleBlock.jsx";
 import { UnsavedGuard } from "../components/UnsavedGuard.jsx";
 import { DataTable } from "../components/DataTable.jsx";
 import { ImpactCard, EscalationNote } from "../components/ImpactCard.jsx";
@@ -103,6 +104,7 @@ export default function ChangeDetail({ id }) {
     a.fromRev
       ? s.revisions.find((r) => r.itemId === a.itemId && r.rev === a.fromRev)
       : null;
+  const targets = [...new Set(c.affected.map((a) => a.toRev).filter(Boolean))];
   const save = (patch) => run("updateChange", { changeId: c.id, patch });
   const openRev = (itemId) => {
     const r = pendRev(itemId);
@@ -112,43 +114,98 @@ export default function ChangeDetail({ id }) {
 
   return (
     <>
-      <div className="page-head">
-        <div>
-          <p className="crumb">
-            <Link to="changes">Changes</Link> /{" "}
-            {isEco ? "Change order" : "Change request"}
-          </p>
-          <h1>
-            <span className="pn-big">{c.id}</span> {c.title}
-          </h1>
-          <div className="meta">
-            <Status value={c.status} />
-            <span className={`prio p-${c.priority}`}>{c.priority}</span>
-            <span className="muted">
-              Raised by {c.createdBy}, {shortDate(c.createdAt)}
+      <p className="crumb tb-crumb">
+        <Link to="changes">Changes</Link> /{" "}
+        {isEco ? "Change order" : "Change request"}
+      </p>
+      <TitleBlock
+        label="Change title block"
+        revLabel={targets.length ? <>To <Term k="Rev">rev</Term></> : "Kind"}
+        rev={
+          targets.length ? (
+            <span className="tb-revs">
+              {targets.slice(0, 3).map((l) => (
+                <RevBubble
+                  key={l}
+                  letter={l}
+                  pending={!["Released", "Closed"].includes(c.status)}
+                  size={targets.length > 1 ? "md" : "lg"}
+                />
+              ))}
+              {targets.length > 3 && (
+                <span className="tb-more">+{targets.length - 3}</span>
+              )}
             </span>
-            {c.linked.map((l) => (
-              <span key={l} className="muted">
-                Linked <ChangeLink id={l} />
+          ) : (
+            <span className="tb-kind">{c.type}</span>
+          )
+        }
+        cells={[
+          { key: "t", label: "Title", kind: "big", children: <h1>{c.title}</h1> },
+          {
+            key: "id",
+            label: "Change ID",
+            kind: "code",
+            children: <span className="pn-big">{c.id}</span>,
+          },
+          {
+            key: "st",
+            label: "Status",
+            children: (
+              <span className="tb-chips">
+                <Status value={c.status} />
+                <span className={`prio p-${c.priority}`}>{c.priority}</span>
               </span>
-            ))}
-          </div>
-        </div>
-        <div className="actions">
-          {isEco && (
-            <a className="btn ghost" href="#controls">
-              Release gates ({outstanding(s, c.id).length} pending)
-            </a>
-          )}
-          {isEco && !["Released", "Cancelled"].includes(c.status) && gapCount(s, c) > 0 && (
-            <a className="btn ghost" href="#compliance">
-              Compliance gaps ({gapCount(s, c)})
-            </a>
-          )}
-          {!["Released", "Closed", "Cancelled"].includes(c.status) &&
-            canEdit(user) && <CancelButton c={c} />}
-        </div>
-      </div>
+            ),
+          },
+          {
+            key: "ty",
+            label: "Type",
+            children: isEco ? (
+              <Term k="ECO">Change order (ECO)</Term>
+            ) : (
+              <Term k="ECR">Change request (ECR)</Term>
+            ),
+          },
+          {
+            key: "by",
+            label: "Raised by",
+            children: (
+              <>
+                {c.createdBy}
+                <span className="tb-sub">{shortDate(c.createdAt)}</span>
+              </>
+            ),
+          },
+        ]}
+        bar={
+          <>
+            <div className="tb-bar-left">
+              {c.linked.map((l) => (
+                <span key={l} className="muted">
+                  Linked <ChangeLink id={l} />
+                </span>
+              ))}
+            </div>
+            <div className="tb-bar-actions">
+              {isEco && (
+                <a className="btn ghost tb-quiet" href="#controls">
+                  Release gates ({outstanding(s, c.id).length} pending)
+                </a>
+              )}
+              {isEco && !["Released", "Cancelled"].includes(c.status) && gapCount(s, c) > 0 && (
+                <a className="btn ghost tb-quiet" href="#compliance">
+                  Compliance gaps ({gapCount(s, c)})
+                </a>
+              )}
+              {!["Released", "Closed", "Cancelled"].includes(c.status) &&
+                canEdit(user) && <CancelButton c={c} />}
+            </div>
+          </>
+        }
+      >
+        <ChangeNextStep c={c} problems={problems} />
+      </TitleBlock>
       <section className="card glance" aria-label="Summary">
         <div>
           <small>Stage</small>
@@ -205,8 +262,6 @@ export default function ChangeDetail({ id }) {
           </li>
         ))}
       </ol>
-
-      <ChangeNextStep c={c} problems={problems} />
 
       <nav className="eco-jumps" aria-label="Change sections">
         <a href="#affected-items" onClick={jump}>
