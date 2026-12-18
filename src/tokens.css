@@ -1,0 +1,166 @@
+/* Single authoritative design token sheet for Boxy PLM (light + dark) */
+@font-face {
+  font-family: DM;
+  src: url("@fontsource-variable/dm-sans/files/dm-sans-latin-wght-normal.woff2")
+    format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: Plex;
+  src: url("@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2")
+    format("woff2");
+  font-weight: 500;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light dark;
+  --cover-image: url("./processor.jpg");
+
+  /* Typography */
+  --font: DM, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --head: var(--font);
+  --code: Plex, ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  /* Foundation surfaces (distinct elevation planes in light & dark) */
+  --bg: light-dark(#f3f6f9, #0c141d);
+  --panel: light-dark(#ffffff, #15212d);
+  --raised: light-dark(#ffffff, #1c2b3a);
+  --soft: light-dark(#f7f9fc, #1e2e3e);
+  --track: light-dark(#e2e8f0, #2a3d50);
+
+  /* Ink & borders (WCAG AA/AAA verified) */
+  --ink: light-dark(#102536, #eaf2fa);
+  --ink2: light-dark(#304659, #d0deeb);
+  --muted: light-dark(#536779, #aabed0);
+  --line: light-dark(#d8e2eb, #304558);
+  --hair: light-dark(#e8eef4, #243647);
+  --border-control: light-dark(#728599, #8298b0);
+
+  /* Interactive & brand accents */
+  --link: light-dark(#006681, #65daf5);
+  --active: light-dark(#e1f5fb, #10394a);
+  --highlight: light-dark(#f0f8fc, #1c3345);
+  --signal: #ffcb60;
+  --signal-hover: #f4be4c;
+  --signal-border: light-dark(#d69e24, #ffcb60);
+  --signal-ink: #142534;
+  --brand-primary: #153945;
+  --brand-primary-hover: #205363;
+  --brand-tint: light-dark(#e1f5fb, #10394a);
+
+  /* Domain palette: location & spatial orientation */
+  --domain-planning: light-dark(#006681, #65daf5);
+  --domain-planning-bg: light-dark(#e1f5fb, #10394a);
+  --domain-planning-border: light-dark(#9dd7e8, #1e5770);
+
+  --domain-product: light-dark(#334fb3, #a9bcff);
+  --domain-product-bg: light-dark(#eaf0ff, #1f2d54);
+  --domain-product-border: light-dark(#b8c8f7, #384e8c);
+
+  --domain-operations: light-dark(#6341aa, #cbb4ff);
+  --domain-operations-bg: light-dark(#f1ecff, #2f2450);
+  --domain-operations-border: light-dark(#d2c0fa, #503d85);
+
+  --domain-changes: light-dark(#8a396d, #f4addb);
+  --domain-changes-bg: light-dark(#fbeafa, #422135);
+  --domain-changes-border: light-dark(#e8b8de, #70395a);
+
+  --domain-workspace: light-dark(#35516b, #a3bdd4);
+  --domain-workspace-bg: light-dark(#edf2f7, #1d2e3f);
+  --domain-workspace-border: light-dark(#c6d3e0, #354e66);
+
+  /* Active domain defaults (overridden by [data-domain]) */
+  --domain: var(--domain-planning);
+  --domain-bg: var(--domain-planning-bg);
+  --domain-border: var(--domain-planning-border);
+
+  /* Semantic status palette (WCAG AA verified >= 5.6:1) */
+  --ok: light-dark(#006950, #69e0b6);
+  --ok-bg: light-dark(#e1f6ed, #123d33);
+  --ok-border: light-dark(#a4e2c8, #1f6152);
+  --ok-solid-ink: light-dark(#ffffff, #0b261f);
+
+  --warn: light-dark(#8a4b00, #ffcb76);
+  --warn-bg: light-dark(#fff1d5, #452f12);
+  --warn-border: light-dark(#f3cb81, #6e4b1c);
+
+  --bad: light-dark(#b12632, #ff9ca5);
+  --bad-bg: light-dark(#ffe9eb, #49242c);
+  --bad-border: light-dark(#f5b5bc, #783846);
+
+  --info: light-dark(#334fb3, #a9bcff);
+  --info-bg: light-dark(#eaf0ff, #1f2d54);
+  --info-border: light-dark(#b8c8f7, #384e8c);
+
+  --review: light-dark(#6341aa, #cbb4ff);
+  --review-bg: light-dark(#f1ecff, #2f2450);
+  --review-border: light-dark(#d2c0fa, #503d85);
+
+  /* Accessible 6-hue chart palette (stable by entity identity) */
+  --chart-1: light-dark(#007c99, #58d2ed);
+  --chart-2: light-dark(#465fc2, #91a9ff);
+  --chart-3: light-dark(#00816c, #55d7b6);
+  --chart-4: light-dark(#8050b5, #c9a1ff);
+  --chart-5: light-dark(#a65e00, #fbc46b);
+  --chart-6: light-dark(#ab467f, #f19acd);
+  --chart-cyan: var(--chart-1);
+  --chart-gold: var(--chart-5);
+  --chart-signal: var(--signal);
+
+  /* Legacy aliases mapped cleanly to single token layer */
+  --green: var(--brand-primary);
+  --green-2: var(--brand-primary-hover);
+  --lime: var(--domain-product-bg);
+  --coral: var(--domain);
+  --cyan: #35b7db;
+  --jade: var(--chart-3);
+  --gold: var(--chart-5);
+  --tomato: var(--bad);
+  --dot: light-dark(#bcc5c438, #7e949218);
+
+  /* Spacing, radii & elevation */
+  --gutter: clamp(18px, 2.2vw, 38px);
+  --gap: 16px;
+  --radius: 12px;
+  --radius-sm: 7px;
+  --radius-table: 10px;
+  --radius-badge: 5px;
+  --edge: 0 1px 2px light-dark(rgba(16, 37, 54, 0.06), rgba(0, 0, 0, 0.32));
+  --floating: 0 12px 36px light-dark(rgba(16, 37, 54, 0.14), rgba(0, 0, 0, 0.48));
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+/* Route-driven domain scope */
+[data-domain="planning"] {
+  --domain: var(--domain-planning);
+  --domain-bg: var(--domain-planning-bg);
+  --domain-border: var(--domain-planning-border);
+}
+[data-domain="product"] {
+  --domain: var(--domain-product);
+  --domain-bg: var(--domain-product-bg);
+  --domain-border: var(--domain-product-border);
+}
+[data-domain="operations"] {
+  --domain: var(--domain-operations);
+  --domain-bg: var(--domain-operations-bg);
+  --domain-border: var(--domain-operations-border);
+}
+[data-domain="changes"] {
+  --domain: var(--domain-changes);
+  --domain-bg: var(--domain-changes-bg);
+  --domain-border: var(--domain-changes-border);
+}
+[data-domain="workspace"] {
+  --domain: var(--domain-workspace);
+  --domain-bg: var(--domain-workspace-bg);
+  --domain-border: var(--domain-workspace-border);
+}

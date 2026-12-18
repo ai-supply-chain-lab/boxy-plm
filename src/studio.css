@@ -1,20 +1,4 @@
-/* Shared work surfaces and navigation */
-:root {
-  --bg: light-dark(#f2f5f7, #10171c);
-  --panel: light-dark(#fff, #19232a);
-  --soft: light-dark(#f5f8fa, #202e37);
-  --ink: light-dark(#132532, #f0f6fa);
-  --ink2: light-dark(#2e414d, #d7e3eb);
-  --muted: light-dark(#566875, #adbfcb);
-  --hair: light-dark(#e7edf0, #2a3943);
-  --line: light-dark(#d6dfe5, #374852);
-  --link: light-dark(#006684, #7cdcf1);
-  --active: light-dark(#d8f2f8, #173f50);
-  --highlight: light-dark(#eaf7fa, #1b3641);
-  --radius: 14px;
-  --edge: 0 2px 4px #0d293604, 0 1px 2px #0d293605;
-  --gap: 16px;
-}
+/* Shared work surfaces and navigation (tokens live in src/tokens.css) */
 body {
   background-image: none;
 }

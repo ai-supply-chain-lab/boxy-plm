@@ -72,28 +72,46 @@ const heading = (name, sub, action) => (
     <div className="inline">{action}</div>
   </div>
 );
-// Plain text of a cell, so react nodes (links, tags) can still be sorted.
-const cellText = (c) =>
-  c == null || typeof c === "boolean"
-    ? ""
-    : typeof c === "object"
-      ? [].concat(c.props?.children ?? c).map(cellText).join(" ")
-      : String(c);
-function Grid({ heads, rows, empty }) {
+// Plain text of a cell, so react nodes (links, tags) can still be sorted safely.
+const cellText = (c) => {
+  if (c == null || typeof c === "boolean") return "";
+  if (Array.isArray(c)) return c.map(cellText).join(" ");
+  if (typeof c === "object") {
+    if (c.props && "children" in c.props) return cellText(c.props.children);
+    if (c.props && c.props.id != null) return String(c.props.id);
+    if (c.props && c.props.value != null) return String(c.props.value);
+    return "";
+  }
+  return String(c);
+};
+const sortKey = (raw) => {
+  const s = cellText(raw).trim();
+  if (!s || s === "—") return "";
+  const cleaned = s.replace(/[$,%\s]/g, "").replace(/,/g, "");
+  if (/^-?\d+(\.\d+)?$/.test(cleaned)) return Number(cleaned);
+  return s.toLowerCase();
+};
+const NUM_HEAD = /^(Qty|Quantity|Arriving|Demand|Balance|Buy|Reserve|Cost|Spend|On hand|On order|Gap|Short|MOQ|Unit|Ext|Price|Lead|Pull|Excess|Age|Stock|Delta)/i;
+function Grid({ heads, rows, empty, viewKey }) {
   const columns = useMemo(
     () =>
       heads.map((h, j) => ({
         id: "c" + j,
         header: h || (() => <span className="sr">Actions</span>),
-        size: /^(Actions|Evidence)$/.test(h) ? 190 : 140,
+        size: /^(Actions|Evidence)$/.test(h) ? 190 : j === 0 ? 155 : 140,
         enableSorting: !!h && h !== "Actions",
-        accessorFn: (r) => cellText(r[j]).trim().toLowerCase(),
+        meta: {
+          num: NUM_HEAD.test(h || ""),
+          sticky: j === 0,
+        },
+        accessorFn: (r) => sortKey(r[j]),
         cell: ({ row }) => row.original[j],
       })),
     [heads],
   );
   return (
     <DataTable
+      viewKey={viewKey}
       columns={columns}
       data={rows}
       getRowId={(_, i) => String(i)}
@@ -276,85 +294,198 @@ function Scenario({ arg }) {
           Open part
         </a>,
       )}
-      <section className="pane fields">
-        <label>
-          Component
-          <select
-            value={id}
-            onChange={(e) => {
-              set(e.target.value);
-              choose({});
-            }}
+      <div className="sim-grid">
+        <section className="sim-card assumptions" aria-label="Scenario assumptions">
+          <p className="sim-kicker">1 · Temporary simulation (does not modify the build plan)</p>
+          <div className="fields" style={{ margin: 0, padding: 0, border: 0, background: "transparent", boxShadow: "none" }}>
+            <label>
+              Component
+              <select
+                value={id}
+                onChange={(e) => {
+                  set(e.target.value);
+                  choose({});
+                }}
+              >
+                {opts}
+              </select>
+            </label>
+            <label>
+              Build volume · {scale}%
+              <input
+                type="range"
+                min="0"
+                max="250"
+                step="5"
+                value={scale}
+                onChange={(e) => mult(+e.target.value)}
+              />
+            </label>
+            <label>
+              Supplier offer
+              <select
+                value={offer?.id || ""}
+                onChange={(e) => choose({ offer: e.target.value })}
+              >
+                {offers.map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.supplier.name} · {money(o.unitPrice)} · {o.leadTimeWeeks} wk
+                    · min {o.moq}
+                  </option>
+                ))}
+                {!offers.length && <option>No offer · using item cost</option>}
+              </select>
+            </label>
+            <label>
+              Pack multiple
+              <Input
+                type="number"
+                min="1"
+                value={pack}
+                onChange={(e) => choose({ ...terms, pack: e.target.value })}
+              />
+            </label>
+            {stock.deliveries ? (
+              <div className="sim-stat">
+                <small>Receipt schedule</small>
+                <span style={{ fontSize: 13 }}>
+                  Managed in Supply imports ·{" "}
+                  <a href={"#exchange/" + id}>Manage receipts</a>
+                </span>
+              </div>
+            ) : (
+              <label>
+                Open order arrival
+                <Input
+                  type="date"
+                  value={eta}
+                  onChange={(e) => choose({ ...terms, eta: e.target.value })}
+                />
+              </label>
+            )}
+          </div>
+        </section>
+        <section className="sim-card commit-box" aria-label="Commit supply terms">
+          <div>
+            <p className="sim-kicker">2 · Persist supplier terms</p>
+            <p className="muted small" style={{ margin: "0 0 8px" }}>
+              Saving updates this part&apos;s approved supplier offer, pack multiple
+              ({pack}), and open-order ETA. Build volume ({scale}%) stays temporary.
+            </p>
+            <dl style={{ display: "grid", gridTemplateColumns: "1fr auto", gap: "4px 10px", margin: 0, fontSize: 13 }}>
+              <dt className="muted">Supplier</dt>
+              <dd style={{ margin: 0, fontWeight: 600 }}>{offer?.supplier?.name || "None"}</dd>
+              <dt className="muted">Unit price</dt>
+              <dd style={{ margin: 0, fontWeight: 600 }}>{money(unit)}</dd>
+              <dt className="muted">Suggested buy</dt>
+              <dd style={{ margin: 0, fontWeight: 600 }}>{fmt(x.buy)} ({money(x.buy * unit)})</dd>
+            </dl>
+          </div>
+          <Button
+            title="Supply Chain or Admin can apply terms"
+            disabled={
+              !offer ||
+              !(user.role === "Admin" || user.approvalRole === "Supply Chain")
+            }
+            onClick={() =>
+              run(
+                "operation",
+                { kind: "terms", id, fields: { offer: offer.id, pack, eta } },
+                "Saved supplier, pack and arrival date.",
+              )
+            }
           >
-            {opts}
-          </select>
-        </label>
-        <label>
-          Build volume · {scale}%
-          <input
-            type="range"
-            min="0"
-            max="250"
-            step="5"
-            value={scale}
-            onChange={(e) => mult(+e.target.value)}
-          />
-        </label>
-        <label>
-          Supplier offer
-          <select
-            value={offer?.id || ""}
-            onChange={(e) => choose({ offer: e.target.value })}
-          >
-            {offers.map((o) => (
-              <option key={o.id} value={o.id}>
-                {o.supplier.name} · {money(o.unitPrice)} · {o.leadTimeWeeks} wk
-                · min {o.moq}
-              </option>
-            ))}
-            {!offers.length && <option>No offer · using item cost</option>}
-          </select>
-        </label>
-        <label>
-          Pack multiple
-          <Input
-            type="number"
-            min="1"
-            value={pack}
-            onChange={(e) => choose({ ...terms, pack: e.target.value })}
-          />
-        </label>
-        <label>
-          {stock.deliveries
-            ? "Managed in Supply imports"
-            : "Open order arrival"}
-          <Input
-            type="date"
-            disabled={!!stock.deliveries}
-            value={eta}
-            onChange={(e) => choose({ ...terms, eta: e.target.value })}
-          />
-        </label>
-        <Button
-          title="Supply Chain or Admin can apply terms"
-          disabled={
-            !offer ||
-            !(user.role === "Admin" || user.approvalRole === "Supply Chain")
-          }
-          onClick={() =>
-            run(
-              "operation",
-              { kind: "terms", id, fields: { offer: offer.id, pack, eta } },
-              "Saved supplier, pack and arrival date.",
-            )
-          }
-        >
-          Apply supply terms
-        </Button>
-      </section>
+            Apply supply terms
+          </Button>
+        </section>
+      </div>
       <section className="pane">
         <Market id={id} />
         <h2>Projected inventory</h2>
+        <div className="sim-metrics">
+          <div className={"sim-stat" + (x.net > 0 ? " bad" : " ok")}>
+            <small>Net shortage</small>
+            <strong>{fmt(x.net)}</strong>
+          </div>
+          <div className="sim-stat">
+            <small>Suggested buy</small>
+            <strong>{fmt(x.buy)}</strong>
+          </div>
+          <div className="sim-stat">
+            <small>Estimated buy cost</small>
+            <strong>{money(x.buy * unit)}</strong>
+          </div>
+          <div className={"sim-stat" + (x.firstGap ? " bad" : " ok")}>
+            <small>First gap</small>
+            <strong>{x.firstGap || "None"}</strong>
+          </div>
+          <div className="sim-stat">
+            <small>Lead-time cutoff</small>
+            <strong>{x.orderBy || "—"}</strong>
+          </div>
+        </div>
+        {x.timeline.length > 1 && (() => {
+          const vals = x.timeline.map((t) => t.balance);
+          const minV = Math.min(0, x.reserve, ...vals);
+          const maxV = Math.max(1, x.reserve, ...vals);
+          const span = Math.max(1, maxV - minV);
+          const W = 680, H = 128, padL = 52, padR = 20, padT = 16, padB = 26;
+          const parsedTimes = x.timeline.map((t) => (t.date ? Date.parse(t.date + "T12:00:00Z") : NaN));
+          const allDated = parsedTimes.every((ms) => !Number.isNaN(ms));
+          const minT = allDated ? Math.min(...parsedTimes) : 0;
+          const maxT = allDated ? Math.max(...parsedTimes) : Math.max(1, x.timeline.length - 1);
+          const spanT = Math.max(1, maxT - minT);
+          const xAt = (i) =>
+            padL +
+            (((allDated ? parsedTimes[i] : i) - minT) / spanT) *
+              (W - padL - padR);
+          const yAt = (v) => padT + ((maxV - v) / span) * (H - padT - padB);
+          const threshY = yAt(x.reserve);
+          const pts = x.timeline.map((t, i) => `${xAt(i).toFixed(1)},${yAt(t.balance).toFixed(1)}`).join(" ");
+          const shortLbl = (d) =>
+            d ? new Date(d + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "Start";
+          return (
+            <div className="sim-chart-wrap" role="img" aria-label={`Projected inventory trajectory from ${shortLbl(x.timeline[0].date)} to ${shortLbl(x.timeline[x.timeline.length - 1].date)}`}>
+              <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet">
+                <rect x={padL} y={threshY} width={W - padL - padR} height={Math.max(0, H - padB - threshY)} fill="var(--bad-bg)" opacity="0.7" />
+                <line x1={padL} y1={threshY} x2={W - padR} y2={threshY} stroke="var(--bad)" strokeWidth="1.2" strokeDasharray="4 4" />
+                <text x={padL - 6} y={threshY + 4} textAnchor="end" fontSize="10.5" fill="var(--bad)">{fmt(x.reserve)}</text>
+                <text x={padL - 6} y={padT + 4} textAnchor="end" fontSize="10.5" fill="var(--muted)">{fmt(maxV)}</text>
+                {minV < x.reserve && (
+                  <text x={padL - 6} y={H - padB} textAnchor="end" fontSize="10.5" fill="var(--bad)">{fmt(minV)}</text>
+                )}
+                <polyline fill="none" stroke="var(--chart-1)" strokeWidth="2.2" points={pts} />
+                {x.timeline.map((t, i) => {
+                  const cx = xAt(i), cy = yAt(t.balance);
+                  const showTick = i === 0 || i === x.timeline.length - 1 || x.timeline.length <= 5;
+                  return (
+                    <g key={i}>
+                      <circle
+                        cx={cx}
+                        cy={cy}
+                        r="4.2"
+                        fill={t.balance < x.reserve ? "var(--bad)" : "var(--ok)"}
+                        stroke="var(--panel)"
+                        strokeWidth="1.5"
+                      >
+                        <title>{`${t.date || "Start"}: balance ${fmt(t.balance)}`}</title>
+                      </circle>
+                      {showTick && (
+                        <text x={cx} y={H - 8} textAnchor={i === 0 ? "start" : i === x.timeline.length - 1 ? "end" : "middle"} fontSize="10.5" fill="var(--muted)">
+                          {shortLbl(t.date)}
+                        </text>
+                      )}
+                    </g>
+                  );
+                })}
+              </svg>
+              <div className="sim-chart-legend">
+                <span>Dashed line: safety reserve ({fmt(x.reserve)}) · Shaded zone: below reserve</span>
+                <span>Min balance: {fmt(Math.min(...vals))} · Ending balance: {fmt(vals[vals.length - 1])}</span>
+              </div>
+            </div>
+          );
+        })()}
         <p>
           Reserve {fmt(x.reserve)} · First gap {x.firstGap || "None"} ·
           Lead-time cutoff {x.orderBy || "—"} ·{" "}
@@ -2774,7 +2905,9 @@ function Calendar() {
                 ? "Check lead"
                 : x.remaining < 0
                   ? "Past due"
-                  : x.remaining + " days"}
+                  : x.remaining === 1
+                    ? "1 day"
+                    : x.remaining + " days"}
             </Tag>,
             fmt(x.reserve),
             fmt(x.buy),

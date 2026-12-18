@@ -62,7 +62,7 @@ export function DataTable({
   const virtual = useVirtualizer({
     count: windowed ? allRows.length : 0,
     getScrollElement: () => scroller.current,
-    estimateSize: () => 49,
+    estimateSize: () => (document.querySelector(".studio.dense") ? 36 : 49),
     overscan: 12,
   });
   const items = windowed ? virtual.getVirtualItems() : [];
@@ -129,18 +129,29 @@ export function DataTable({
         </div>
       )}
     <div ref={scroller} className={"card flush dt-scroll" + (inline ? " dt-inline" : "")}>
-      <table data-view={viewKey} className="dt" aria-label={label}>
+      <table
+        data-view={viewKey}
+        className="dt"
+        aria-label={label}
+        style={{ minWidth: Math.max(720, table.getTotalSize()) }}
+      >
         <thead>
           {table.getHeaderGroups().map((group) => (
             <tr key={group.id}>
-              {group.headers.map((h) => {
+              {group.headers.map((h, idx) => {
                 const sorted = h.column.getIsSorted();
                 const can = h.column.getCanSort();
+                const sticky = h.column.columnDef.meta?.sticky ?? idx === 0;
                 return (
                   <th
                     key={h.id}
                     style={{ width: h.getSize() }}
-                    className={h.column.columnDef.meta?.num ? "num" : ""}
+                    className={[
+                      h.column.columnDef.meta?.num ? "num" : "",
+                      sticky ? "dt-sticky" : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" ")}
                     aria-sort={
                       sorted === "asc"
                         ? "ascending"
@@ -198,15 +209,23 @@ export function DataTable({
               {...(windowed ? { "data-index": allRows.indexOf(row), ref: virtual.measureElement } : {})}
               {...(rowProps ? rowProps(row.original) : {})}
             >
-              {row.getVisibleCells().map((cell) => (
+              {row.getVisibleCells().map((cell, idx) => {
+                const sticky = cell.column.columnDef.meta?.sticky ?? idx === 0;
+                return (
                 <td
                   key={cell.id}
                   data-l={cell.column.id==="number"?"Part number":typeof cell.column.columnDef.header==="string"?cell.column.columnDef.header:cell.column.id}
-                  className={cell.column.columnDef.meta?.num ? "num" : ""}
+                  className={[
+                    cell.column.columnDef.meta?.num ? "num" : "",
+                    sticky ? "dt-sticky" : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
                 >
                   {flexRender(cell.column.columnDef.cell, cell.getContext())}
                 </td>
-              ))}
+                );
+              })}
             </tr>
           ))}
           {padBottom > 0 && (

@@ -1,39 +1,4 @@
-/* Global materials, chrome and action hierarchy */
-:root {
-  --cover-image: url("./processor.jpg");
-  --bg: light-dark(#f6f5ef, #121517);
-  --panel: light-dark(#fffefa, #1d2124);
-  --soft: light-dark(#f5f5f1, #262b2e);
-  --line: light-dark(#dcdcd4, #383f43);
-  --hair: light-dark(#e8e8df, #32383b);
-  --track: light-dark(#e7e9e6, #3c464c);
-  --ink: light-dark(#191c1d, #f3f4f1);
-  --ink2: light-dark(#373e42, #d1d8d9);
-  --muted: light-dark(#60676b, #aab4b7);
-  --link: light-dark(#006682, #77dbf5);
-  --green: #153945;
-  --green-2: #205363;
-  --lime: #dcf3fa;
-  --active: light-dark(#d6f1f8, #193e4b);
-  --highlight: light-dark(#edf7f8, #213137);
-  --cyan: #35b7db;
-  --signal: #ffcb60;
-  --dot: light-dark(#bcc5c449, #7e949223);
-  --jade: light-dark(#14988f, #5fcabd);
-  --gold: light-dark(#e5a12b, #e9b75d);
-  --edge: 0 1px 2px #18201e06;
-  --floating: 0 9px 32px #13191c1c, 0 1px 4px #13191c0b;
-  --radius: 15px;
-  --gap: 18px;
-  /* Semantic token aliases & WCAG 2.1 verified control/accent tokens */
-  --brand-primary: #153945;
-  --brand-primary-hover: #205363;
-  --brand-tint: light-dark(#dcf3fa, #193e4b);
-  --border-control: light-dark(#757c7f, #8b959a);
-  --chart-cyan: light-dark(#007796, #5ad0f0);
-  --chart-gold: light-dark(#9a6300, #f0be5b);
-  --chart-signal: light-dark(#a35d00, #ffcb60);
-}
+/* Global materials, chrome and action hierarchy (tokens live in src/tokens.css) */
 html {
   scroll-padding-top: 84px;
   accent-color: var(--link);

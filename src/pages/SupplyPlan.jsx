@@ -150,7 +150,7 @@ export default function SupplyPlan() {
         <div>
           <h1>Supply plan</h1>
           <p className="muted">
-            {monthly?"Forecast demand translated through effective BOM revisions. ERP owns purchase orders.":short.length+" of "+rows.length+" bought parts are short against the build plan."}
+            {monthly?"Forecast demand translated through effective BOM revisions. ERP owns purchase orders.":short.length+" of "+rows.length+" stocked, ordered, or demanded parts are short against the build plan."}
           </p>
         </div>
         <div className="actions">

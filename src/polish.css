@@ -1,0 +1,791 @@
+/* Boxy PLM — Precision Industrial visual hierarchy, domain identity & workbench upgrades */
+
+/* 1. Typography, surfaces & dark-mode elevation */
+.studio h1 {
+  font-size: clamp(24px, 2vw, 30px);
+  line-height: 1.2;
+  font-weight: 660;
+  letter-spacing: -0.035em;
+  color: var(--ink);
+}
+.studio h2,
+.studio .sectiontitle h2 {
+  font-size: 17px;
+  line-height: 1.3;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+.studio .main .surface,
+.studio .main .card,
+.studio .main .pane,
+.studio .main .foryou {
+  border-radius: var(--radius);
+  border-color: var(--line);
+  background: var(--panel);
+  box-shadow: var(--edge);
+}
+:root[data-theme="dark"] .studio .main .surface,
+:root[data-theme="dark"] .studio .main .card,
+:root[data-theme="dark"] .studio .main .pane,
+:root[data-theme="dark"] .studio .main .metric-panel[data-slot="card"],
+:root[data-theme="dark"] .studio .main .foryou {
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.06) inset,
+    0 2px 8px rgba(0, 0, 0, 0.25);
+}
+:root[data-theme="dark"] .studio .mast {
+  background: var(--raised);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.07) inset,
+    0 4px 16px rgba(0, 0, 0, 0.35);
+}
+
+/* 2. Unified Signal Yellow primary CTA & clean button hierarchy (strictly scoped to primary actions) */
+.studio .main .btn:not(.ghost):not(.plain):not(.danger):not(.go),
+.studio .main .deskhead .btn:not(.ghost),
+.studio .main .commit-box > button[data-slot="button"],
+.studio .main .page-head .actions > button[data-slot="button"]:not(.ghost):not(.plain):not(.danger):not(.go):not([data-variant="outline"]):not([data-variant="ghost"]) {
+  background: var(--signal);
+  color: var(--signal-ink);
+  border: 1px solid var(--signal-border);
+  border-radius: var(--radius-sm);
+  font-weight: 650;
+  text-decoration: none;
+  box-shadow: 0 1px 2px rgba(20, 37, 52, 0.1);
+}
+.studio .main .btn:not(.ghost):not(.plain):not(.danger):not(.go):hover:not(:disabled),
+.studio .main .deskhead .btn:not(.ghost):hover,
+.studio .main .commit-box > button[data-slot="button"]:hover:not(:disabled),
+.studio .main .page-head .actions > button[data-slot="button"]:not(.ghost):not(.plain):not(.danger):not(.go):not([data-variant="outline"]):not([data-variant="ghost"]):hover:not(:disabled) {
+  background: var(--signal-hover);
+  filter: none;
+  box-shadow: 0 2px 6px rgba(20, 37, 52, 0.16);
+}
+.studio .main .btn:disabled,
+.studio .main button[data-slot="button"]:disabled {
+  opacity: 0.45;
+  box-shadow: none;
+}
+.studio .main .ghost,
+.studio .main .btn.ghost,
+.studio .main .btnlike.ghost {
+  border-radius: var(--radius-sm);
+  text-decoration: none;
+  border-color: var(--line);
+  background: var(--panel);
+  color: var(--ink2);
+}
+.studio .main .ghost:hover:not(:disabled),
+.studio .main .btn.ghost:hover:not(:disabled) {
+  background: var(--soft);
+  border-color: var(--border-control);
+  color: var(--ink);
+}
+
+/* Keep boxed navigation shortcuts crisp without raw hyperlink underlines */
+.studio .quickLinks a,
+.studio .foryou-go,
+.studio .mast .asklink,
+.studio .factorySwitch a {
+  text-decoration: none !important;
+}
+.studio .factorySwitch {
+  padding: 7px 14px;
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+.studio .factorySwitch a {
+  color: var(--domain);
+  font-weight: 600;
+}
+.studio .quickLinks {
+  margin: 0 0 10px;
+  gap: 8px;
+}
+.studio .quickLinks a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 11px;
+  min-height: 30px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--ink2);
+  font-size: 12.5px;
+  font-weight: 560;
+  transition: border-color 0.12s ease, background 0.12s ease, color 0.12s ease;
+}
+.studio .quickLinks a:hover {
+  background: var(--domain-bg);
+  border-color: var(--domain-border);
+  color: var(--domain);
+}
+
+/* 3. Domain-colored navigation, active states & clean single tab underline */
+.studio .mast .navset > button[data-nav-domain="planning"][data-current="true"] {
+  color: var(--domain-planning);
+  background: var(--domain-planning-bg);
+  box-shadow: inset 0 0 0 1px var(--domain-planning-border);
+}
+.studio .mast .navset > button[data-nav-domain="product"][data-current="true"] {
+  color: var(--domain-product);
+  background: var(--domain-product-bg);
+  box-shadow: inset 0 0 0 1px var(--domain-product-border);
+}
+.studio .mast .navset > button[data-nav-domain="operations"][data-current="true"] {
+  color: var(--domain-operations);
+  background: var(--domain-operations-bg);
+  box-shadow: inset 0 0 0 1px var(--domain-operations-border);
+}
+.studio .mast .navset > button[data-nav-domain="workspace"][data-current="true"] {
+  color: var(--domain-workspace);
+  background: var(--domain-workspace-bg);
+  box-shadow: inset 0 0 0 1px var(--domain-workspace-border);
+}
+.studio[data-domain="changes"] .mast .navset > button[data-nav-domain="product"][data-current="true"] {
+  color: var(--domain-changes);
+  background: var(--domain-changes-bg);
+  box-shadow: inset 0 0 0 1px var(--domain-changes-border);
+}
+.studio .mast .navset > button .nav-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  flex: none;
+  opacity: 0.72;
+}
+.studio .mast .navset > button[data-nav-domain="planning"] .nav-dot { background: var(--domain-planning); }
+.studio .mast .navset > button[data-nav-domain="product"] .nav-dot { background: var(--domain-product); }
+.studio .mast .navset > button[data-nav-domain="operations"] .nav-dot { background: var(--domain-operations); }
+.studio .mast .navset > button[data-nav-domain="workspace"] .nav-dot { background: var(--domain-workspace); }
+.studio[data-domain="changes"] .mast .navset > button[data-nav-domain="product"] .nav-dot { background: var(--domain-changes); }
+
+/* Single reliable active underline on sub-page family tabs */
+.studio .family {
+  position: relative;
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--line);
+  margin: 0 0 14px;
+}
+.studio .family::after {
+  display: none !important;
+}
+.studio .family a {
+  position: relative;
+  border-bottom: 2.5px solid transparent;
+  margin-bottom: -1px;
+  border-radius: 7px 7px 0 0;
+  text-decoration: none;
+  color: var(--muted);
+  font-weight: 560;
+  transition: color 0.12s ease, background 0.12s ease;
+}
+.studio .family a:hover {
+  color: var(--ink);
+  background: var(--soft);
+}
+.studio .family a[aria-current="page"] {
+  color: var(--domain);
+  background: var(--domain-bg);
+  border-bottom-color: var(--domain);
+  font-weight: 650;
+}
+
+/* Domain pill accent on interior page headers */
+.studio .recordpage .page-head {
+  padding-left: 12px;
+  border-left: 3.5px solid var(--domain);
+}
+.studio .recordpage .page-head h1 {
+  margin-bottom: 3px;
+}
+
+/* 4. Compact Overview header & Signal KPI Cards */
+.studio .deskhead.minimal {
+  position: relative;
+  padding: 12px 16px;
+  margin: 8px 0 10px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--domain);
+  border-radius: var(--radius);
+  box-shadow: var(--edge);
+}
+.studio .deskhead.minimal .inline {
+  padding-right: 44px;
+}
+.studio .deskhead.minimal h1 {
+  font-size: clamp(21px, 1.8vw, 26px);
+  color: var(--ink);
+  margin: 2px 0 0;
+}
+.studio .deskhead.minimal p {
+  color: var(--muted);
+  font-size: 12.5px;
+  margin: 0;
+}
+.studio .deskhead.minimal .togglecover {
+  top: 50%;
+  bottom: auto;
+  right: 12px;
+  transform: translateY(-50%);
+  color: var(--muted);
+  border: 1px solid var(--line);
+  background: var(--soft);
+  border-radius: var(--radius-sm);
+}
+.studio .deskhead.minimal .togglecover:hover {
+  color: var(--ink);
+  background: var(--active);
+}
+
+/* Streamlined actionable For-You strip */
+.studio .main .foryou {
+  padding: 10px 16px;
+  margin: 0 0 12px;
+  border-left: 4px solid var(--bad);
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--bad-bg) 55%, var(--panel)) 0%,
+    var(--panel) 32%
+  );
+  gap: 14px;
+}
+.studio .main .foryou.calm {
+  border-left-color: var(--domain);
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--domain-bg) 55%, var(--panel)) 0%,
+    var(--panel) 32%
+  );
+}
+.studio .main .foryou ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+.studio .main .foryou li a {
+  display: block;
+  padding: 3px 9px;
+  border-radius: 6px;
+  background: var(--soft);
+  border: 1px solid var(--hair);
+  color: var(--ink2);
+  text-decoration: none;
+  font-size: 12.5px;
+  font-weight: 520;
+  max-width: 360px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.studio .main .foryou li a:hover {
+  background: var(--domain-bg);
+  border-color: var(--domain-border);
+  color: var(--domain);
+}
+.studio .main .foryou-go {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 11px;
+  border-radius: var(--radius-sm);
+  background: var(--domain-bg);
+  color: var(--domain);
+  border: 1px solid var(--domain-border);
+  font-size: 12.5px;
+  font-weight: 650;
+}
+.studio .main .foryou-go:hover {
+  background: var(--active);
+}
+
+/* KPI Signal Cards with top semantic accent bar */
+.studio .metric-panel[data-slot="card"] {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius);
+  transition: border-color 0.14s ease, transform 0.14s ease, box-shadow 0.14s ease;
+}
+.studio .metric-panel[data-slot="card"]::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3px;
+  background: var(--domain);
+}
+.studio .metric-panel.red[data-slot="card"]::before { background: var(--bad); }
+.studio .metric-panel.amber[data-slot="card"]::before { background: var(--warn); }
+.studio .metric-panel.violet[data-slot="card"]::before { background: var(--domain-changes); }
+.studio .metric-panel.mint[data-slot="card"]::before { background: var(--ok); }
+.studio .metric-panel[data-slot="card"]:hover {
+  transform: translateY(-1px);
+  border-color: var(--border-control);
+}
+.studio .metric-panel .kpi {
+  padding: 13px 15px;
+  gap: 6px;
+}
+.studio .metric-panel.red i {
+  background: var(--bad-bg);
+  color: var(--bad);
+}
+.studio .metric-panel.amber i {
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+.studio .metric-panel.violet i {
+  background: var(--domain-changes-bg);
+  color: var(--domain-changes);
+}
+.studio .metric-panel.mint i {
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+
+/* Compact source/meta bar */
+.studio .sourcebar {
+  min-height: 34px;
+  padding: 2px 4px;
+  margin-bottom: 6px;
+}
+
+/* 5. Semantic Badges, Quiet Production State & 3px Severity Row Stripes */
+.studio .badge,
+.studio .flag {
+  border-radius: var(--radius-badge);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px 8px;
+}
+.studio .lc-design { background: var(--review-bg); color: var(--review); border: 1px solid var(--review-border); }
+.studio .lc-proto { background: var(--info-bg); color: var(--info); border: 1px solid var(--info-border); }
+.studio .lc-nfnd { background: var(--warn-bg); color: var(--warn); border: 1px solid var(--warn-border); }
+.studio .lc-obs { background: var(--bad-bg); color: var(--bad); border: 1px solid var(--bad-border); }
+
+/* Quiet Production indicator in dense tables so EOL/NFND/Prototype pop */
+.studio table .badge.lc-prod,
+.studio .dt .badge.lc-prod {
+  background: transparent;
+  color: var(--ink2);
+  border: 0;
+  padding: 2px 0;
+  font-weight: 520;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.studio table .badge.lc-prod::before,
+.studio .dt .badge.lc-prod::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--ok);
+  flex: none;
+}
+
+/* Distinct workflow statuses (splitting Submitted / In Work / In Review / Pending) */
+.studio .st-draft { background: var(--soft); color: var(--muted); border: 1px solid var(--line); }
+.studio .st-submitted { background: var(--info-bg); color: var(--info); border: 1px solid var(--info-border); }
+.studio .st-work { background: var(--domain-planning-bg); color: var(--domain-planning); border: 1px solid var(--domain-planning-border); }
+.studio .st-review { background: var(--review-bg); color: var(--review); border: 1px solid var(--review-border); }
+.studio .st-pending { background: var(--warn-bg); color: var(--warn); border: 1px solid var(--warn-border); }
+.studio .st-ok { background: var(--ok-bg); color: var(--ok); border: 1px solid var(--ok-border); }
+.studio .st-done { background: var(--ok); color: var(--ok-solid-ink); border: 1px solid var(--ok); }
+.studio .st-bad { background: var(--bad-bg); color: var(--bad); border: 1px solid var(--bad-border); }
+
+/* Priority pills in Changes */
+.studio .prio {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: var(--radius-badge);
+  font-size: 12px;
+  font-weight: 650;
+}
+.studio .prio.p-High { background: var(--bad-bg); color: var(--bad); border: 1px solid var(--bad-border); }
+.studio .prio.p-Medium { background: var(--warn-bg); color: var(--warn); border: 1px solid var(--warn-border); }
+.studio .prio.p-Low { background: var(--soft); color: var(--muted); border: 1px solid var(--line); }
+
+/* 3px left severity stripe on critical/overdue/EOL table rows */
+.studio tr.row-critical td:first-child,
+.studio .exceptions tr.late td:first-child {
+  box-shadow: inset 3.5px 0 0 var(--bad);
+}
+.studio tr.row-warn td:first-child {
+  box-shadow: inset 3.5px 0 0 var(--warn);
+}
+.studio tr.row-critical td {
+  background: color-mix(in srgb, var(--bad-bg) 28%, transparent);
+}
+
+/* Explicit labeled approval chips in Changes */
+.studio .approval-chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+.studio .ap-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  font-size: 11.5px;
+  font-weight: 650;
+  font-family: var(--code);
+  border: 1px solid var(--line);
+  background: var(--soft);
+  color: var(--muted);
+}
+.studio .ap-chip.ok {
+  background: var(--ok-bg);
+  color: var(--ok);
+  border-color: var(--ok-border);
+}
+.studio .ap-chip.bad {
+  background: var(--bad-bg);
+  color: var(--bad);
+  border-color: var(--bad-border);
+}
+.studio .ap-chip.wait {
+  background: var(--warn-bg);
+  color: var(--warn);
+  border-color: var(--warn-border);
+}
+
+/* Quick filter tab pills on Changes */
+.studio .qtabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 3px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+.studio .qtabs button {
+  min-height: 30px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+.studio .qtabs button:hover {
+  color: var(--ink);
+  background: var(--panel);
+}
+.studio .qtabs button[aria-pressed="true"] {
+  background: var(--panel);
+  color: var(--domain);
+  box-shadow: 0 1px 2px rgba(16, 37, 54, 0.08);
+}
+.studio .qtabs .qcount {
+  font-size: 11px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--domain-bg);
+  color: var(--domain);
+}
+
+/* 6. BOM Explorer: vertical tree guides, blue-tinted assemblies & inspector */
+.studio .bom-main {
+  min-width: 0;
+}
+.studio .bom-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.studio .bom-layout.has-inspector {
+  grid-template-columns: minmax(0, 1fr) 310px;
+}
+@media (max-width: 1120px) {
+  .studio .bom-layout.has-inspector {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.studio .dt tr.lv0 td {
+  background: var(--domain-product-bg);
+  color: var(--ink);
+  font-weight: 650;
+}
+.studio .dt tr.lv0 .pn {
+  color: var(--domain-product);
+}
+.studio .dt tr.lv1 td {
+  background: color-mix(in srgb, var(--domain-product-bg) 38%, var(--panel));
+}
+.studio .dt tr.bom-selected td {
+  background: var(--active) !important;
+}
+.studio .bom-tree-cell {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+}
+.studio .bom-guides {
+  position: absolute;
+  top: -11px;
+  bottom: -11px;
+  left: 0;
+  pointer-events: none;
+  display: flex;
+}
+.studio .bom-guide-rail {
+  width: 18px;
+  border-left: 1.5px solid var(--line);
+  margin-left: 11px;
+  margin-right: -11px;
+}
+.studio .bom-lvl-tag {
+  font: 600 10.5px var(--code);
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--domain-product-bg);
+  color: var(--domain-product);
+  flex: none;
+}
+.studio .bom-ico {
+  color: var(--domain-product);
+  flex: none;
+}
+.studio .bom-ico.leaf {
+  color: var(--muted);
+}
+.studio .bom-inspector {
+  position: sticky;
+  top: 78px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--domain-product);
+  border-radius: var(--radius);
+  padding: 16px;
+  box-shadow: var(--edge);
+  display: grid;
+  gap: 12px;
+}
+.studio .bom-inspector-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+.studio .bom-inspector-head h3 {
+  margin: 0;
+  font-family: var(--code);
+  font-size: 15px;
+  color: var(--domain-product);
+}
+.studio .bom-inspector dl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px 12px;
+  margin: 0;
+  font-size: 13px;
+}
+.studio .bom-inspector dt {
+  color: var(--muted);
+}
+.studio .bom-inspector dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.studio .bom-inspector-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--hair);
+}
+
+/* 7. Engineering DataTable upgrades: sticky ID column, clearer resize, density */
+.studio .dt-scroll {
+  border-radius: var(--radius-table);
+  border: 1px solid var(--line);
+  background: var(--panel);
+  overflow-x: auto !important;
+}
+.studio .dt th.dt-sticky,
+.studio .dt td.dt-sticky {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--panel);
+  box-shadow: 1px 0 0 var(--hair);
+}
+.studio .dt thead th.dt-sticky {
+  z-index: 3;
+  background: var(--soft);
+}
+.studio .dt tbody tr:hover td.dt-sticky {
+  background: var(--highlight);
+}
+.studio .dt tr.row-critical td.dt-sticky {
+  box-shadow: inset 3.5px 0 0 var(--bad), 1px 0 0 var(--hair);
+}
+.studio .dt tr.row-warn td.dt-sticky {
+  box-shadow: inset 3.5px 0 0 var(--warn), 1px 0 0 var(--hair);
+}
+.studio .bom-inspect-btn {
+  margin-left: auto;
+  min-height: 24px;
+  min-width: 24px;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 5px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.studio .bom-inspect-btn:hover,
+.studio .bom-inspect-btn[aria-pressed="true"] {
+  background: var(--domain-product-bg);
+  border-color: var(--domain-product-border);
+  color: var(--domain-product);
+}
+.studio .dt tr.lv0 td.dt-sticky {
+  background: var(--domain-product-bg);
+}
+.studio .dt tr.lv1 td.dt-sticky {
+  background: color-mix(in srgb, var(--domain-product-bg) 38%, var(--panel));
+}
+.studio .dt-resize {
+  opacity: 0.35;
+  transition: opacity 0.12s ease, background 0.12s ease;
+}
+.studio .dt th:hover .dt-resize,
+.studio .dt-resize.on {
+  opacity: 1;
+  background: var(--domain);
+}
+.studio.dense .dt td {
+  padding: 6px 10px;
+  font-size: 13px;
+}
+.studio.dense .dt thead th {
+  height: 34px;
+}
+
+/* 8. What-if analysis: separate Simulation vs. Commit Supply Terms + Trajectory Curve */
+.studio .sim-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(260px, 1fr);
+  gap: 16px;
+  margin-bottom: 16px;
+  align-items: stretch;
+}
+@media (max-width: 960px) {
+  .studio .sim-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.studio .sim-card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 16px 18px;
+  box-shadow: var(--edge);
+}
+.studio .sim-card.assumptions {
+  border-top: 3px solid var(--domain-planning);
+}
+.studio .sim-card.commit-box {
+  border-top: 3px solid var(--signal-border);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--warn-bg) 35%, var(--panel)) 0%,
+    var(--panel) 45%
+  );
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+}
+.studio .sim-kicker {
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin: 0 0 8px;
+}
+.studio .sim-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.studio .sim-stat {
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: var(--soft);
+  border: 1px solid var(--hair);
+}
+.studio .sim-stat small {
+  display: block;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.studio .sim-stat strong {
+  font-size: 18px;
+  font-weight: 680;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.studio .sim-stat.bad strong {
+  color: var(--bad);
+}
+.studio .sim-stat.ok strong {
+  color: var(--ok);
+}
+.studio .sim-chart-wrap {
+  background: var(--soft);
+  border: 1px solid var(--hair);
+  border-radius: 10px;
+  padding: 10px 14px 8px;
+  margin-bottom: 14px;
+}
+.studio .sim-chart-wrap svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.studio .sim-chart-legend {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+/* Remove page-wide opacity flash that caused washed-out headings */
+.studio .main .pagebody {
+  animation: none !important;
+  opacity: 1 !important;
+}

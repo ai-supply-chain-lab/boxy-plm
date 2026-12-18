@@ -490,8 +490,10 @@ function TopNavigation({ active, section }) {
           <button
             aria-expanded={expanded === name}
             data-current={section === name}
+            data-nav-domain={name.toLowerCase()}
             onClick={() => setExpanded(expanded === name ? "" : name)}
           >
+            <span className="nav-dot" aria-hidden="true" />
             {name}
             <ChevronDown size={13} />
           </button>
@@ -553,15 +555,16 @@ export function Shell({ h, nav, el, person }) {
     [liveOpen, setLiveOpen] = useState(false);
   const liveRef = useRef(null);
   const familyRef = useRef(null);
-  useEffect(() => {
-    const nav = familyRef.current;
-    const on = nav?.querySelector('[aria-current="page"]');
-    if (!nav || !on) return;
-    nav.style.setProperty("--ind-x", on.offsetLeft + "px");
-    nav.style.setProperty("--ind-w", on.offsetWidth + "px");
-    // After the first placement, let later moves slide.
-    if (!nav.dataset.ready) requestAnimationFrame(() => (nav.dataset.ready = "1"));
-  }, [key, h]);
+  const domain =
+    key === "changes" || h.startsWith("change-") || h.startsWith("new-ec")
+      ? "changes"
+      : section === "Planning"
+        ? "planning"
+        : section === "Product"
+          ? "product"
+          : section === "Operations"
+            ? "operations"
+            : "workspace";
   useEffect(() => {
     document.documentElement.dataset.theme = dark ? "dark" : "light";
     localStorage.setItem("lp-tone", dark ? "dark" : "light");
@@ -633,7 +636,10 @@ export function Shell({ h, nav, el, person }) {
         })
       : "Not synced yet";
   return (
-    <div className={"studio " + (dense ? "dense " : "") + (slim ? "slim" : "")}>
+    <div
+      className={"studio " + (dense ? "dense " : "") + (slim ? "slim" : "")}
+      data-domain={domain}
+    >
       <a
         className="skip"
         href="#main"

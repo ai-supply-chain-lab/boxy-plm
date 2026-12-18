@@ -221,7 +221,7 @@ function Coverage({ all, product, pick }) {
       <div className="glegend">
         <span>
           <i />
-          {covered} covered
+          {covered} of {all.length} covered
         </span>
         <span>
           <i />
@@ -470,9 +470,18 @@ function getPref() {
   }
 }
 export function Planner({ all, reports, children }) {
-  const { s, user, notify } = useStore(),
+  const { s, user, notify, liveStatus } = useStore(),
     pref = useMemo(getPref, []);
-  const [filter, set] = useState(pref.filter || "Shortages"),
+  const computedAt = useMemo(() => {
+    const raw = window.team ? liveStatus?.erp?.syncedAt : null;
+    const d = raw ? new Date(raw) : new Date();
+    return Number.isNaN(d.getTime())
+      ? new Date().toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })
+      : d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+  }, [all, liveStatus?.erp?.syncedAt]);
+  const [filter, set] = useState(
+    pref.filter === "All parts" ? "Demanded parts" : pref.filter || "Shortages",
+  ),
     [q, search] = useState(pref.q || ""),
     [product, pick] = useState(pref.product || ""),
     [timing, when] = useState(pref.timing || ""),
@@ -498,7 +507,7 @@ export function Planner({ all, reports, children }) {
     review = open.filter((c) => c.status === "In Review"),
     spend = short.reduce((a, x) => a + x.cost, 0),
     overdue = short.filter(due).length;
-  const groups = { Shortages: short, "Supply risks": risk, "All parts": all };
+  const groups = { Shortages: short, "Supply risks": risk, "Demanded parts": all };
   const rows = useMemo(
     () =>
       (groups[filter] || all).filter(
@@ -766,7 +775,7 @@ export function Planner({ all, reports, children }) {
     menu("");
   }
   const [minimal, minimize] = useState(
-    () => localStorage.getItem("lp-minimal") === "yes",
+    () => localStorage.getItem("lp-minimal") !== "no",
   );
   const isFiltered = !!(product || timing);
   return (
@@ -822,7 +831,7 @@ export function Planner({ all, reports, children }) {
           </Button>
         </div>
       </div>
-      <section className="foryou" aria-label="For you">
+      <section className={"foryou" + (overdue > 0 ? "" : " calm")} aria-label="For you">
         <div>
           <small>
             For you · {user.approvalRole || user.role}
@@ -863,11 +872,7 @@ export function Planner({ all, reports, children }) {
               : "Sample data · Saved in this browser"}
           </span>
           <span className="calc-time">
-            Calculated{" "}
-            {new Date().toLocaleTimeString("en-US", {
-              hour: "numeric",
-              minute: "2-digit",
-            })}
+            Calculated {computedAt}
           </span>
         </div>
         {!reports && !s.demo && <StoryInvite />}
@@ -1162,6 +1167,14 @@ export function Planner({ all, reports, children }) {
                 ).map((row, i) => (
                   <tr
                     key={row.id}
+                    className={
+                      due(row.original) ||
+                      row.original.flags.some((f) => f.level === "error")
+                        ? "row-critical"
+                        : row.original.ltb
+                          ? "row-warn"
+                          : ""
+                    }
                     data-index={virtual ? indexes[i].index : i}
                     aria-rowindex={(virtual ? indexes[i].index : i) + 2}
                     ref={virtual ? windowed.measureElement : undefined}
@@ -1203,7 +1216,7 @@ export function Planner({ all, reports, children }) {
                 <Button preserveLayout
                   className="ghost"
                   onClick={() => {
-                    reset("All parts");
+                    reset("Demanded parts");
                     display({ ...visibility, deadline: true });
                   }}
                 >
@@ -1224,7 +1237,7 @@ export function Planner({ all, reports, children }) {
             all={all}
             product={product}
             pick={(id) => {
-              reset("All parts");
+              reset("Demanded parts");
               display({ ...visibility, deadline: true });
               pick(id);
               holder.current.scrollIntoView({ block: "start" });

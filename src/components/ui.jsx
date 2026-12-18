@@ -61,8 +61,8 @@ export function Lifecycle({ value }) {
 
 const ST = {
   Draft: "st-draft",
-  Submitted: "st-review",
-  "In Work": "st-review",
+  Submitted: "st-submitted",
+  "In Work": "st-work",
   "In Review": "st-review",
   Approved: "st-ok",
   Released: "st-done",
@@ -70,7 +70,7 @@ const ST = {
   Rejected: "st-bad",
   Cancelled: "st-draft",
   Working: "st-draft",
-  Pending: "st-review",
+  Pending: "st-pending",
   Superseded: "st-draft",
 };
 export function Status({ value }) {

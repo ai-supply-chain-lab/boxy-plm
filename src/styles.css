@@ -1,29 +1,4 @@
-:root {
-  color-scheme: light dark;
-  --green: #00463c;
-  --green-2: #0b5c4f;
-  --lime: #e6f5c8;
-  --coral: #ff6f59;
-  --bg: light-dark(#ffffff, #0d1a17);
-  --panel: light-dark(#ffffff, #12231f);
-  --soft: light-dark(#f3f6f4, #18302a);
-  --line: light-dark(#dfe6e2, #27443c);
-  --ink: light-dark(#13201d, #e7efec);
-  --muted: light-dark(#5b6b66, #9db2ab);
-  --link: light-dark(#00695a, #9be0c9);
-  --ok: light-dark(#1d7a46, #7bd6a0);
-  --ok-bg: light-dark(#e3f4ea, #173b29);
-  --warn: light-dark(#8a5a00, #f3c36b);
-  --warn-bg: light-dark(#fff2d6, #3b2f14);
-  --bad: light-dark(#b8321f, #ff9a88);
-  --bad-bg: light-dark(#ffe6e1, #43201a);
-  --info-bg: light-dark(#e7f0ff, #1b2a45);
-  --info: light-dark(#2453a6, #9fbdf5);
-  --font: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --head: 'Inter Tight', 'Inter', system-ui, sans-serif;
-}
-:root[data-theme=light] { color-scheme: light; }
-:root[data-theme=dark] { color-scheme: dark; }
+/* Base tokens live in src/tokens.css */
 * { box-sizing: border-box; min-width: 0; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 var(--font); overflow-x: clip; }
 a { color: var(--link); }

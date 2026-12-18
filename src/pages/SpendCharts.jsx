@@ -76,13 +76,36 @@ export function SpendCharts({ rows, deadline }) {
   const value = (g) => (measure === "Spend" ? g.value : g.parts.length);
   const peak = Math.max(1, ...orders.map(value));
   const colors = [
-    "#38b8d7",
-    "#ffc45a",
-    "#56ae97",
-    "#ae9ad8",
-    "#eb8976",
-    "#7596c2",
+    "var(--chart-1)",
+    "var(--chart-2)",
+    "var(--chart-3)",
+    "var(--chart-4)",
+    "var(--chart-5)",
+    "var(--chart-6)",
   ];
+  const colorMap = new Map();
+  const usedSlots = new Set();
+  for (const name of [...suppliers.map((g) => g.key)].sort()) {
+    let hash = 0;
+    for (let i = 0; i < name.length; i++)
+      hash = (hash * 31 + name.charCodeAt(i)) >>> 0;
+    let slot = hash % colors.length;
+    if (usedSlots.size < colors.length) {
+      while (usedSlots.has(slot)) slot = (slot + 1) % colors.length;
+      usedSlots.add(slot);
+    }
+    colorMap.set(name, colors[slot]);
+  }
+  const colorFor = (name) => colorMap.get(name) || colors[0];
+  const nowMonth = new Date().toISOString().slice(0, 7);
+  const barTone = (monthKey) => {
+    if (monthKey === "Unknown") return "var(--muted)";
+    if (monthKey <= nowMonth) return "var(--bad)";
+    const [y, m] = monthKey.split("-").map(Number);
+    const [ny, nm] = nowMonth.split("-").map(Number);
+    const diff = (y - ny) * 12 + (m - nm);
+    return diff <= 1 ? "var(--warn)" : "var(--chart-1)";
+  };
   function pick(section, key) {
     choose(
       selected?.section === section && selected.key === key
@@ -95,7 +118,7 @@ export function SpendCharts({ rows, deadline }) {
   }
   const [hover, setHover] = useState(null);
   const slices = suppliers
-    .map((g, i) => ({ ...g, fill: colors[i % colors.length] }))
+    .map((g) => ({ ...g, fill: colorFor(g.key) }))
     .filter((g) => g.value > 0);
   const active = slices.find(
     (g) =>
@@ -153,6 +176,7 @@ export function SpendCharts({ rows, deadline }) {
                       height: value(g)
                         ? "max(3px, " + (100 * value(g)) / peak + "%)"
                         : "0px",
+                      background: barTone(g.key),
                     }}
                   >
                     <b>{measure === "Spend" ? abbrev(value(g)) : value(g)}</b>
@@ -221,7 +245,7 @@ export function SpendCharts({ rows, deadline }) {
                 onBlur={() => setHover(null)}
                 onClick={() => pick("vendor", g.key)}
               >
-                <i style={{ background: colors[i % colors.length] }} />
+                <i style={{ background: colorFor(g.key) }} />
                 <span>{g.key}</span>
                 <b>{dollars(g.value)}</b>
               </Button>

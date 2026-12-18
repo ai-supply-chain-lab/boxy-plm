@@ -6,7 +6,7 @@
 @theme inline {
   --color-background: var(--panel);
   --color-foreground: var(--ink);
-  --color-primary: var(--green);
+  --color-primary: var(--brand-primary);
   --color-primary-foreground: white;
   --color-secondary: var(--soft);
   --color-secondary-foreground: var(--ink2);
@@ -558,11 +558,7 @@
 .studio tbody tr:hover > td { background: var(--highlight); }
 /* One consistent keyboard focus ring */
 :where(a, button, select, input, textarea, summary, [tabindex]):focus-visible { outline: 2px solid var(--chart-cyan); outline-offset: 2px; border-radius: 6px; }
-/* Gentle page entrance */
-@media (prefers-reduced-motion: no-preference) {
-  .studio .main .pagebody { animation: lp-pagein .12s ease-out both; }
-  @keyframes lp-pagein { from { opacity: .7; } to { opacity: 1; } }
-}
+/* Stable immediate page rendering (no 70% opacity fade flash) */
 .map-shell .react-flow__controls-button, .map-shell .react-flow__controls-button svg { color: var(--ink); fill: var(--ink); }
 .map-shell .react-flow__controls-button:hover { background: var(--active); }
 
@@ -617,12 +613,7 @@
 html { scrollbar-gutter: stable; }
 .studio .main { min-height: 60vh; }
 
-/* Sliding underline on the related-page tabs */
-.family { position: relative; }
-.family::after { content: ""; position: absolute; left: 0; bottom: -1px; height: 3px; width: var(--ind-w, 0); transform: translateX(var(--ind-x, 0)); background: var(--coral, #e5603a); border-radius: 3px 3px 0 0; }
-.family[data-ready]::after { transition: transform .22s cubic-bezier(.3,.7,.2,1), width .22s cubic-bezier(.3,.7,.2,1); }
-.family a[aria-current="page"] { border-bottom-color: transparent; }
-@media (prefers-reduced-motion: reduce) { .family[data-ready]::after { transition: none; } }
+/* Single domain-colored underline on related-page tabs (styled in src/polish.css) */
 
 /* Sync health card */
 .synchealth { border: 1px solid var(--line); border-left-width: 4px; border-radius: 12px; background: var(--panel); padding: 14px 16px; margin: 0 0 16px; display: grid; gap: 10px; box-shadow: var(--edge); }
