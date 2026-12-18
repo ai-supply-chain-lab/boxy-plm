@@ -8,7 +8,7 @@ import {
   Route,
   GraduationCap,
 } from "lucide-react";
-import { Link, ItemLink, ChangeLink } from "../components/ui.jsx";
+import { Link, ItemLink, ChangeLink, Empty } from "../components/ui.jsx";
 
 const terms = [
   [
@@ -150,7 +150,7 @@ export default function Guide() {
           </p>
         </div>
         <Link className="btn" to="learn">
-          <GraduationCap size={18} />
+          <GraduationCap size={16} />
           Start lessons
         </Link>
       </div>
@@ -158,7 +158,7 @@ export default function Guide() {
         <section className="surface terms">
           <div className="sectiontitle">
             <h2>
-              <BookOpen size={18} /> Terms{" "}
+              <BookOpen size={16} /> Terms{" "}
               <span className="count">{rows.length}</span>
             </h2>
             <div className="rowsearch">
@@ -192,7 +192,7 @@ export default function Guide() {
                   {l && (
                     <div>
                       {l}
-                      <ArrowRight size={13} />
+                      <ArrowRight size={16} />
                     </div>
                   )}
                 </dd>
@@ -200,25 +200,24 @@ export default function Guide() {
             ))}
           </dl>
           {!rows.length && (
-            <div className="emptystate" role="status">
-              <h3>No terms found</h3>
-              <Button variant="outline"
-                className="ghost"
-                onClick={() => {
+            <Empty
+              action={{
+                label: "Show all terms",
+                onClick: () => {
                   search("");
                   select("All");
-                }}
-              >
-                Show all terms
-              </Button>
-            </div>
+                },
+              }}
+            >
+              No terms match this search. The glossary explains every word the app uses.
+            </Empty>
           )}
         </section>
         <div className="sidecards">
           <section className="surface steps">
             <div className="sectiontitle">
               <h2>
-                <Route size={18} /> How a change flows
+                <Route size={16} /> How a change flows
               </h2>
             </div>
             <ol>
@@ -233,7 +232,7 @@ export default function Guide() {
               ))}
             </ol>
             <Link to="changes" className="footerlink">
-              See changes <ArrowRight size={15} />
+              See changes <ArrowRight size={16} />
             </Link>
           </section>
           <section className="surface locationnote">

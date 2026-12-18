@@ -18,6 +18,23 @@ const { pathToFileURL } = require("node:url");
     };
     const btn = (name) => p.getByRole("button", { name, exact: true });
     const label = (name) => p.getByLabel(name, { exact: true });
+    const accountMenu = async () => {
+      await p.getByRole("button", { name: /account and settings/i }).click();
+      return p.getByRole("menu");
+    };
+    const setting = async (name) => {
+      const menu = await accountMenu();
+      await menu.getByRole("menuitemcheckbox", { name, exact: true }).click();
+      await p.keyboard.press("Escape");
+    };
+    const isChecked = async (name) => {
+      const menu = await accountMenu();
+      const state = await menu
+        .getByRole("menuitemcheckbox", { name, exact: true })
+        .getAttribute("aria-checked");
+      await p.keyboard.press("Escape");
+      return state;
+    };
     const screen = async (name) => {
       if (process.env.CAPTURE) await p.screenshot({ path: name + ".png" });
     };
@@ -106,15 +123,27 @@ const { pathToFileURL } = require("node:url");
     await btn("Done").click();
     assert((await p.locator(".exceptions tbody tr").count()) >= 1);
     await btn("Clear filters").click();
-    await p.locator(".productlist button").first().click();
+    const product = p.locator(".lp-cov button").first();
+    const [, parts] = (await product.locator("small").innerText()).split("/");
+    await product.click();
+    assert.equal(await product.getAttribute("aria-pressed"), "true");
+    assert.equal(
+      await p.locator(".exceptions tbody tr").count(),
+      Number(parts),
+      "picking a product filters the table to its components",
+    );
     await btn("Clear filters").click();
-    await btn("Compact rows").click();
+    assert.equal(await product.getAttribute("aria-pressed"), "false");
+    // Density and theme live in the account menu; compact rows are the default.
+    await setting("Compact rows");
     await btn("Show sidebar").click();
-    await btn("Dark mode").click();
+    await setting("Dark mode");
     await p.reload();
-    for (let k of ["Compact rows", "Show sidebar", "Dark mode"]) {
-      assert.equal(await btn(k).getAttribute("aria-pressed"), "true");
-    }
+    assert.equal(await btn("Show sidebar").getAttribute("aria-pressed"), "true");
+    assert.deepEqual(
+      [await isChecked("Compact rows"), await isChecked("Dark mode")],
+      ["false", "true"],
+    );
     await label("Filter parts").fill("");
     await p.evaluate(() => window.scrollTo(0, 0));
     await p.waitForTimeout(300);
@@ -144,8 +173,8 @@ const { pathToFileURL } = require("node:url");
     await go("guide");
     await label("Search glossary").fill("CAPA");
     assert.equal(await p.locator(".terms dt").count(), 1);
-    await btn("Dark mode").click();
-    await btn("Compact rows").click();
+    await setting("Dark mode");
+    await setting("Compact rows");
     await btn("Show sidebar").click();
     await go("desk");
     await p.evaluate(() => localStorage.removeItem("lp-view"));
@@ -174,7 +203,7 @@ const { pathToFileURL } = require("node:url");
     assert(
       (await p.locator(".view-bom .dt tbody td").first().boundingBox()).x >= 0,
     );
-    await p.locator(".view-bom .page-head .term").focus();
+    await p.locator(".view-bom .term").first().focus();
     await p.getByRole("tooltip").waitFor();
     assert(await p.evaluate(() => document.body.scrollWidth <= document.documentElement.clientWidth));
     console.log(

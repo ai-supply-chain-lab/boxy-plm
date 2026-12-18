@@ -1,0 +1,271 @@
+/* Design round 2: findings (agent C).
+   "Finding as title" headings, the supply coverage grid and ruled page sections on
+   Supply plan, Part library, Changes, Suppliers, Compliance and Quality.
+   Tokens only. Selectors carry .studio .main so they win over polish.css and studio.css. */
+
+/* ---------- Finding as title: small eyebrow (the page name) over a condensed sentence ---------- */
+.studio .main .finding-head,
+.studio .recordpage .finding-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  margin: 4px 0 16px;
+  padding: 0 0 14px;
+  border-left: 0;
+  border-bottom: 1px solid var(--rule, var(--line));
+}
+.studio .main .finding-head > div:first-child {
+  flex: 1 1 520px;
+  min-width: 0;
+}
+.studio .main .finding-head h1 {
+  margin: 0 0 6px;
+  color: var(--ink);
+  font-size: inherit;
+}
+.studio .main .finding-head h1 .eyebrow {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink2);
+  font-variation-settings: "wdth" 100;
+}
+.studio .main .finding-head h1 .finding {
+  display: block;
+  max-width: 40ch;
+  font-size: clamp(24px, 2.4vw, 34px);
+  line-height: 1.1;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  font-variation-settings: var(--font-cond, "wdth" 84);
+  font-variant-numeric: tabular-nums;
+  text-wrap: balance;
+}
+.studio .main .finding-head .asof {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--ink2);
+}
+.studio .main .finding-head .actions,
+.studio .main .finding-head > .inline {
+  flex: 0 0 auto;
+  align-self: flex-end;
+}
+
+/* ---------- Ruled sections instead of boxed cards ---------- */
+.studio .main .sp-section,
+.studio .main .sp-grid,
+.studio .main .co-detail {
+  margin: 20px 0 0;
+  padding: 16px 0 0;
+  border-top: 1px solid var(--rule, var(--line));
+  background: transparent;
+  box-shadow: none;
+}
+.studio .main .sp-section h2,
+.studio .main .sp-grid h2,
+.studio .main .co-detail h2 {
+  margin: 0 0 10px;
+  font-size: 20px;
+  line-height: 1.2;
+  font-weight: 700;
+  font-variation-settings: var(--font-cond, "wdth" 84);
+  color: var(--ink);
+}
+.studio .main .sp-section h2 .h-sub,
+.studio .main .sp-grid h2 .h-sub {
+  margin-left: 8px;
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--ink2);
+  font-variation-settings: "wdth" 100;
+}
+.studio .main .sp-filters {
+  margin: 20px 0 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+/* ---------- Supply plan: time-phased coverage grid ---------- */
+.studio .main .sp-grid-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+}
+.studio .main .sp-legend {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 16px;
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  color: var(--ink2);
+  white-space: nowrap;
+}
+.studio .main .sp-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.studio .main .sp-sw {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--rule, var(--line));
+  border-radius: var(--radius-table, 2px);
+}
+.studio .main .sp-sw.sp-covered { background: var(--active); border-color: var(--active); }
+.studio .main .sp-sw.sp-idle { background: var(--panel); }
+.studio .main .sp-sw.sp-short { background: var(--late-bg); border-color: var(--late-border, var(--late)); }
+.studio .main .sp-sw.sp-late { background: var(--late-bg); border-color: var(--late); box-shadow: inset 3px 0 0 var(--late); }
+
+.studio .main .sp-colhead {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+  line-height: 1.2;
+  white-space: normal;
+}
+.studio .main .sp-colhead b {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+  font-variation-settings: var(--font-cond, "wdth" 84);
+}
+.studio .main .sp-colhead span {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink2);
+}
+.studio .main .sp-grid .dt thead th {
+  height: 52px;
+  vertical-align: bottom;
+  padding-bottom: 6px;
+}
+
+.studio .main .sp-cell {
+  position: relative; /* keeps the screen-reader text inside the scroller */
+  display: block;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--ink);
+}
+.studio .main .sp-cell small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--ink2);
+}
+.studio .main .sp-cell.sp-idle {
+  font-weight: 400;
+  color: var(--ink2);
+}
+/* Cell shading fills the whole cell, not just the number */
+.studio .main .sp-grid .dt td:has(> .sp-covered) {
+  background: var(--highlight);
+}
+.studio .main .sp-grid .dt td:has(> .sp-short),
+.studio .main .sp-grid .dt td:has(> .sp-late) {
+  background: var(--late-bg);
+}
+.studio .main .sp-grid .dt td:has(> .sp-late) {
+  box-shadow: inset 3px 0 0 var(--late);
+}
+.studio .main .sp-cell.sp-short,
+.studio .main .sp-cell.sp-late {
+  color: var(--late);
+}
+.studio .main .sp-cell.sp-late {
+  font-weight: 700;
+}
+.studio .main .sp-cell.sp-short small,
+.studio .main .sp-cell.sp-late small {
+  color: var(--late);
+}
+
+/* Planning view toggle: only the pressed view is filled */
+.studio .main .hz-tabs button[aria-pressed="false"] {
+  background: transparent;
+  color: var(--ink);
+  border: 1px solid var(--rule, var(--line));
+}
+
+/* Last-time-buy link: lucide clock at 16px */
+.studio .main .ltb svg {
+  flex: 0 0 auto;
+}
+
+/* ---------- Suppliers: open row and its parts ---------- */
+.studio .main .dt tr.row-open td {
+  background: var(--highlight);
+}
+.studio .main .co-detail .list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.studio .main .co-detail .list li {
+  padding: 9px 0;
+  border-bottom: 1px solid var(--hair);
+}
+
+/* ---------- Phone ---------- */
+@media (max-width: 760px) {
+  .studio .main .finding-head h1 .finding {
+    font-size: 24px;
+    max-width: none;
+  }
+  .studio .main .finding-head h1 .eyebrow {
+    font-size: 12px;
+  }
+  .studio .main .sp-legend {
+    flex-wrap: wrap;
+    gap: 6px 14px;
+  }
+  .studio .main .sp-section h2 .h-sub,
+  .studio .main .sp-grid h2 .h-sub {
+    display: block;
+    margin: 2px 0 0;
+  }
+}
+
+/* ---------- Quality and Compliance: ruled panels, quiet toggles ---------- */
+.studio .main.view-quality .reviewPanel[data-slot="card"],
+.studio .main.view-compliance .reviewPanel[data-slot="card"] {
+  margin: 0 0 8px;
+  padding: 0 0 6px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.studio .main.view-quality .reviewPanel h2,
+.studio .main.view-compliance .reviewPanel h2 {
+  font-size: 20px;
+  font-variation-settings: var(--font-cond, "wdth" 84);
+}
+.studio .main.view-compliance .toolbar[aria-label="Evidence status"] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.studio .main.view-compliance .toolbar[aria-label="Evidence status"] button[aria-pressed="false"] {
+  background: transparent;
+  color: var(--ink);
+  border: 1px solid var(--rule, var(--line));
+}

@@ -32,7 +32,7 @@ export function SyncHealth() {
           const I = ICON[f.state === "ok" ? "ok" : f.state === "off" ? "off" : f.state === "stale" ? "check" : "problem"];
           return (
             <li key={f.source} className={f.state}>
-              <I size={15} aria-hidden="true" />
+              <I size={16} aria-hidden="true" />
               <span>
                 <b>{f.label}</b> {f.text}
               </span>

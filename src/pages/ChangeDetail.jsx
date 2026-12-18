@@ -1,8 +1,8 @@
 import { readySteps, eligible } from "../lib/flow.js";
 import { Button } from "../components/kit/button";
 import { ChangeTools } from "./Workspace.jsx";
-import { useMemo, useState } from "react";
-import { TitleBlock, RevBubble } from "../components/TitleBlock.jsx";
+import { useMemo, useRef, useState } from "react";
+import { TitleBlock, RevBubble, Unbroken, ReleaseStamp } from "../components/TitleBlock.jsx";
 import { UnsavedGuard } from "../components/UnsavedGuard.jsx";
 import { DataTable } from "../components/DataTable.jsx";
 import { ImpactCard, EscalationNote } from "../components/ImpactCard.jsx";
@@ -61,9 +61,18 @@ import { missingUses, runout } from "../lib/review.js";
 import { can, canSignImpact } from "../lib/access.js";
 import { assess, financeState } from "../lib/finance.js";
 import { outstanding } from "../lib/controls.js";
+// id of the change the user has just released in this session: its stamp
+// animates once, on that render only. Later visits show a static stamp.
+let justReleased = null;
+
 export default function ChangeDetail({ id }) {
   const { s, user, run } = useStore();
   const c = changeById(s, id);
+  const stampFor = useRef(null);
+  if (c && c.status === "Released" && justReleased === c.id) {
+    stampFor.current = c.id;
+    justReleased = null;
+  }
   if (!c)
     return (
       <NotFound
@@ -120,6 +129,14 @@ export default function ChangeDetail({ id }) {
       </p>
       <TitleBlock
         label="Change title block"
+        stamp={
+          c.status === "Released" ? (
+            <ReleaseStamp
+              date={c.releasedAt ? shortDate(c.releasedAt) : null}
+              animate={stampFor.current === c.id}
+            />
+          ) : null
+        }
         revLabel={targets.length ? <>To <Term k="Rev">rev</Term></> : "Kind"}
         rev={
           targets.length ? (
@@ -141,7 +158,7 @@ export default function ChangeDetail({ id }) {
           )
         }
         cells={[
-          { key: "t", label: "Title", kind: "big", children: <h1>{c.title}</h1> },
+          { key: "t", label: "Title", kind: "big", children: <h1><Unbroken text={c.title} /></h1> },
           {
             key: "id",
             label: "Change ID",
@@ -267,6 +284,11 @@ export default function ChangeDetail({ id }) {
         <a href="#affected-items" onClick={jump}>
           Affected items
         </a>
+        {isEco && c.affected.length > 0 && (
+          <a href="#redlines" onClick={jump}>
+            Redlines
+          </a>
+        )}
         {(isEco || c.approvals.length > 0) && (
           <a href="#approvals" onClick={jump}>
             Approval route
@@ -413,6 +435,88 @@ export default function ChangeDetail({ id }) {
           )}
         </section>
 
+        {isEco && c.affected.length > 0 && (
+          <section className="card wide eco-notice" id="redlines" tabIndex={-1}>
+            <h2>
+              <Term k="Redline">Redlines</Term>{" "}
+              <span className="h-sub">was and is, line by line</span>
+            </h2>
+            <p className="muted eco-notice-key">
+              <span className="wi-key-was">Struck through</span> is the
+              released value. <span className="wi-key-is">Underlined</span> is
+              what this change makes it. Grey values do not change.
+            </p>
+            {c.affected.map((a) => {
+              const r =
+                pendRev(a.itemId) ||
+                s.revisions.find(
+                  (x) => x.itemId === a.itemId && x.rev === a.toRev,
+                );
+              const fr = fromRevObj(a);
+              if (!r) return null;
+              return (
+                <div key={a.itemId} className="redblock">
+                  <h3 className="redblock-head">
+                    <ItemLink id={a.itemId} />
+                    <span className="redblock-desc">{r.description}</span>
+                    <span className="redblock-revs">
+                      {a.fromRev ? (
+                        <RevBubble letter={a.fromRev} size="sm" />
+                      ) : (
+                        <span className="muted">new</span>
+                      )}
+                      <span className="redblock-to">to</span>
+                      <RevBubble
+                        letter={a.toRev}
+                        pending={!["Released", "Closed"].includes(c.status)}
+                        size="sm"
+                      />
+                    </span>
+                  </h3>
+                  <Redlines
+                    attrs={diffAttrs(fr, r)}
+                    bom={diffBom(s, fr?.id, r.id).filter(
+                      (d) => d.type !== "same",
+                    )}
+                  />
+                </div>
+              );
+            })}
+          </section>
+        )}
+
+        {(isEco || c.approvals.length > 0) && (
+          <section className="card wide eco-sign" id="approvals" tabIndex={-1}>
+            <h2>
+              Approval route{" "}
+              <span className="h-sub">one signature per role</span>
+            </h2>
+            {c.approvals.length ? (
+              <Approvals key={c.id + user.id + String(s.serial)} c={c} />
+            ) : (
+              <Empty>
+                The review package shows which route applies at submission.
+              </Empty>
+            )}
+            {isEco && ["Draft", "In Review", "Approved"].includes(c.status) && (
+              <>
+                <h3 className="eco-check-h">Release check</h3>
+                {problems.length ? (
+                  <ul className="problems">
+                    {problems.map((p) => (
+                      <li key={p}>{p}</li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="okline">
+                    All lifecycle and completeness rules pass.
+                  </p>
+                )}
+              </>
+            )}
+          </section>
+        )}
+
         <section className="card">
           <h2>Summary</h2>
           <div className="specs">
@@ -493,70 +597,6 @@ export default function ChangeDetail({ id }) {
             )}
           </label>
         </section>
-
-        {(isEco || c.approvals.length > 0) && (
-          <section className="card" id="approvals" tabIndex={-1}>
-            <h2>Approval route</h2>
-            {c.approvals.length ? (
-              <Approvals key={c.id + user.id + String(s.serial)} c={c} />
-            ) : (
-              <Empty>
-                The review package shows which route applies at submission.
-              </Empty>
-            )}
-            {isEco && ["Draft", "In Review", "Approved"].includes(c.status) && (
-              <>
-                <h2>Release check</h2>
-                {problems.length ? (
-                  <ul className="problems">
-                    {problems.map((p) => (
-                      <li key={p}>{p}</li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="okline">
-                    All lifecycle and completeness rules pass.
-                  </p>
-                )}
-              </>
-            )}
-          </section>
-        )}
-
-        {isEco && c.affected.length > 0 && (
-          <section className="card wide">
-            <h2>
-              <Term k="Redline">Redlines</Term>
-            </h2>
-            <p className="muted">
-              What changes between the released revision and the new one.
-              Additions in green, removals struck through.
-            </p>
-            {c.affected.map((a) => {
-              const r =
-                pendRev(a.itemId) ||
-                s.revisions.find(
-                  (x) => x.itemId === a.itemId && x.rev === a.toRev,
-                );
-              const fr = fromRevObj(a);
-              if (!r) return null;
-              return (
-                <div key={a.itemId} className="redblock">
-                  <h3>
-                    <ItemLink id={a.itemId} /> Rev {a.fromRev || "new"} to{" "}
-                    {a.toRev}
-                  </h3>
-                  <Redlines
-                    attrs={diffAttrs(fr, r)}
-                    bom={diffBom(s, fr?.id, r.id).filter(
-                      (d) => d.type !== "same",
-                    )}
-                  />
-                </div>
-              );
-            })}
-          </section>
-        )}
 
         <section className="card">
           <h2>Impact</h2>
@@ -960,12 +1000,15 @@ function ChangeNextStep({ c, problems }) {
                     : ""),
                 confirmLabel: "Release " + c.id,
                 tone: "danger",
-                onConfirm: () =>
-                  run(
+                onConfirm: () => {
+                  justReleased = c.id;
+                  const ok = run(
                     "releaseChange",
                     { changeId: c.id },
                     `${c.id} released. New revisions are live.`,
-                  ),
+                  );
+                  if (!ok) justReleased = null;
+                },
               });
             }}
           >
@@ -1054,11 +1097,79 @@ function Approvals({ c }) {
   ];
   return (
     <>
-    <ul className="approvals">
+    <ul className="approvals sig-block" aria-label="Signatures">
       {c.approvals.map((a) => {
         const mine = eligible(c, a, user, !window.team);
+        return (
+          <li
+            key={a.role}
+            className={
+              (a.decision === "Approved"
+                ? "ok"
+                : a.decision === "Rejected"
+                  ? "bad"
+                  : "wait") + (mine ? " is-mine" : "")
+            }
+          >
+            <div className="sig-grid">
+              <div className="sig-f sig-role">
+                <span className="sig-l">Role</span>
+                <b>{a.role}</b>
+              </div>
+              <div className="sig-f sig-state">
+                <span className="sig-l">State</span>
+                <span className="sig-v">
+                  <span className="ap-icon">
+                    <Icon
+                      name={
+                        a.decision === "Approved"
+                          ? "check"
+                          : a.decision === "Rejected"
+                            ? "x"
+                            : "clock"
+                      }
+                      size={16}
+                    />
+                  </span>
+                  {a.decision || "Waiting"}
+                </span>
+              </div>
+              <div className="sig-f sig-name">
+                <span className="sig-l">{a.decision ? "Signed by" : "Assigned to"}</span>
+                <span className="sig-v sig-hand">
+                  {a.decision
+                    ? a.by
+                    : (a.assignee &&
+                        s.users.find((u) => u.id === a.assignee)?.name) ||
+                      "Any " + a.role + " reviewer"}
+                </span>
+              </div>
+              <div className="sig-f sig-date">
+                <span className="sig-l">Date</span>
+                <span className="sig-v">
+                  {a.decision && a.at ? shortDate(a.at) : <span className="sig-blank">Not signed</span>}
+                </span>
+              </div>
+            </div>
+            {a.comment && <p className="sig-note">"{a.comment}"</p>}
+            {mine && (
+              <p className="sig-note sig-yours">Your signature is due here. Sign below.</p>
+            )}
+            {!mine && !a.decision && c.status === "In Review" && (
+              <p className="muted small sig-note">
+                {readySteps(c).includes(a)
+                  ? "Awaiting assigned reviewer"
+                  : "Waiting for prior approval"}
+              </p>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+      {c.approvals.map((a) => {
+        const mine = eligible(c, a, user, !window.team);
+        if (!mine) return null;
         const review =
-          mine &&
           a.role === "Supply Chain" &&
           c.type === "ECO" &&
           canSignImpact(s, user)
@@ -1067,41 +1178,8 @@ function Approvals({ c }) {
         const gate = review && financeState(s, c, review);
         const combined = gate?.required && !gate.valid;
         return (
-          <li
-            key={a.role}
-            className={
-              a.decision === "Approved"
-                ? "ok"
-                : a.decision === "Rejected"
-                  ? "bad"
-                  : ""
-            }
-          >
-            <div className="ap-head">
-              <span className="ap-icon">
-                <Icon
-                  name={
-                    a.decision === "Approved"
-                      ? "check"
-                      : a.decision === "Rejected"
-                        ? "x"
-                        : "clock"
-                  }
-                  size={14}
-                />
-              </span>
-              <b>
-                {a.role}
-                {a.assignee &&
-                  " · " + s.users.find((u) => u.id === a.assignee)?.name}
-              </b>{" "}
-              <span className="ap-when">
-                {a.decision
-                  ? `${a.decision} by ${a.by}, ${shortDate(a.at)}`
-                  : "Waiting"}
-              </span>
-            </div>
-            {a.comment && <p className="muted">"{a.comment}"</p>}
+          <section key={a.role} className="sig-act" aria-label={`Sign as ${a.role}`}>
+            <h3 className="sig-act-h">Sign as {a.role}</h3>
             {mine && a.role === "Supply Chain" && (
               <fieldset className="sc-check">
                 <legend>Before you sign, as the planner</legend>
@@ -1228,17 +1306,9 @@ function Approvals({ c }) {
                 </Button>
               </div>
             )}
-            {!mine && !a.decision && c.status === "In Review" && (
-              <p className="muted small">
-                {readySteps(c).includes(a)
-                  ? "Awaiting assigned reviewer"
-                  : "Waiting for prior approval"}
-              </p>
-            )}
-          </li>
+          </section>
         );
       })}
-    </ul>
       <UnsavedGuard dirty={!!proof || !!comment || ticks.some(Boolean)} what="this approval" />
     </>
   );

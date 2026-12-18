@@ -27,3 +27,130 @@
     transform: none;
   }
 }
+
+/* ---------- Round 2: charts as ruled drawing sections ---------- */
+.studio .main .spendcharts {
+  gap: 0 40px;
+  margin: 8px 0 24px;
+}
+.studio .main .spendcharts .spend-panel[data-slot="card"] {
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--rule, var(--line));
+  border-radius: 0;
+  box-shadow: none;
+  padding: 18px 0 8px;
+  min-width: 0;
+}
+.studio .main .spendcharts .charthead h2 {
+  font-family: var(--head);
+  font-variation-settings: var(--font-cond, normal);
+  font-weight: 700;
+}
+.studio .main .spendcharts .spend-panel > p {
+  font-size: 13px;
+  color: var(--ink2);
+}
+/* Segmented control: square-ish drawing style */
+.studio .main .spendcharts .charthead .seg {
+  border: 1px solid var(--rule, var(--line));
+  border-radius: var(--radius-control, 2px);
+  padding: 2px;
+  background: var(--bg);
+}
+.studio .main .spendcharts .charthead .seg button {
+  min-height: 32px;
+  border-radius: var(--radius-control, 2px);
+  font-size: 13px;
+}
+
+/* Order deadlines bars */
+.studio .main .months button {
+  border-radius: var(--radius-table, 2px);
+  color: var(--ink2);
+  font-variant-numeric: tabular-nums;
+}
+.studio .main .months button[aria-pressed="true"] {
+  background: var(--active);
+  color: var(--ink);
+}
+.studio .main .barspace {
+  border-bottom: 1px solid var(--ink2);
+}
+.studio .main .barspace span {
+  border-radius: var(--radius-table, 2px) var(--radius-table, 2px) 0 0;
+  max-width: 40px;
+}
+.studio .main .barspace b {
+  font: 600 12px var(--font);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.studio .main .lp-chartkey {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  font-size: 12px;
+  color: var(--ink2);
+}
+.studio .main .lp-chartkey li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.studio .main .lp-chartkey i {
+  width: 10px;
+  height: 10px;
+  border-radius: var(--radius-table, 2px);
+}
+
+/* Supplier donut and legend */
+.studio .main .kit-donut .share-value strong {
+  font-family: var(--head);
+  font-variation-settings: var(--font-cond, normal);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+.studio .main .kit-donut .share-value small {
+  color: var(--ink2);
+}
+.studio .main .legendlist {
+  border-top: 1px solid var(--hair);
+}
+.studio .main .legendlist button {
+  min-height: 36px;
+  border-bottom: 1px solid var(--hair);
+  border-radius: 0;
+  color: var(--ink);
+  font-weight: 500;
+}
+.studio .main .legendlist button i {
+  border-radius: var(--radius-table, 2px);
+}
+.studio .main .legendlist button b {
+  font: 600 13px var(--font);
+  font-variant-numeric: tabular-nums;
+}
+.studio .main .legendlist button[aria-pressed="true"] {
+  background: var(--active);
+}
+.studio .main .spendcharts .breakdown {
+  border-top-color: var(--rule, var(--line));
+}
+@media (max-width: 1050px) {
+  .studio .main .spendcharts {
+    gap: 0;
+  }
+}
+@media (max-width: 720px) {
+  .studio .main .legendlist {
+    max-height: none;
+  }
+  .studio .main .legendlist button {
+    min-height: 44px;
+  }
+}

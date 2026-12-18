@@ -1,0 +1,526 @@
+/* Design round 2: eco */
+/* Change page as a drawing change notice: was / is redlines, signature block,
+   release stamp. Tokens only. Loaded after polish.css. */
+
+/* ---------- was / is redlines ---------- */
+.eco-notice-key {
+  margin: 0 0 12px;
+  font-size: 13.5px;
+}
+.wi-key-was {
+  color: var(--late);
+  text-decoration: line-through;
+  text-decoration-thickness: 1.5px;
+}
+.wi-key-is {
+  color: var(--link);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.studio .main .redblock,
+.redblock {
+  border-top: 2px solid var(--ink);
+  margin-top: 14px;
+  padding-top: 0;
+}
+.studio .main .redblock-head,
+.redblock-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin: 0;
+  padding: 10px 0 8px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.redblock-desc {
+  color: var(--ink2);
+  font-weight: 500;
+  min-width: 0;
+}
+.redblock-revs {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  font-size: 13px;
+  color: var(--ink2);
+}
+.redblock-to {
+  font-weight: 500;
+}
+
+.wi {
+  display: grid;
+  gap: 14px;
+}
+.studio .main .wi-table,
+.wi-table {
+  width: 100%;
+  border-collapse: collapse;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-table, 2px);
+  font-variant-numeric: tabular-nums;
+  background: var(--panel);
+  table-layout: auto;
+}
+.wi-cap {
+  caption-side: top;
+  text-align: left;
+  padding: 0 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink2);
+}
+.studio .main .wi-table th,
+.studio .main .wi-table td,
+.wi-table th,
+.wi-table td {
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--hair);
+  text-align: left;
+  vertical-align: top;
+  font-size: 14px;
+  line-height: 1.4;
+  background: transparent;
+}
+.studio .main .wi-table thead th,
+.wi-table thead th {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink2);
+  border-bottom: 1px solid var(--ink);
+  white-space: nowrap;
+  position: static;
+}
+.wi-table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+.studio .main .wi-table .num,
+.wi-table .num {
+  text-align: right;
+  width: 56px;
+}
+/* the Was and Is columns share the width; a ruled line separates them */
+.studio .main .wi-table .wi-h-was,
+.studio .main .wi-table .wi-h-is,
+.wi-table .wi-h-was,
+.wi-table .wi-h-is {
+  font-family: var(--head);
+  font-variation-settings: var(--font-cond, normal);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+  width: 26%;
+}
+.studio .main .wi-table .wi-h-is,
+.studio .main .wi-table .wi-c-is,
+.wi-table .wi-h-is,
+.wi-table .wi-c-is {
+  border-left: 1px solid var(--rule);
+}
+.studio .main .wi-table .wi-field,
+.wi-table .wi-field {
+  font-weight: 600;
+  color: var(--ink);
+  width: 30%;
+}
+.wi-find {
+  color: var(--ink2);
+}
+.wi-part {
+  min-width: 0;
+}
+.wi-pn {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+}
+.wi-desc {
+  display: block;
+  color: var(--ink2);
+  font-size: 13.5px;
+}
+.wi-kind {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink2);
+}
+.wi-kind-removed {
+  color: var(--late);
+}
+.wi-kind-added {
+  color: var(--link);
+}
+.wi-removed .wi-pn .pn {
+  text-decoration: line-through;
+  text-decoration-color: var(--late);
+}
+
+.wi-line {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 6px;
+}
+.wi-k {
+  font-size: 12px;
+  color: var(--muted);
+}
+.wi-k:not(:first-child) {
+  margin-left: 6px;
+}
+.wi-was {
+  color: var(--late);
+  text-decoration: line-through;
+  text-decoration-thickness: 1.5px;
+  background: transparent;
+}
+.wi-is {
+  color: var(--link);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+  background: transparent;
+}
+.wi-same {
+  color: var(--muted);
+}
+.wi-none {
+  color: var(--muted);
+  font-size: 13px;
+  font-style: italic;
+}
+
+/* 390 wide: each line stacks, Was above Is */
+@media (max-width: 640px) {
+  .studio .main .wi-table,
+  .wi-table {
+    border: 0;
+    background: transparent;
+  }
+  .wi-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .wi-table,
+  .wi-table tbody,
+  .wi-table tr,
+  .wi-table th,
+  .wi-table td {
+    display: block;
+    width: auto;
+  }
+  .wi-table caption {
+    display: block;
+  }
+  .studio .main .wi-table tbody tr,
+  .wi-table tbody tr {
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-table, 2px);
+    background: var(--panel);
+    margin-bottom: 8px;
+  }
+  .studio .main .wi-table tbody tr > *,
+  .wi-table tbody tr > * {
+    border-bottom: 1px solid var(--hair);
+    border-left: 0;
+    width: auto;
+    text-align: left;
+    padding: 8px 12px;
+  }
+  .studio .main .wi-table tbody tr > :last-child,
+  .wi-table tbody tr > :last-child {
+    border-bottom: 0;
+  }
+  .studio .main .wi-table .wi-c-was,
+  .studio .main .wi-table .wi-c-is,
+  .wi-table .wi-c-was,
+  .wi-table .wi-c-is {
+    display: grid;
+    grid-template-columns: 40px minmax(0, 1fr);
+    gap: 8px;
+    border-left: 0;
+  }
+  .wi-table .wi-c-was::before,
+  .wi-table .wi-c-is::before {
+    content: attr(data-label);
+    font-family: var(--head);
+    font-variation-settings: var(--font-cond, normal);
+    font-weight: 700;
+    font-size: 13px;
+    color: var(--ink);
+  }
+  .studio .main .wi-table .wi-find,
+  .wi-table .wi-find {
+    display: none;
+  }
+  .redblock-revs {
+    margin-left: 0;
+  }
+}
+
+/* ---------- signature block (approvals) ---------- */
+.studio .main .eco-sign .sig-block,
+.sig-block {
+  list-style: none;
+  margin: 0 0 18px;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0;
+  border: 2px solid var(--ink);
+  background: var(--panel);
+  /* 1px ink rules between boxes: each box draws a 1px ring into the 1px gap */
+  column-gap: 1px;
+  row-gap: 1px;
+}
+.studio .main .sig-block > li,
+.sig-block > li {
+  background: var(--panel);
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  box-shadow: 0 0 0 1px var(--ink);
+}
+.studio .main .sig-block > li.ok,
+.studio .main .sig-block > li.bad,
+.sig-block > li.ok,
+.sig-block > li.bad {
+  background: var(--panel);
+}
+.studio .main .sig-block > li.is-mine,
+.sig-block > li.is-mine {
+  box-shadow:
+    0 0 0 1px var(--ink),
+    inset 0 0 0 2px var(--signal);
+}
+.studio .main .sig-yours,
+.sig-yours {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* the signing controls sit under the block, full width */
+.sig-act {
+  margin: -8px 0 18px;
+  border: 2px solid var(--ink);
+  border-top: 0;
+  background: var(--panel);
+}
+.studio .main .sig-act-h,
+.sig-act-h {
+  margin: 0;
+  padding: 8px 12px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+  border-bottom: 1px solid var(--rule);
+  background: var(--highlight);
+}
+.studio .main .sig-act > .sc-check,
+.sig-act > .sc-check {
+  margin: 0;
+  padding: 10px 12px 12px;
+  border: 0;
+  border-bottom: 1px solid var(--rule);
+  border-radius: 0;
+}
+.studio .main .sig-act > .ap-act,
+.sig-act > .ap-act {
+  margin: 0;
+  padding: 10px 12px 12px;
+}
+.sig-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.sig-f {
+  padding: 8px 12px 10px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  border-bottom: 1px solid var(--rule);
+}
+.sig-f:nth-child(odd) {
+  border-right: 1px solid var(--rule);
+}
+.sig-l {
+  font-size: 12px;
+  line-height: 1.3;
+  color: var(--ink2);
+}
+.sig-role b {
+  font-family: var(--head);
+  font-variation-settings: var(--font-cond, normal);
+  font-size: 18px;
+  line-height: 1.15;
+  font-weight: 700;
+  color: var(--ink);
+}
+.sig-v {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.sig-state .sig-v {
+  font-weight: 700;
+  white-space: nowrap;
+}
+.studio .main .sig-block .ap-icon,
+.sig-block .ap-icon {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  vertical-align: 0;
+  border-radius: 50%;
+  display: inline-grid;
+  place-items: center;
+  background: transparent;
+  border: 1.5px solid currentColor;
+}
+.sig-block li.ok .sig-state .sig-v {
+  color: var(--ok);
+}
+.sig-block li.bad .sig-state .sig-v {
+  color: var(--late);
+}
+.sig-block li.wait .sig-state .sig-v {
+  color: var(--ink2);
+}
+.studio .main .sig-block li.ok .ap-icon,
+.studio .main .sig-block li.bad .ap-icon,
+.sig-block li.ok .ap-icon,
+.sig-block li.bad .ap-icon {
+  background: transparent;
+  color: inherit;
+}
+.sig-block li.wait .ap-icon {
+  border-style: dashed;
+}
+/* the signature line: name written on a rule */
+.sig-name {
+  border-bottom: 0;
+}
+.sig-date {
+  border-bottom: 0;
+}
+.sig-hand {
+  font-weight: 600;
+  padding-bottom: 2px;
+  border-bottom: 1px solid var(--ink);
+  align-self: flex-start;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.sig-block li.wait .sig-hand {
+  font-weight: 500;
+  color: var(--ink2);
+  border-bottom-style: dashed;
+  border-bottom-color: var(--ink2);
+}
+.sig-blank {
+  color: var(--muted);
+}
+.studio .main .sig-note,
+.sig-note {
+  margin: 0;
+  padding: 8px 12px 10px;
+  border-top: 1px solid var(--rule);
+  font-size: 13.5px;
+  color: var(--ink2);
+}
+.studio .main .eco-sign .eco-check-h,
+.eco-check-h {
+  margin: 0 0 6px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+/* ---------- RELEASED stamp ---------- */
+.tb-wrap.has-stamp .tb-bar {
+  position: relative;
+}
+.tb-stamp {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  padding: 4px 14px 5px;
+  margin: -12px 8px 2px 0; /* overlaps the title block above, never the message below */
+  border: 3px double var(--link);
+  border-radius: 4px;
+  color: var(--link);
+  transform: rotate(-6deg);
+  transform-origin: 50% 50%;
+  background: var(--panel);
+  position: relative;
+  z-index: 1;
+  line-height: 1;
+  user-select: none;
+  flex: none;
+}
+.tb-stamp-word {
+  font-family: var(--head);
+  font-variation-settings: var(--font-cond, normal);
+  font-stretch: 80%;
+  font-weight: 800;
+  font-size: 22px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.tb-stamp-date {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+}
+.tb-stamp.is-new {
+  animation: tb-stamp-down 520ms cubic-bezier(0.2, 0.9, 0.25, 1.15) both;
+}
+@keyframes tb-stamp-down {
+  0% {
+    opacity: 0;
+    transform: rotate(-14deg) scale(1.9);
+  }
+  60% {
+    opacity: 1;
+    transform: rotate(-5deg) scale(0.94);
+  }
+  100% {
+    opacity: 1;
+    transform: rotate(-6deg) scale(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tb-stamp.is-new {
+    animation: none;
+  }
+}
+@media (max-width: 640px) {
+  .tb-stamp {
+    margin: -8px 8px 0 0;
+  }
+  .tb-stamp-word {
+    font-size: 18px;
+  }
+}

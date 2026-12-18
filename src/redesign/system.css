@@ -1,0 +1,229 @@
+/* Design round 2: system polish (empty states, skeletons, night drafting, 390px) */
+
+/* ---------- Empty state: one quiet line plus at most one action ---------- */
+.empty {
+  color: var(--ink2);
+  font-style: normal;
+  font-size: 14px;
+  line-height: 1.5;
+  margin: 8px 0;
+}
+.empty.empty-act {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin: 10px 0;
+  padding: 14px 16px;
+  border: 1px dashed var(--rule);
+  border-radius: var(--radius-table);
+  background: transparent;
+}
+.empty.empty-act > p {
+  margin: 0;
+  flex: 1 1 24ch;
+  max-width: 62ch;
+}
+.empty .empty-cta {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--link);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+}
+.empty a.empty-cta:hover {
+  text-decoration-thickness: 2px;
+}
+.empty button.empty-cta {
+  border-radius: var(--radius-button);
+  text-decoration: none;
+  padding-inline: 12px;
+}
+/* The empty row inside a DataTable follows the same quiet line */
+.dt .dt-empty {
+  color: var(--ink2);
+  font-style: normal;
+  font-size: 14px;
+}
+
+/* ---------- Skeletons: one ruled .sk style ---------- */
+.sk {
+  display: block;
+  border-radius: var(--radius-table);
+  background: linear-gradient(90deg, var(--hair) 0%, var(--soft) 50%, var(--hair) 100%);
+  background-size: 200% 100%;
+  animation: sk 1.4s linear infinite;
+}
+.sk-rows {
+  display: grid;
+  gap: 0;
+  padding: 4px 0;
+  border-top: 1px solid var(--rule);
+}
+.sk-rows .sk {
+  height: 14px;
+  margin: 12px 10px;
+}
+.sk-rows .sk-head {
+  height: 12px;
+  width: 40%;
+  opacity: 0.8;
+}
+.sk-rows .sk-row {
+  position: relative;
+}
+.sk-rows .sk-row:nth-child(3n) {
+  width: 82%;
+}
+.sk-rows .sk-row:nth-child(3n + 1) {
+  width: 64%;
+}
+.sk-rows > .sk + .sk {
+  box-shadow: 0 -12px 0 -11px var(--hair);
+}
+/* Suspense fallbacks that place .sk directly (assembly map) */
+[aria-busy="true"] > .sk {
+  border: 1px solid var(--hair);
+}
+@media (prefers-reduced-motion: reduce) {
+  .sk {
+    animation: none;
+    background: var(--hair);
+  }
+}
+
+/* ---------- Header: notification count (was inline styles) ---------- */
+.mast .notify {
+  position: relative;
+}
+.notify-count {
+  position: absolute;
+  top: -5px;
+  right: -7px;
+  min-width: 18px;
+  padding: 1px 4px;
+  border-radius: var(--radius-chip);
+  background: var(--signal);
+  color: var(--signal-ink);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 700;
+  text-align: center;
+}
+
+/* ---------- Night drafting (dark) ---------- */
+/* A faint drafting grid on the page ground; sheets stay flat. */
+:root[data-theme="dark"] body {
+  background-color: var(--bg);
+  background-image:
+    linear-gradient(var(--dot) 1px, transparent 1px),
+    linear-gradient(90deg, var(--dot) 1px, transparent 1px);
+  background-size: 24px 24px;
+  background-attachment: fixed;
+}
+/* Red solid buttons: dark text on the light dark-mode red (white failed AA, 2.3:1) */
+:root .danger,
+:root button.danger,
+:root .action-dialog button.danger {
+  color: var(--bad-solid-ink);
+}
+/* Guided-story progress used --lime (a pale tint) as text; in dark that tint is
+   a deep blue and vanished on the band. Use the teal ink there instead. */
+.prog,
+.walk li small.you,
+.walk li a,
+.walk li .pn,
+.rule b,
+.glance a b,
+.nextstep.done .ns-label {
+  color: light-dark(var(--lime), var(--link));
+}
+.studio .main .walk h2,
+.walk h2 {
+  /* the story band stays dark in both themes */
+  color: light-dark(var(--panel), var(--ink));
+}
+.walk li.done .dot,
+.walk-foot .btn {
+  background: light-dark(var(--lime), var(--link));
+  border-color: light-dark(var(--lime), var(--link));
+  color: light-dark(var(--green), var(--panel));
+}
+.side a.on,
+.who select {
+  background: var(--active);
+  color: var(--ink);
+}
+.bomtable tr.lv0 td {
+  background: var(--active);
+  color: var(--ink);
+}
+::selection {
+  background: light-dark(color-mix(in srgb, var(--lime) 80%, var(--green)), var(--active));
+  color: var(--ink);
+}
+
+/* ---------- 390px: no sideways page scroll, 44px taps ---------- */
+@media (max-width: 760px) {
+  .studio .main,
+  main {
+    min-width: 0;
+    max-width: 100%;
+  }
+  /* wide tables scroll inside their own frame, never the page */
+  main .gridscroll:has(> table.edge-money) {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+  main pre,
+  main img,
+  main svg:not(.lucide) {
+    max-width: 100%;
+  }
+  /* header controls: full 44px tap targets */
+  .mast .masttools .plain,
+  .mast .drawerbtn,
+  .mast .searchtrigger,
+  .mast .notify,
+  .studio .mast .live-pill.source-ind,
+  .studio .mast .identity.identity-trigger {
+    min-width: 44px;
+    min-height: 44px;
+    width: auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .mast .logotype {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+  }
+  .mast {
+    height: auto;
+    min-height: 54px;
+  }
+  /* primary page actions and empty-state actions */
+  main .page-head .actions > button,
+  main .page-head .actions > a,
+  main button[data-slot="button"],
+  main a.btn,
+  .empty .empty-cta {
+    min-height: 44px;
+  }
+  .studio .main .tb-bar-actions a.btn.tb-quiet {
+    min-height: 44px;
+  }
+  main a.btn {
+    display: inline-flex;
+    align-items: center;
+  }
+}
+
+/* Search fields with an icon wrapper: the wrapper carries the one focus ring */
+.rowsearch input:focus-visible { outline: none; box-shadow: none; }
+.rowsearch:has(:focus-visible) { box-shadow: 0 0 0 2px var(--ink); }

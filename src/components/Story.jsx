@@ -126,7 +126,7 @@ export function StoryBar({ h }) {
       <aside className="story-bar done" role="region" aria-label="Guided story">
         <div className="story-head">
           <span className="story-count">
-            <Check size={14} /> Story complete
+            <Check size={16} /> Story complete
           </span>
           {controls}
         </div>
@@ -170,7 +170,7 @@ export function StoryBar({ h }) {
     <aside className="story-bar" role="region" aria-label="Guided story">
       <div className="story-head">
         <span className="story-count">
-          <Compass size={14} /> Story · step {p.index + 1} of {total}
+          <Compass size={16} /> Story · step {p.index + 1} of {total}
         </span>
         <span className="story-dots" aria-hidden="true">
           {p.steps.map((x, i) => (

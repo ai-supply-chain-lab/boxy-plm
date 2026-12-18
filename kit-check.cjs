@@ -79,7 +79,7 @@ const { chromium } = require("playwright"),
     await p.getByText(/No matching parts. Clear/).waitFor();
     await p.getByLabel("Search BOM").fill("320-00310");
     const darkMode = async () => {
-      await p.getByRole("button", { name: /^Account and settings/ }).click();
+      await p.getByRole("button", { name: /account and settings/i }).click();
       await p.getByRole("menuitemcheckbox", { name: "Dark mode" }).click();
       await p.keyboard.press("Escape");
     };

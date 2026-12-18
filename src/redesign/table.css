@@ -116,6 +116,9 @@
 .studio .main .dt .prio {
   border-radius: var(--radius-table, 2px);
 }
+/* Priority is not a blocker: High is the warn tone, not late red; Medium goes quiet */
+.studio .prio.p-High { background: var(--warn-bg); color: var(--warn); border-color: var(--warn-border); font-weight: 700; }
+.studio .prio.p-Medium { background: var(--soft); color: var(--ink2); border-color: var(--line); }
 /* Manufacturer EOL: small late flag chip */
 .studio .flag.flag-eol,
 .studio [data-slot="badge"].flag.flag-eol {

@@ -69,7 +69,7 @@ export function ActionDialog({ dialog, onClose }) {
         <div className="action-dialog-head">
           <h2 id="action-dialog-title">
             {dialog.tone === "danger" && (
-              <AlertTriangle size={18} aria-hidden="true" />
+              <AlertTriangle size={16} aria-hidden="true" />
             )}
             {dialog.title}
           </h2>
@@ -82,7 +82,7 @@ export function ActionDialog({ dialog, onClose }) {
               onClose();
             }}
           >
-            <X size={18} />
+            <X size={16} />
           </button>
         </div>
         <p id="action-dialog-body" className="action-dialog-body">
@@ -159,7 +159,7 @@ export function ConflictDialog({ conflict, onAcceptLatest, onDismiss }) {
       <div className="action-dialog-card">
         <div className="action-dialog-head">
           <h2 id="conflict-dialog-title">
-            <AlertTriangle size={18} aria-hidden="true" />
+            <AlertTriangle size={16} aria-hidden="true" />
             Workspace updated by a teammate
           </h2>
           <button
@@ -168,7 +168,7 @@ export function ConflictDialog({ conflict, onAcceptLatest, onDismiss }) {
             aria-label="Close conflict dialog"
             onClick={onDismiss}
           >
-            <X size={18} />
+            <X size={16} />
           </button>
         </div>
         <p className="action-dialog-body">
@@ -184,7 +184,7 @@ export function ConflictDialog({ conflict, onAcceptLatest, onDismiss }) {
             Keep viewing my screen
           </button>
           <button type="button" className="go" onClick={onAcceptLatest}>
-            <RefreshCw size={15} /> Load latest state
+            <RefreshCw size={16} /> Load latest state
           </button>
         </div>
       </div>
@@ -233,26 +233,26 @@ export function HelpDrawer({ open, onClose }) {
             aria-label="Close help"
             onClick={onClose}
           >
-            <X size={18} />
+            <X size={16} />
           </button>
         </div>
         <div className="help-links">
           <button type="button" className="help-item" onClick={() => jump("home")}>
-            <GraduationCap size={18} />
+            <GraduationCap size={16} />
             <div>
               <b>Training hub</b>
               <small>Guided role overview and operational walkthrough</small>
             </div>
           </button>
           <button type="button" className="help-item" onClick={() => jump("learn")}>
-            <BookOpen size={18} />
+            <BookOpen size={16} />
             <div>
               <b>Interactive lessons</b>
               <small>Step-by-step ECR, ECO, sourcing and release drills</small>
             </div>
           </button>
           <button type="button" className="help-item" onClick={() => jump("guide")}>
-            <BookMarked size={18} />
+            <BookMarked size={16} />
             <div>
               <b>PLM & ERP glossary</b>
               <small>Plain-language definitions for revisions, AML/AVL and effectivity</small>
@@ -261,7 +261,7 @@ export function HelpDrawer({ open, onClose }) {
         </div>
         <div className="help-shortcuts">
           <h3>
-            <Keyboard size={15} aria-hidden="true" /> Keyboard shortcuts
+            <Keyboard size={16} aria-hidden="true" /> Keyboard shortcuts
           </h3>
           <ul>
             <li>

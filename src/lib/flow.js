@@ -259,8 +259,8 @@ export function declarations(s, items, standard, date) {
           item,
           mp?.mpn || "No source",
           s.suppliers.find((v) => v.id === id)?.name || "Unassigned",
-          record?.certificate || "—",
-          record?.due || "—",
+          record?.certificate || "None on file",
+          record?.due || "No date",
           result,
         ];
       });

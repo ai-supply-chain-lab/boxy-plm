@@ -171,7 +171,7 @@ export function CopyCsv({ rows, label = "Copy CSV" }) {
   };
   return (
     <Button variant="outline" className="ghost kit-copy" onClick={copy}>
-      <Copy size={15} />
+      <Copy size={16} />
       {label}
     </Button>
   );
@@ -304,8 +304,47 @@ export function PartPicker({
   );
 }
 
-export function Empty({ children }) {
-  return <p className="empty">{children}</p>;
+// Empty state: one short line saying what the space is for, plus at most one
+// action. `action` is { label, to } (a hash link), { label, onClick } (a
+// button) or any React node. Without an action it stays a plain line, so the
+// many inline callers keep their layout.
+export function Empty({ children, action, className = "" }) {
+  const cls = ("empty " + className).trim();
+  if (!action) return <p className={cls}>{children}</p>;
+  return (
+    <div className={cls + " empty-act"}>
+      <p>{children}</p>
+      <EmptyAction action={action} />
+    </div>
+  );
+}
+
+function EmptyAction({ action }) {
+  if (!action || typeof action !== "object" || !("label" in action)) return action;
+  if (action.to)
+    return (
+      <a className="empty-cta" href={`#${action.to}`}>
+        {action.label}
+      </a>
+    );
+  return (
+    <Button variant="outline" className="ghost empty-cta" onClick={action.onClick}>
+      {action.label}
+    </Button>
+  );
+}
+
+// Loading placeholder: ruled skeleton rows that match the table rhythm.
+// Use as a React.lazy / Suspense fallback.
+export function SkeletonRows({ rows = 6, label = "Loading" }) {
+  return (
+    <div className="sk-rows" role="status" aria-busy="true" aria-label={label}>
+      <span className="sk sk-head" />
+      {Array.from({ length: rows }, (_, i) => (
+        <span key={i} className="sk sk-row" />
+      ))}
+    </div>
+  );
 }
 
 // ---------- plain-language helpers for new users ----------
@@ -467,7 +506,7 @@ export function PageIntro({ id, purpose, can = [], children }) {
     >
       <div className="intro-head">
         <p className="purpose">
-          <Icon name="info" size={18} className="lead-icon" />
+          <Icon name="info" size={16} className="lead-icon" />
           {purpose}
         </p>
         <button className="ghost small" onClick={toggle} aria-expanded={open}>

@@ -343,10 +343,10 @@ function QuickSearch({ close }) {
                       close();
                     }}
                   >
-                    <I size={17} />
+                    <I size={16} />
                     <span>{label}</span>
                     <small>{code}</small>
-                    <CornerDownLeft size={14} />
+                    <CornerDownLeft size={16} />
                   </CommandItem>
                 ))}
               </CommandGroup>
@@ -363,7 +363,7 @@ function QuickSearch({ close }) {
                   close();
                 }}
               >
-                Search all part attributes <ArrowRight size={13} />
+                Search all part attributes <ArrowRight size={16} />
               </a>
             )}
           </div>
@@ -389,7 +389,7 @@ function Navigation({ active, close, slim }) {
       href={"#" + id}
       aria-current={active === id ? "page" : undefined}
     >
-      <I size={17} />
+      <I size={16} />
       <span>{title}</span>
       {id === "changes" && count > 0 && <small>{count}</small>}
     </a>
@@ -413,7 +413,7 @@ function Navigation({ active, close, slim }) {
                 }}
               >
                 {name}
-                <ChevronDown size={13} />
+                <ChevronDown size={16} />
               </button>
               {!folded && links.map(nav)}
             </section>
@@ -497,7 +497,7 @@ function TopNavigation({ active, section }) {
           >
             <span className="nav-dot" aria-hidden="true" />
             {name}
-            <ChevronDown size={13} />
+            <ChevronDown size={16} />
           </button>
           {expanded === name && (
             <div className="navdrop">
@@ -508,7 +508,7 @@ function TopNavigation({ active, section }) {
                   onClick={() => setExpanded("")}
                   aria-current={active === id ? "page" : undefined}
                 >
-                  <I size={17} />
+                  <I size={16} />
                   {label}
                   {active === id && <i />}
                 </a>
@@ -701,7 +701,7 @@ export function Shell({ h, nav, el }) {
             aria-pressed={!slim}
             onClick={() => fold(!slim)}
           >
-            <PanelLeft size={18} />
+            <PanelLeft size={16} />
           </button>
           <div className="mastbrand">
             <Logo />
@@ -711,7 +711,7 @@ export function Shell({ h, nav, el }) {
           ) : (
             <div className="breadcrumbs">
               <span>{section}</span>
-              <ChevronRight size={14} />
+              <ChevronRight size={16} />
               <b>{active?.[1]}</b>
             </div>
           )}
@@ -731,7 +731,7 @@ export function Shell({ h, nav, el }) {
               aria-label="Ask Boxy"
               title="Ask Boxy"
             >
-              <Sparkles size={15} />
+              <Sparkles size={16} />
               <span>Ask Boxy</span>
             </a>
           )}
@@ -753,7 +753,7 @@ export function Shell({ h, nav, el }) {
                 className="live-pill warn"
                 onClick={() => pullLatest(false)}
               >
-                <RefreshCw size={12} aria-hidden="true" /> Updates available
+                <RefreshCw size={16} aria-hidden="true" /> Updates available
               </button>
             )}
             {liveOpen && (
@@ -822,25 +822,15 @@ export function Shell({ h, nav, el }) {
               className="plain notify"
               href="#inbox"
               title={alerts + " waiting for action"}
-              aria-label="Notifications"
-              aria-description={alerts + " waiting for action"}
+              aria-label={
+                alerts > 0
+                  ? `Notifications, ${alerts} waiting for action`
+                  : "Notifications"
+              }
             >
-              <Bell size={18} />
+              <Bell size={16} aria-hidden="true" />
               {alerts > 0 && (
-                <strong
-                  style={{
-                    position: "absolute",
-                    top: -5,
-                    right: -7,
-                    background: "var(--signal)",
-                    color: "#19212b",
-                    padding: "1px 4px",
-                    borderRadius: 9,
-                    fontSize: 11,
-                  }}
-                >
-                  {alerts}
-                </strong>
+                <strong className="notify-count">{alerts}</strong>
               )}
             </a>
           </div>
@@ -849,20 +839,20 @@ export function Shell({ h, nav, el }) {
               <button
                 type="button"
                 className="identity identity-trigger"
-                aria-label={"Account and settings, " + user.name}
                 title={user.name + " · " + (user.approvalRole || user.role)}
               >
                 <span className="face" aria-hidden="true">
                   {initials}
                 </span>
                 <span className="identity-text">
-                  <b>{user.name}</b>
+                  <b>{user.name}</b>{" "}
                   <small>
                     {user.approvalRole || user.role} ·{" "}
                     {window.team ? "Team" : "Demo"}
                   </small>
                 </span>
-                <ChevronDown size={14} aria-hidden="true" />
+                <span className="sr-only">, account and settings</span>
+                <ChevronDown size={16} aria-hidden="true" />
               </button>
             </DropdownMenu.Trigger>
             <DropdownMenu.Portal>
@@ -911,7 +901,7 @@ export function Shell({ h, nav, el }) {
                   )}
                   Compact rows
                   <DropdownMenu.ItemIndicator className="acct-check">
-                    <Check size={15} aria-hidden="true" />
+                    <Check size={16} aria-hidden="true" />
                   </DropdownMenu.ItemIndicator>
                 </DropdownMenu.CheckboxItem>
                 <DropdownMenu.CheckboxItem
@@ -927,7 +917,7 @@ export function Shell({ h, nav, el }) {
                   )}
                   Dark mode
                   <DropdownMenu.ItemIndicator className="acct-check">
-                    <Check size={15} aria-hidden="true" />
+                    <Check size={16} aria-hidden="true" />
                   </DropdownMenu.ItemIndicator>
                 </DropdownMenu.CheckboxItem>
                 <DropdownMenu.Separator className="acct-sep" />
@@ -977,7 +967,7 @@ export function Shell({ h, nav, el }) {
                             </small>
                           </span>
                           <DropdownMenu.ItemIndicator className="acct-check">
-                            <Check size={15} aria-hidden="true" />
+                            <Check size={16} aria-hidden="true" />
                           </DropdownMenu.ItemIndicator>
                         </DropdownMenu.RadioItem>
                       ))}
@@ -992,9 +982,9 @@ export function Shell({ h, nav, el }) {
           {!["desk", "reports"].includes(key) && (
             <div className="trail">
               <a href="#desk">Overview</a>
-              <ChevronRight size={12} />
+              <ChevronRight size={16} />
               <span>{section}</span>
-              <ChevronRight size={12} />
+              <ChevronRight size={16} />
               <span>{active?.[1]}</span>
             </div>
           )}

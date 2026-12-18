@@ -3,6 +3,7 @@ import { Input } from "../components/kit/input";
 import { Button } from "../components/kit/button";
 import { dated } from "../lib/rules.js";
 import { useMemo, useState } from "react";
+import { Clock } from "lucide-react";
 import { DataTable } from "../components/DataTable.jsx";
 import { useStore } from "../lib/store.jsx";
 import {
@@ -12,7 +13,6 @@ import {
   EditText,
   CopyCsv,
   Select,
-  Icon,
   go,
 } from "../components/ui.jsx";
 import {
@@ -41,7 +41,7 @@ const columns = [
       <>
         {ltb && !ltb.passed && (
           <Button className="linkish ltb" onClick={() => { sessionStorage.setItem("plm-item-tab", "supply"); go(`item-${i.id}`); }}>
-            <Icon name="clock" size={14} /> Last buy by {shortDate(ltb.date + "T12:00:00")}
+            <Clock size={16} aria-hidden="true" /> Last buy by {shortDate(ltb.date + "T12:00:00")}
           </Button>
         )}
         {ltb?.passed && <span className="muted">Last buy closed</span>}
@@ -49,6 +49,105 @@ const columns = [
     ),
   },
 ];
+
+const today = () => new Date().toLocaleDateString("sv-SE");
+const plural = (n, one, many) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
+const colDate = (iso) =>
+  new Date(iso + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" });
+
+/** One sentence about the plan, computed from the rows the table shows. */
+function supplyFinding(rows, now = today()) {
+  const short = rows.filter((x) => x.p.net > 0);
+  const late = short.filter((x) => x.p.orderBy && x.p.orderBy < now);
+  if (!rows.length) return "No bought part has demand, stock or open orders yet.";
+  if (!short.length) return `All ${plural(rows.length, "bought part is", "bought parts are")} covered for the planned builds.`;
+  const lead = `${plural(short.length, "part is", "parts are")} short for the next builds.`;
+  if (!late.length) return `${lead} Each can still be ordered in time.`;
+  if (late.length === short.length)
+    return `${lead} ${short.length === 1 ? "It is" : "All are"} already past ${short.length === 1 ? "its" : "their"} order date.`;
+  return `${lead} ${late.length} ${late.length === 1 ? "is" : "are"} already past ${late.length === 1 ? "its" : "their"} order date.`;
+}
+
+/** Projected stock after each build date, per part: the time-phased view of the plan. */
+function CoverageGrid({ s, rows }) {
+  const now = today();
+  const dates = [...new Set((s.buildPlan || []).map((b) => b.date))].sort();
+  const builds = (d) => s.buildPlan.filter((b) => b.date === d);
+  const data = rows.map((x) => {
+    const cells = dates.map((d) => {
+      const upto = x.p.timeline.filter((t) => t.date <= d);
+      const at = upto[upto.length - 1];
+      const need = x.p.timeline.filter((t) => t.date === d).reduce((a, t) => a + t.need, 0);
+      const balance = at ? at.balance : x.p.onHand;
+      const isShort = balance < 0 || (need > 0 && balance < (x.p.reserve || 0));
+      const orderBy = new Date(Date.parse(d + "T12:00:00") - x.p.lead * 7 * 864e5)
+        .toLocaleDateString("sv-SE");
+      return { d, need, balance, isShort, isLate: isShort && orderBy < now, orderBy };
+    });
+    return { ...x, cells };
+  });
+  const cellColumn = (d, k) => ({
+    id: "d" + k,
+    header: () => (
+      <span className="sp-colhead">
+        <b>{colDate(d)}</b>
+        <span>
+          {builds(d).map((b) => `${b.itemId} × ${b.qty.toLocaleString()}`).join(", ")}
+        </span>
+      </span>
+    ),
+    size: 132,
+    meta: { num: true },
+    accessorFn: (x) => x.cells[k].balance,
+    cell: ({ row }) => {
+      const c = row.original.cells[k];
+      const tone = c.isLate ? "late" : c.isShort ? "short" : c.need ? "covered" : "idle";
+      const what = c.isLate
+        ? `Short, order date ${shortDate(c.orderBy)} has passed`
+        : c.isShort
+          ? `Short, order by ${shortDate(c.orderBy)}`
+          : c.need
+            ? "Covered"
+            : "No demand on this date";
+      return (
+        <span className={"sp-cell sp-" + tone} title={`Needs ${c.need.toLocaleString()}. ${what}.`}>
+          <span className="sr">{what}. Projected stock </span>
+          {c.balance < 0 ? "−" + Math.abs(c.balance).toLocaleString() : c.balance.toLocaleString()}
+          {c.need > 0 && <small>needs {c.need.toLocaleString()}</small>}
+        </span>
+      );
+    },
+  });
+  const gridColumns = [
+    { id: "part", header: "Part number", size: 128, meta: { sticky: true }, accessorFn: (x) => x.i.number, cell: ({ row }) => <ItemLink id={row.original.i.id} /> },
+    { id: "start", header: () => <Term k="On hand">On hand</Term>, size: 96, meta: { num: true }, accessorFn: (x) => x.p.onHand, cell: ({ getValue }) => <span className="sp-cell sp-idle">{n(getValue())}</span> },
+    ...dates.map(cellColumn),
+  ];
+  if (!dates.length) return null;
+  return (
+    <section className="sp-grid" aria-labelledby="sp-grid-title">
+      <div className="sp-grid-head">
+        <h2 id="sp-grid-title">
+          Coverage by build <span className="h-sub">projected stock after each build date, receipts included</span>
+        </h2>
+        <ul className="sp-legend" aria-label="Legend">
+          <li><i className="sp-sw sp-covered" aria-hidden="true" />Covered</li>
+          <li><i className="sp-sw sp-idle" aria-hidden="true" />No demand</li>
+          <li><i className="sp-sw sp-short" aria-hidden="true" />Short</li>
+          <li><i className="sp-sw sp-late" aria-hidden="true" />Short, past order date</li>
+        </ul>
+      </div>
+      <DataTable
+        label="Coverage by build"
+        viewKey="supply-grid"
+        data={data}
+        getRowId={(x) => x.i.id}
+        columns={gridColumns}
+        empty="Nothing to show. Pick All bought parts to see covered parts too."
+      />
+    </section>
+  );
+}
 
 export default function SupplyPlan() {
   const { s, user, run } = useStore();
@@ -146,11 +245,19 @@ export default function SupplyPlan() {
 
   return (
     <>
-      <div className="page-head">
+      <div className="page-head finding-head">
         <div>
-          <h1>Supply plan</h1>
-          <p className="muted">
-            {monthly?"Forecast demand translated through effective BOM revisions. ERP owns purchase orders.":short.length+" of "+rows.length+" stocked, ordered, or demanded parts are short against the build plan."}
+          <h1>
+            <span className="eyebrow">Supply plan</span>
+            <span className="sr">: </span>
+            <span className="finding">
+              {monthly ? "Forecast demand, translated through the BOM revision in effect each month." : supplyFinding(rows)}
+            </span>
+          </h1>
+          <p className="muted asof">
+            {monthly
+              ? "ERP owns purchase orders."
+              : `${plural(s.buildPlan.length, "build", "builds")} planned, ${plural(s.buildPlan.reduce((a, b) => a + Number(b.qty || 0), 0), "unit", "units")} still to build. ${short.length} of ${rows.length} stocked, ordered or demanded parts are short.`}
           </p>
         </div>
         <div className="actions">
@@ -163,7 +270,7 @@ export default function SupplyPlan() {
           {!monthly&&<CopyCsv rows={csv} />}
         </div>
       </div>
-      <div className="hz-tabs" role="group" aria-label="Planning view">{["Build plan","18-month forecast"].map((x,i)=><Button key={x} variant={monthly===!!i?"default":"outline"} aria-pressed={monthly===!!i} onClick={()=>setMonthly(!!i)}>{x}</Button>)}</div>
+      <div className="hz-tabs" role="group" aria-label="Planning view">{["Build plan","18-month forecast"].map((x,i)=><Button key={x} variant={!!monthly===!!i?"default":"outline"} aria-pressed={!!monthly===!!i} onClick={()=>setMonthly(!!i)}>{x}</Button>)}</div>
       <div hidden={!monthly}>{monthly!==null&&<Horizon />}</div>
       {!monthly&&<>
       <PageIntro
@@ -197,8 +304,8 @@ export default function SupplyPlan() {
         </p>
       </PageIntro>
 
-      <section className="card">
-        <h2>
+      <section className="sp-section" aria-labelledby="sp-plan-title">
+        <h2 id="sp-plan-title">
           Build plan{" "}
           <span className="h-sub">
             units still to build of each product we sell
@@ -213,7 +320,7 @@ export default function SupplyPlan() {
         />
       </section>
 
-      <div className="filters">
+      <div className="filters sp-filters">
         <Select
           label="Show parts"
           value={show}
@@ -224,14 +331,20 @@ export default function SupplyPlan() {
           ]}
         />
       </div>
-      <DataTable
-        viewKey="supply"
-        label="Bought parts and shortages"
-        data={shown}
-        getRowId={(x) => x.i.id}
-        columns={columns}
-        empty="Nothing is short. Every bought part is covered by stock and open orders."
-      />
+      <CoverageGrid s={s} rows={shown} />
+      <section className="sp-section" aria-labelledby="sp-parts-title">
+        <h2 id="sp-parts-title">
+          What to buy <span className="h-sub">net shortage against the whole plan, rounded to MOQ and pack</span>
+        </h2>
+        <DataTable
+          viewKey="supply"
+          label="Bought parts and shortages"
+          data={shown}
+          getRowId={(x) => x.i.id}
+          columns={columns}
+          empty="Nothing is short. Every bought part is covered by stock and open orders."
+        />
+      </section>
     </>}
     </>
   );

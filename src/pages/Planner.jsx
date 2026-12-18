@@ -132,6 +132,34 @@ function Meter({ n }) {
     </div>
   );
 }
+// Decorative PCB trace drawn once from the chip toward the headline.
+const TRACES = [
+  "M330 46 H214 L184 16 H34",
+  "M330 66 H204 L174 36 H70",
+  "M330 86 H194 L164 56 H106",
+];
+const PADS = [
+  [34, 16],
+  [70, 36],
+  [106, 56],
+];
+function Trace() {
+  return (
+    <svg
+      className="lp-trace"
+      viewBox="0 0 330 100"
+      aria-hidden="true"
+      focusable="false"
+    >
+      {TRACES.map((d, i) => (
+        <path key={d} d={d} pathLength="1" style={{ "--i": i }} />
+      ))}
+      {PADS.map(([cx, cy], i) => (
+        <circle key={cx} cx={cx} cy={cy} r="3" style={{ "--i": i }} />
+      ))}
+    </svg>
+  );
+}
 function Figures({ metrics }) {
   return (
     <div className="lp-figs" role="group" aria-label="Key figures">
@@ -203,7 +231,7 @@ function Coverage({ all, product, pick }) {
         })}
       </ul>
       <a className="footerlink" href="#supply">
-        View supply plan <ArrowRight size={15} />
+        View supply plan <ArrowRight size={16} />
       </a>
     </section>
   );
@@ -269,7 +297,7 @@ function Inspect({ rows, id, select }) {
     >
       <div>
         <div className="inspecttop">
-          <PanelRightOpen size={17} /> Part review{" "}
+          <PanelRightOpen size={16} /> Part review{" "}
           <span>
             {index + 1} of {rows.length}
           </span>
@@ -295,7 +323,7 @@ function Inspect({ rows, id, select }) {
         </div>
         <div className="inspectbody">
           <a className="pn" href={"#item-" + id}>
-            {id} <SquareArrowOutUpRight size={13} />
+            {id} <SquareArrowOutUpRight size={16} />
           </a>
           <h2>{x.r.description}</h2>
           <p>
@@ -585,7 +613,7 @@ export function Planner({ all, reports, children }) {
         sortUndefined: "last",
         cell: ({ row: { original: x } }) => (
           <div title={date(deadline(x), true)} className={due(x) ? "past lp-late" : ""}>
-            {due(x) && <Clock3 size={13} />}
+            {due(x) && <Clock3 size={16} />}
             {date(deadline(x))}
             {deadline(x) &&
               deadline(x).slice(0, 4) !== today().slice(0, 4) &&
@@ -753,7 +781,11 @@ export function Planner({ all, reports, children }) {
   const isFiltered = !!(product || timing);
   return (
     <>
-      <div className={"deskhead lp-band " + (minimal ? "minimal" : "")}>
+      <div
+        className={"deskhead lp-band " + (minimal ? "minimal" : "")}
+        data-page={reports ? "reports" : "desk"}
+      >
+        {!minimal && <Trace />}
         <Button preserveLayout
           className="plain togglecover"
           aria-label={minimal ? "Expand banner" : "Collapse banner"}
@@ -763,7 +795,7 @@ export function Planner({ all, reports, children }) {
             minimize(!minimal);
           }}
         >
-          {minimal ? <ChevronsDown size={17} /> : <ChevronsUp size={17} />}
+          {minimal ? <ChevronsDown size={16} /> : <ChevronsUp size={16} />}
         </Button>
         <div>
           <p className="lp-dateline">
@@ -785,7 +817,7 @@ export function Planner({ all, reports, children }) {
         </div>
         <div className="inline">
           <Button className="btn lp-primary" onClick={primary[1]}>
-            {primary[0]} <ArrowRight size={17} />
+            {primary[0]} <ArrowRight size={16} />
           </Button>
           <Button asChild variant="outline">
             <a href="#scenario" className="ghost lp-quiet">
@@ -828,7 +860,7 @@ export function Planner({ all, reports, children }) {
       <Figures metrics={reports||user.approvalRole==="Supply Chain"||user.role==="Viewer"?metrics:personal} />
       <div className="sourcebar">
         <div className="sourceinfo">
-          <Info size={14} aria-hidden="true" />
+          <Info size={16} aria-hidden="true" />
           <span>
             {window.team
               ? "Team workspace · Check feed status for sync times"
@@ -865,7 +897,7 @@ export function Planner({ all, reports, children }) {
                     when("late");
                   }}
                 >
-                  <Clock3 size={14} />
+                  <Clock3 size={16} />
                   {overdue} overdue
                 </Button>
               )}
@@ -876,7 +908,7 @@ export function Planner({ all, reports, children }) {
                 disabled={!rows.length}
                 onClick={() => exportRows(chosen.length ? chosen : ordered)}
               >
-                <Download size={15} />
+                <Download size={16} />
                 {chosen.length ? "Export selected" : "Export CSV"}
               </Button>
               <Button preserveLayout
@@ -884,7 +916,7 @@ export function Planner({ all, reports, children }) {
                 onClick={save}
                 title="Save filters, sorting and columns as default"
               >
-                <Bookmark size={15} />
+                <Bookmark size={16} />
                 Save view
               </Button>
               <IconButton
@@ -892,7 +924,7 @@ export function Planner({ all, reports, children }) {
                 active={popover === "columns"}
                 onClick={() => menu(popover === "columns" ? "" : "columns")}
               >
-                <Columns3 size={17} />
+                <Columns3 size={16} />
               </IconButton>
             </div>
           </div>
@@ -911,7 +943,7 @@ export function Planner({ all, reports, children }) {
               ))}
             </div>
             <div className="rowsearch">
-              <Search size={15} />
+              <Search size={16} />
               <input
                 type="search"
                 value={q}
@@ -1192,7 +1224,7 @@ export function Planner({ all, reports, children }) {
           <div className="gridfoot">
             {rows.length} of {all.length} parts{" "}
             <a href="#calendar">
-              Order calendar <ArrowRight size={14} />
+              Order calendar <ArrowRight size={16} />
             </a>
           </div>
         </section>

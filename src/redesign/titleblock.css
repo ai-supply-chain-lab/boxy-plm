@@ -293,3 +293,30 @@
     font-size: 26px;
   }
 }
+
+/* long titles wrap at spaces only: hyphenated words such as "8-phase" stay whole */
+.tb-wrap .tb-big h1 {
+  text-wrap: balance;
+  overflow-wrap: normal;
+}
+.tb-wrap .tb-big .tb-value {
+  overflow-wrap: normal;
+}
+.tb-wrap .tb-nb {
+  white-space: nowrap;
+}
+
+/* attached message: icon stays beside the text on narrow screens */
+.tb-wrap .tb-attach > .banner > div {
+  flex: 1 1 0;
+  min-width: 0;
+}
+@media (max-width: 640px) {
+  .tb-wrap .tb-attach > .banner > .icon {
+    align-self: flex-start;
+    margin-top: 2px;
+  }
+  .tb-wrap .tb-attach > .banner > :is(button, a.btn) {
+    flex: 1 1 100%;
+  }
+}

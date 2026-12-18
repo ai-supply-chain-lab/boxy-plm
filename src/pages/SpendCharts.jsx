@@ -47,7 +47,7 @@ function Breakdown({ section, group, onClose }) {
           aria-label="Close breakdown"
           onClick={onClose}
         >
-          <X size={15} />
+          <X size={16} />
         </Button>
       </div>
       {group.parts.map((x) => (
@@ -55,7 +55,7 @@ function Breakdown({ section, group, onClose }) {
           <b className="pn">{x.id}</b>
           <span>{x.r.description}</span>
           <strong>{dollars(x.cost)}</strong>
-          <ArrowRight size={14} />
+          <ArrowRight size={16} />
         </a>
       ))}
     </div>
@@ -75,36 +75,26 @@ export function SpendCharts({ rows, deadline }) {
   ).sort((a, b) => b.value - a.value);
   const value = (g) => (measure === "Spend" ? g.value : g.parts.length);
   const peak = Math.max(1, ...orders.map(value));
+  // Suppliers are ranked by spend; the ramp alternates teal and ink tones so
+  // neighbouring slices stay apart while staying inside the palette roles.
   const colors = [
-    "var(--chart-1)",
-    "var(--chart-2)",
-    "var(--chart-3)",
-    "var(--chart-4)",
-    "var(--chart-5)",
-    "var(--chart-6)",
+    "var(--teal, var(--link))",
+    "color-mix(in srgb, var(--ink2) 80%, var(--bg))",
+    "color-mix(in srgb, var(--teal, var(--link)) 55%, var(--bg))",
+    "color-mix(in srgb, var(--ink2) 45%, var(--bg))",
+    "color-mix(in srgb, var(--teal, var(--link)) 30%, var(--bg))",
+    "color-mix(in srgb, var(--ink2) 25%, var(--bg))",
   ];
-  const colorMap = new Map();
-  const usedSlots = new Set();
-  for (const name of [...suppliers.map((g) => g.key)].sort()) {
-    let hash = 0;
-    for (let i = 0; i < name.length; i++)
-      hash = (hash * 31 + name.charCodeAt(i)) >>> 0;
-    let slot = hash % colors.length;
-    if (usedSlots.size < colors.length) {
-      while (usedSlots.has(slot)) slot = (slot + 1) % colors.length;
-      usedSlots.add(slot);
-    }
-    colorMap.set(name, colors[slot]);
-  }
+  const colorMap = new Map(
+    suppliers.map((g, i) => [g.key, colors[Math.min(i, colors.length - 1)]]),
+  );
   const colorFor = (name) => colorMap.get(name) || colors[0];
   const nowMonth = new Date().toISOString().slice(0, 7);
   const barTone = (monthKey) => {
     if (monthKey === "Unknown") return "var(--muted)";
-    if (monthKey <= nowMonth) return "var(--bad)";
-    const [y, m] = monthKey.split("-").map(Number);
-    const [ny, nm] = nowMonth.split("-").map(Number);
-    const diff = (y - ny) * 12 + (m - nm);
-    return diff <= 1 ? "var(--warn)" : "var(--chart-1)";
+    // Late red only for months whose order date has already passed.
+    if (monthKey <= nowMonth) return "var(--late, var(--bad))";
+    return "var(--teal, var(--link))";
   };
   function pick(section, key) {
     choose(
@@ -176,7 +166,9 @@ export function SpendCharts({ rows, deadline }) {
                       height: value(g)
                         ? "max(3px, " + (100 * value(g)) / peak + "%)"
                         : "0px",
-                      background: barTone(g.key),
+                      background: pressed("date", g.key)
+                        ? "var(--ink)"
+                        : barTone(g.key),
                     }}
                   >
                     <b>{measure === "Spend" ? abbrev(value(g)) : value(g)}</b>
@@ -187,6 +179,16 @@ export function SpendCharts({ rows, deadline }) {
             ))}
           </div>
         </div>
+        <ul className="lp-chartkey" aria-label="Bar colours">
+          {orders.some((g) => g.key !== "Unknown" && g.key <= nowMonth) && (
+            <li>
+              <i style={{ background: barTone(nowMonth) }} /> Order date passed
+            </li>
+          )}
+          <li>
+            <i style={{ background: barTone("9999-12") }} /> Upcoming
+          </li>
+        </ul>
         {selected?.section === "date" && (
           <Breakdown
             section="date"

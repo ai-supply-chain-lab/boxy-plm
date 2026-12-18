@@ -427,7 +427,7 @@ function Governance() {
               )
             }
           >
-            <Download size={15} />
+            <Download size={16} />
             Traceability CSV
           </Button>
           <Button

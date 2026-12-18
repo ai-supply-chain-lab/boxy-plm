@@ -1,0 +1,211 @@
+/* Design round 2: print */
+/* Part and change pages print like drawings: title block, lock or next-step
+   message, then the revision block (part) or redlines and signatures (change).
+   Ink on white, no app chrome, no buttons. Tokens only. */
+
+/* the printed revision block is hidden on screen (it lives in the History tab) */
+.rb-print[hidden] {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: auto;
+    margin: 14mm 12mm;
+  }
+
+  /* light tokens whatever the screen theme: ink on white */
+  :root,
+  :root[data-theme="dark"],
+  :root[data-theme="light"] {
+    color-scheme: light !important;
+  }
+  html,
+  body,
+  #root,
+  .studio,
+  .canvas,
+  .main,
+  .pagebody {
+    background: var(--panel) !important;
+    color: var(--ink) !important;
+  }
+  * {
+    box-shadow: none !important;
+    text-shadow: none !important;
+    animation: none !important;
+    transition: none !important;
+  }
+
+  /* app chrome */
+  .skip,
+  .mainrail,
+  .mast,
+  .trail,
+  .family,
+  .toast,
+  .story-bar,
+  .story-pill,
+  .story-invite,
+  [data-radix-popper-content-wrapper] {
+    display: none !important;
+  }
+  .studio,
+  .canvas,
+  .main,
+  .pagebody {
+    display: block !important;
+    position: static !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: auto !important;
+    max-width: none !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+  }
+
+  /* drawing pages: keep the title block and its drawing blocks only */
+  .pagebody:has(> .tb-wrap) > :not(.tb-wrap, .rb-print, .grid) {
+    display: none !important;
+  }
+  .pagebody:has(> .tb-wrap) > .grid {
+    display: block !important;
+  }
+  .pagebody:has(> .tb-wrap) > .grid > :not(.eco-notice, .eco-sign) {
+    display: none !important;
+  }
+
+  /* controls never print */
+  .tb-wrap button,
+  .tb-wrap a.btn,
+  .tb-wrap .tb-quiet,
+  .tb-wrap .tb-primary,
+  .tb-wrap .revpick,
+  .tb-wrap .confirm,
+  .nextstep .btnrow,
+  .sig-act,
+  .sig-yours {
+    display: none !important;
+  }
+  /* the controls bar does not print; only a stamp stays */
+  .tb-wrap:not(.has-stamp) .tb-bar,
+  .tb-wrap .tb-bar > :not(.tb-stamp) {
+    display: none !important;
+  }
+
+  /* blocks: ruled, never split across pages */
+  .tb-wrap,
+  .tb-wrap .tb,
+  .tb-wrap .tb-attach,
+  .rb-print,
+  .redblock,
+  .wi-table tr,
+  .sig-block > li,
+  .eco-sign {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .tb-wrap {
+    margin: 0 0 6mm;
+  }
+  .tb-wrap .tb-cell,
+  .tb-wrap .tb-bar,
+  .tb-wrap .tb-attach > *,
+  .tb-wrap .tb-attach > .banner.quiet,
+  .rev-bub,
+  .tb-stamp {
+    background: var(--panel) !important;
+    color: var(--ink) !important;
+  }
+  /* the dark next-step band prints as an ink-ruled box */
+  .tb-wrap .tb-attach > .nextstep,
+  .tb-wrap .tb-attach > .nextstep * {
+    background: var(--panel) !important;
+    color: var(--ink) !important;
+  }
+  .tb-wrap .tb-attach > .nextstep {
+    padding: 8px 12px !important;
+  }
+  .tb-stamp {
+    color: var(--link) !important;
+  }
+  .tb-wrap .tb-big h1 {
+    font-size: 22pt;
+  }
+
+  .card,
+  .studio .main .card {
+    background: var(--panel) !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    padding: 0 !important;
+    margin: 0 0 6mm !important;
+  }
+  .card h2,
+  .rb-print h2 {
+    font-size: 13pt;
+    margin: 0 0 3mm;
+    padding-bottom: 2mm;
+    border-bottom: 2px solid var(--ink);
+  }
+  .card h2 .h-sub {
+    font-size: 10pt;
+  }
+  a,
+  a.pn {
+    color: var(--ink) !important;
+    text-decoration: none !important;
+  }
+  .wi-is {
+    color: var(--link) !important;
+  }
+  .wi-was,
+  .wi-kind-removed {
+    color: var(--late) !important;
+  }
+
+  /* printed revision block */
+  .rb-print[hidden] {
+    display: block !important;
+    margin: 0 0 6mm;
+  }
+  .rb-print table {
+    width: 100%;
+    border-collapse: collapse;
+    border: 2px solid var(--ink);
+    font-size: 10pt;
+    font-variant-numeric: tabular-nums;
+  }
+  .rb-print th,
+  .rb-print td {
+    text-align: left;
+    vertical-align: top;
+    padding: 2mm 3mm;
+    border: 1px solid var(--ink);
+  }
+  .rb-print th {
+    font-size: 9pt;
+    font-weight: 600;
+    color: var(--ink2);
+  }
+  .rb-print td:first-child {
+    white-space: nowrap;
+  }
+  .rb-print .rev-bub {
+    vertical-align: middle;
+    margin-right: 4px;
+  }
+  .rb-print .rb-what {
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* was / is and signatures: keep the wide layout on paper */
+  .sig-block {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+  .sig-block > li,
+  .sig-block > li.is-mine {
+    box-shadow: 0 0 0 1px var(--ink) !important;
+  }
+}

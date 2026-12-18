@@ -4,7 +4,7 @@ import { Button } from "../components/kit/button";
 import { Compare } from "./Flow.jsx";
 import { upload, ReplaceFile, VersionHistory, FileLink } from "./Workspace.jsx";
 import { useState } from "react";
-import { TitleBlock, RevBubble } from "../components/TitleBlock.jsx";
+import { TitleBlock, RevBubble, Unbroken } from "../components/TitleBlock.jsx";
 import { DataTable } from "../components/DataTable.jsx";
 import { useStore } from "../lib/store.jsx";
 import {
@@ -159,7 +159,7 @@ export default function ItemDetail({ id }) {
             key: "d",
             label: "Description",
             kind: "big",
-            children: <h1>{rev.description}</h1>,
+            children: <h1><Unbroken text={rev.description} /></h1>,
           },
           {
             key: "pn",
@@ -221,6 +221,7 @@ export default function ItemDetail({ id }) {
       >
         <RevBanner rev={rev} pend={pend} itemId={id} onView={setViewRevId} />
       </TitleBlock>
+      <RevisionPrint revs={allRevs} />
 
       <PageIntro
         id="item"
@@ -385,7 +386,7 @@ function SupplyTab({ item }) {
     <>
       {ltb && !ltb.passed && (
         <div className="banner edit">
-          <Icon name="clock" size={18} />
+          <Icon name="clock" size={20} />
           <div>
             <b>
               Last-time buy closes {shortDate(ltb.date + "T12:00:00")}, in{" "}
@@ -402,7 +403,7 @@ function SupplyTab({ item }) {
       )}
       {ltb?.passed && (
         <div className="banner quiet">
-          <Icon name="clock" size={18} />
+          <Icon name="clock" size={20} />
           <div>
             <b>
               The last-time buy closed on {shortDate(ltb.date + "T12:00:00")}.
@@ -544,7 +545,7 @@ function RevBanner({ rev, pend, itemId, onView }) {
   if (rev.status === "Released" && pend)
     return (
       <div className="banner info">
-        <Icon name="info" size={18} />
+        <Icon name="info" size={20} />
         <div>
           <b>A new revision is being prepared.</b> Rev {pend.rev} is pending in{" "}
           <ChangeLink id={pend.ecoId} />. Rev {rev.rev} stays in use until that
@@ -558,7 +559,7 @@ function RevBanner({ rev, pend, itemId, onView }) {
   if (rev.status === "Released")
     return (
       <div className="banner quiet">
-        <Icon name="lock" size={18} />
+        <Icon name="lock" size={20} />
         <div>
           <b>Rev {rev.rev} is in use and locked.</b> To change this part, start
           a change order (ECO). It makes a copy at Rev{" "}
@@ -574,7 +575,7 @@ function RevBanner({ rev, pend, itemId, onView }) {
   if (rev.status === "Pending")
     return (
       <div className="banner edit">
-        <Icon name="pencil" size={18} />
+        <Icon name="pencil" size={20} />
         <div>
           <b>Pending Rev {rev.rev}.</b> It belongs to{" "}
           <ChangeLink id={rev.ecoId} />. Edits here do not affect production
@@ -589,7 +590,7 @@ function RevBanner({ rev, pend, itemId, onView }) {
   if (rev.status === "Working")
     return (
       <div className="banner edit">
-        <Icon name="pencil" size={18} />
+        <Icon name="pencil" size={20} />
         <div>
           <b>New part, not yet released.</b> Rev {rev.rev} is a working draft:
           edit it freely. To make it official, add it to an ECO.
@@ -603,7 +604,7 @@ function RevBanner({ rev, pend, itemId, onView }) {
     );
   return (
     <div className="banner quiet">
-      <Icon name="clock" size={18} />
+      <Icon name="clock" size={20} />
       <div>
         <b>Rev {rev.rev} is history.</b> A later revision replaced it.
         Read-only.
@@ -1492,6 +1493,42 @@ function RevEffective({ s, r }) {
   return <span className="muted">Not released</span>;
 }
 
+/** Revision block for the printed drawing sheet only; on screen it lives in the History tab. */
+function RevisionPrint({ revs }) {
+  const { s } = useStore();
+  return (
+    <section className="print-only rb-print" hidden>
+      <h2>Revision block</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Rev</th>
+            <th>What changed</th>
+            <th>Effective</th>
+            <th>Approved by</th>
+          </tr>
+        </thead>
+        <tbody>
+          {revs.map((r, i) => (
+            <tr key={r.id} className={isUnreleased(r) ? "rb-pend" : ""}>
+              <td>
+                <RevBubble letter={r.rev} pending={isUnreleased(r)} size="sm" /> {r.status}
+              </td>
+              <td>
+                <RevChange s={s} r={r} first={i === revs.length - 1} />
+              </td>
+              <td>
+                <RevEffective s={s} r={r} />
+              </td>
+              <td>{approvedBy(s, r)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  );
+}
+
 function History({ item, revs }) {
   const { s } = useStore();
   const [a, setA] = useState(revs[1]?.id || revs[0]?.id);
@@ -1606,83 +1643,95 @@ function History({ item, revs }) {
   );
 }
 
+const show = (v) => (v === undefined || v === null || v === "" ? "" : String(v));
+
+/** One value on the Was side: struck in late red when it changes, muted when it does not. */
+function WasVal({ v, changed }) {
+  if (!show(v)) return <span className="wi-none">None</span>;
+  return changed ? <del className="wi-was">{show(v)}</del> : <span className="wi-same">{show(v)}</span>;
+}
+/** One value on the Is side: teal when new, muted when unchanged. */
+function IsVal({ v, changed }) {
+  if (!show(v)) return <span className="wi-none">None</span>;
+  return changed ? <ins className="wi-is">{show(v)}</ins> : <span className="wi-same">{show(v)}</span>;
+}
+
+/** Quantity and reference designators of one BOM line on one side. */
+function BomSide({ d, side }) {
+  const Val = side === "was" ? WasVal : IsVal;
+  const gone = side === "was" ? d.type === "added" : d.type === "removed";
+  if (gone)
+    return <span className="wi-none">{side === "was" ? "Not in BOM" : "Removed from BOM"}</span>;
+  const qty = side === "was" ? d.fromQty : d.toQty;
+  const ref = side === "was" ? d.fromRef : d.toRef;
+  const whole = d.type !== "changed";
+  return (
+    <span className="wi-line">
+      <span className="wi-k">Qty</span>{" "}
+      <Val v={qty} changed={whole || d.fromQty !== d.toQty} />
+      {(show(d.fromRef) || show(d.toRef)) && (
+        <>
+          <span className="wi-k">Ref</span>{" "}
+          <Val v={ref} changed={whole || show(d.fromRef) !== show(d.toRef)} />
+        </>
+      )}
+    </span>
+  );
+}
+
+const KIND = { added: "Added", removed: "Removed", changed: "Changed" };
+
+/** Was / is redline of attribute and BOM changes, drawn like a drawing change notice. */
 export function Redlines({ attrs, bom }) {
   const { s } = useStore();
   if (!attrs.length && !bom.length) return <Empty>No differences.</Empty>;
   return (
-    <div className="redlines">
+    <div className="redlines wi">
       {attrs.length > 0 && (
-        <table className="stack">
+        <table className="wi-table wi-attrs">
+          <caption className="wi-cap">Attributes</caption>
           <thead>
             <tr>
-              <th>Field</th>
-              <th>Was</th>
-              <th>Becomes</th>
+              <th scope="col">Field</th>
+              <th scope="col" className="wi-h-was">Was</th>
+              <th scope="col" className="wi-h-is">Is</th>
             </tr>
           </thead>
           <tbody>
             {attrs.map((d) => (
               <tr key={d.field}>
-                <td>{d.field}</td>
-                <td className="del">{String(d.from ?? "")}</td>
-                <td className="add">{String(d.to ?? "")}</td>
+                <th scope="row" className="wi-field">{d.field}</th>
+                <td data-label="Was" className="wi-c-was"><WasVal v={d.from} changed /></td>
+                <td data-label="Is" className="wi-c-is"><IsVal v={d.to} changed /></td>
               </tr>
             ))}
           </tbody>
         </table>
       )}
       {bom.length > 0 && (
-        <table className="stack">
+        <table className="wi-table wi-bom">
+          <caption className="wi-cap">BOM lines</caption>
           <thead>
             <tr>
-              <th>BOM change</th>
-              <th>Part number</th>
-              <th>Description</th>
-              <th className="num">Qty</th>
-              <th>Ref des</th>
+              <th scope="col" className="num">Find</th>
+              <th scope="col">Part</th>
+              <th scope="col" className="wi-h-was">Was</th>
+              <th scope="col" className="wi-h-is">Is</th>
             </tr>
           </thead>
           <tbody>
             {bom.map((d) => (
-              <tr
-                key={d.childItemId}
-                className={
-                  d.type === "added"
-                    ? "row-add"
-                    : d.type === "removed"
-                      ? "row-del"
-                      : ""
-                }
-              >
-                <td>
-                  {d.type === "added"
-                    ? "Added"
-                    : d.type === "removed"
-                      ? "Removed"
-                      : "Changed"}
+              <tr key={d.childItemId} className={`wi-row wi-${d.type}`}>
+                <td data-label="Find" className="num wi-find">{d.find ?? ""}</td>
+                <td data-label="Part" className="wi-part">
+                  <span className="wi-pn">
+                    <ItemLink id={d.childItemId} />
+                    <span className={`wi-kind wi-kind-${d.type}`}>{KIND[d.type]}</span>
+                  </span>
+                  <span className="wi-desc">{currentRev(s, d.childItemId)?.description}</span>
                 </td>
-                <td>
-                  <ItemLink id={d.childItemId} />
-                </td>
-                <td>{currentRev(s, d.childItemId)?.description}</td>
-                <td className="num">
-                  {d.type === "changed" && d.fromQty !== d.toQty ? (
-                    <>
-                      <s>{d.fromQty}</s> {d.toQty}
-                    </>
-                  ) : (
-                    (d.toQty ?? d.fromQty)
-                  )}
-                </td>
-                <td>
-                  {d.type === "changed" && d.fromRef !== d.toRef ? (
-                    <>
-                      <s>{d.fromRef}</s> {d.toRef}
-                    </>
-                  ) : (
-                    (d.toRef ?? d.fromRef)
-                  )}
-                </td>
+                <td data-label="Was" className="wi-c-was"><BomSide d={d} side="was" /></td>
+                <td data-label="Is" className="wi-c-is"><BomSide d={d} side="is" /></td>
               </tr>
             ))}
           </tbody>

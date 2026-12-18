@@ -84,6 +84,27 @@ const columns = [
   },
 ];
 
+const FLAG_WORDS = {
+  "Manufacturer EOL": "end of life",
+  "Manufacturer NRND": "winding down",
+  "Single source": "single source",
+  "No approved source": "no approved source",
+};
+/** "3 of 27 parts need attention: 2 end of life, 1 single source." Per-flag counts match the flag filters below. */
+function libraryFinding(all) {
+  const order = ["No approved source", "Manufacturer EOL", "Manufacturer NRND", "Single source"];
+  const total = all.length;
+  if (!total) return "The library is empty. Add the first part to start.";
+  const flagged = all.filter(({ f }) => f.some((x) => order.includes(x.text))).length;
+  if (!flagged)
+    return `All ${total.toLocaleString()} ${total === 1 ? "part has" : "parts have"} an active, approved second source.`;
+  const parts = order
+    .map((k) => [all.filter(({ f }) => f.some((x) => x.text === k)).length, FLAG_WORDS[k]])
+    .filter(([n]) => n)
+    .map(([n, w]) => `${n} ${w}`);
+  return `${flagged} of ${total.toLocaleString()} ${total === 1 ? "part needs" : flagged === 1 ? "parts needs" : "parts need"} attention: ${parts.join(", ")}.`;
+}
+
 export default function ItemList() {
   const { s } = useStore();
   const [q, setQ] = useState(() => sessionStorage.getItem("plm-q") || "");
@@ -99,6 +120,10 @@ export default function ItemList() {
   }, []);
 
   const [risk, setRisk] = useState("");
+  const finding = useMemo(
+    () => libraryFinding(s.items.map((i) => ({ f: sourcingFlags(s, i.id) }))),
+    [s],
+  );
   const matches = useMemo(() => {
     const t = q.toLowerCase();
     return s.items
@@ -163,11 +188,15 @@ export default function ItemList() {
 
   return (
     <>
-      <div className="page-head">
+      <div className="page-head finding-head">
         <div>
-          <h1>Part library</h1>
-          <p className="muted" aria-live="polite">
-            {rows.length} of {s.items.length} parts, assemblies, software and
+          <h1>
+            <span className="eyebrow">Part library</span>
+            <span className="sr">: </span>
+            <span className="finding">{finding}</span>
+          </h1>
+          <p className="muted asof" aria-live="polite">
+            Showing {rows.length} of {s.items.length} parts, assemblies, software and
             documents.
           </p>
         </div>

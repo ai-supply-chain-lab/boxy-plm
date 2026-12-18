@@ -63,11 +63,19 @@ const Part = ({ id }) => (
 const Tag = ({ tone = "info", children }) => (
   <span className={"stamp " + tone}>{children}</span>
 );
-const heading = (name, sub, action) => (
-  <div className="heading">
+const heading = (name, sub, action, finding) => (
+  <div className={"heading" + (finding ? " finding-head" : "")}>
     <div>
-      <h1>{name}</h1>
-      <div className="muted">{sub}</div>
+      {finding ? (
+        <h1>
+          <span className="eyebrow">{name}</span>
+          <span className="sr">: </span>
+          <span className="finding">{finding}</span>
+        </h1>
+      ) : (
+        <h1>{name}</h1>
+      )}
+      <div className="muted asof">{sub}</div>
     </div>
     <div className="inline">{action}</div>
   </div>
@@ -990,11 +998,49 @@ function Editor({ row, close, types }) {
     </Modal>
   );
 }
+const isAre = (n) => (n === 1 ? "is" : "are");
+/** Live one-line findings for the Quality and Compliance headings. */
+function qualityFinding(records) {
+  const open = records.filter((x) => x.state !== "Closed");
+  if (!open.length) return "No quality records are open.";
+  const late = open.filter((x) => x.due && x.due < today()).length;
+  return `${open.length} quality ${open.length === 1 ? "record is" : "records are"} open. ${
+    late ? `${late} ${isAre(late)} past due.` : "None is past due."
+  }`;
+}
+function complianceFinding(e) {
+  if (!e) return "Checking evidence on file.";
+  if (!e.total) return `${e.id} has no bought parts to check for ${e.std}.`;
+  const need = e.total - e.ok;
+  if (!need) return `All ${e.total} sources for ${e.id} have current ${e.std} evidence.`;
+  const parts = [
+    [e.missing, "missing"],
+    [e.expired, "expired"],
+    [e.review, "to review"],
+    [need - e.missing - e.expired - e.review, "other"],
+  ]
+    .filter(([n]) => n > 0)
+    .map(([n, w]) => n + " " + w);
+  return `${need} of ${e.total} ${e.total === 1 ? "source" : "sources"} for ${e.id} ${need === 1 ? "needs" : "need"} ${e.std} evidence: ${parts.join(", ")}.`;
+}
 function Records({ page }) {
   const { s, run, user, askPrompt } = useStore(),
     [modal, set] = useState(null),
     [filter, search] = useState(""),
     [title, sub, types] = areas[page];
+  const [evidence, setEvidence] = useState(null);
+  const finding =
+    page === "quality"
+      ? qualityFinding((s.records || []).filter((x) => types.includes(x.type)))
+      : page === "compliance"
+        ? complianceFinding(evidence)
+        : null;
+  const advisory =
+    page === "compliance" && evidence
+      ? (s.releaseStandards || []).includes(evidence.std)
+        ? ` ${evidence.std} evidence is required at release.`
+        : " Advisory only: missing evidence does not block release."
+      : "";
   const queue = page === "inbox" ? waiting(s, user) : [];
   const records = (s.records || []).filter(
     (x) =>
@@ -1021,13 +1067,14 @@ function Records({ page }) {
     <>
       {heading(
         title,
-        sub,
+        sub + advisory,
         <>
           <Csv rows={exportRows} />
           <Button disabled={user.role === "Viewer"} onClick={() => set({})}>
             + New {types.length === 1 ? types[0].toLowerCase() : "record"}
           </Button>
         </>,
+        finding,
       )}
       {["quality","compliance"].includes(page)&&<Gate key={page} page={page} edit={set}/>}
       {page==="portal"&&s.demo&&<SupplierPerformance supplier={supplier}/>}
@@ -1109,7 +1156,7 @@ function Records({ page }) {
         </section>
       )}
       {["config", "factory", "compliance"].includes(page) && (
-        <Configuration page={page} />
+        <Configuration page={page} onSummary={page === "compliance" ? setEvidence : undefined} />
       )}
       <section className="pane">
         <div className="panelhead">
@@ -1148,7 +1195,7 @@ function Records({ page }) {
             </details>,
             x.item && <Part id={x.item} />,
             x.owner,
-            x.due || "—",
+            x.due || "No date",
             <Tag
               tone={
                 x.state === "Closed" || x.state === "Ready"
@@ -1194,8 +1241,8 @@ function Records({ page }) {
                 (x.ecr ? (
                   <a href={"#change-" + x.ecr}>{x.ecr}</a>
                 ) : (
-                  <Button size="sm"
-                    className="small"
+                  <Button size="sm" variant="outline"
+                    className="ghost small"
                     onClick={() => {
                       const id = run("operation", {
                         kind: "escalate",
@@ -1227,7 +1274,7 @@ function Records({ page }) {
     </>
   );
 }
-function Configuration({ page }) {
+function Configuration({ page, onSummary }) {
   const { s, run } = useStore(),
     [id, pick] = useState(s.demo?"200-08001":"200-00021"),
     [date, set] = useState(today()),
@@ -1282,6 +1329,16 @@ function Configuration({ page }) {
           z[k] || 0,
           (z[k] || 0) - (a[k] || 0),
         ]);
+  const tally = (k) => (comp ? data.filter((r) => r[5] === k).length : 0);
+  const summary = comp && {
+    id, std, total: data.length,
+    ok: tally("Compliant") + tally("Exempt"),
+    missing: tally("Missing"), expired: tally("Expired"), review: tally("Review needed"),
+  };
+  const summaryKey = summary ? JSON.stringify(summary) : "";
+  useEffect(() => {
+    if (onSummary && summaryKey) onSummary(JSON.parse(summaryKey));
+  }, [onSummary, summaryKey]);
   const heads = comp
     ? ["Part", "MPN", "Supplier", "Evidence", "Expiry", std]
     : mfg

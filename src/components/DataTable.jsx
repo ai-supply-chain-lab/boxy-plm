@@ -114,7 +114,7 @@ export function DataTable({
         <div className="dt-tools" role="toolbar" aria-label={(label || "Table") + " view"}>
           <details className="dt-cols">
             <summary>
-              <Columns3 size={14} /> Columns
+              <Columns3 size={16} /> Columns
             </summary>
             <div className="dt-colmenu">
               {table.getAllLeafColumns().map((c) => (
@@ -132,11 +132,11 @@ export function DataTable({
             </div>
           </details>
           <button type="button" className="ghost small" onClick={save} disabled={!changed && !saved}>
-            <Bookmark size={14} /> {justSaved ? "View saved" : "Save view"}
+            <Bookmark size={16} /> {justSaved ? "View saved" : "Save view"}
           </button>
           {(changed || saved) && (
             <button type="button" className="plain small" onClick={reset}>
-              <RotateCcw size={14} /> Reset view
+              <RotateCcw size={16} /> Reset view
             </button>
           )}
         </div>
@@ -181,11 +181,11 @@ export function DataTable({
                       >
                         {flexRender(h.column.columnDef.header, h.getContext())}
                         {sorted === "asc" ? (
-                          <ArrowUp size={13} />
+                          <ArrowUp size={16} />
                         ) : sorted === "desc" ? (
-                          <ArrowDown size={13} />
+                          <ArrowDown size={16} />
                         ) : (
-                          <ChevronsUpDown size={13} className="dt-idle" />
+                          <ChevronsUpDown size={16} className="dt-idle" />
                         )}
                       </button>
                     ) : (

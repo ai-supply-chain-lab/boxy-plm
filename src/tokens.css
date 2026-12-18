@@ -34,24 +34,25 @@
   --font-body: "wdth" 100;
 
   /* Surfaces: white sheets on a pale sheet ground */
-  --bg: light-dark(#f3f6f6, #10262d);
-  --panel: light-dark(#ffffff, #0b1d23);
-  --raised: light-dark(#ffffff, #133039);
-  --soft: light-dark(#f7f9f9, #132d35);
-  --track: light-dark(#e6eded, #24414a);
+  --bg: light-dark(#f3f6f6, #0d2531);
+  --panel: light-dark(#ffffff, #0a1c27);
+  --raised: light-dark(#ffffff, #10303d);
+  --soft: light-dark(#f7f9f9, #112c38);
+  --track: light-dark(#e6eded, #1f4352);
 
-  /* Ink and rules (AA checked on --bg and --panel, both themes) */
-  --ink: light-dark(#0f2a33, #e4eef0);
-  --ink2: light-dark(#4d6268, #9fb6bb);
-  --muted: light-dark(#586d73, #8fa8ad);
-  --line: light-dark(#d5dfe0, #24414a);
-  --hair: light-dark(#e6eded, #1a333b);
-  --border-control: light-dark(#6f8489, #6a8990);
+  /* Ink and rules (AA checked on --bg and --panel, both themes).
+     Dark is "night drafting": blue-teal drafting table, soft cyan-grey ink lines. */
+  --ink: light-dark(#0f2a33, #e2eff2);
+  --ink2: light-dark(#4d6268, #a3bfc6);
+  --muted: light-dark(#586d73, #90adb5);
+  --line: light-dark(#d5dfe0, #2a4f5e);
+  --hair: light-dark(#e6eded, #1a3846);
+  --border-control: light-dark(#6f8489, #6e95a0);
 
   /* Interactive and brand accents: teal for links and selection, amber for the one primary action */
-  --link: light-dark(#0b6f78, #5fc9cf);
-  --active: light-dark(#e2f1f2, #123a40);
-  --highlight: light-dark(#f0f7f7, #12303a);
+  --link: light-dark(#0b6f78, #66d0d6);
+  --active: light-dark(#e2f1f2, #123f4a);
+  --highlight: light-dark(#f0f7f7, #11323f);
   --signal: #f2b33d;
   --signal-hover: #e5a52c;
   --signal-border: light-dark(#c98f1e, #f2b33d);
@@ -106,6 +107,7 @@
   --bad: light-dark(#b3261e, #ff8a80);
   --bad-bg: light-dark(#fde8e6, #3a1c1a);
   --bad-border: light-dark(#f2b8b3, #6e2f2a);
+  --bad-solid-ink: light-dark(#ffffff, #2a0d0b); /* text on a solid --bad fill */
   --late: var(--bad);
   --late-bg: var(--bad-bg);
   --late-border: var(--bad-border);
@@ -138,7 +140,7 @@
   --jade: var(--chart-3);
   --gold: var(--chart-5);
   --tomato: var(--bad);
-  --dot: light-dark(#bcc5c438, #7e949218);
+  --dot: light-dark(#bcc5c438, #7fc4d014);
 
   /* Spacing, radii & elevation */
   --gutter: clamp(18px, 2.2vw, 38px);

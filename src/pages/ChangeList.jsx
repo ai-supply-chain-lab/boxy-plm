@@ -24,7 +24,7 @@ const columns = [
     accessorFn: (c) => c.approvals.length,
     cell: ({ row }) => {
       const c = row.original;
-      if (!c.approvals.length) return <span className="muted">—</span>;
+      if (!c.approvals.length) return <span className="muted">Not routed yet</span>;
       const done = c.approvals.filter((a) => a.decision === 'Approved').length;
       return (
         <span className="approval-chips" aria-label={`${done} of ${c.approvals.length} approved`}>
@@ -45,6 +45,16 @@ const columns = [
   { id: 'owner', header: 'Owner', accessorFn: (c) => c.createdBy, size: 145 },
 ];
 
+/** "3 changes are open. 1 is waiting for your approval." */
+function changeFinding(open, mine, isViewer) {
+  const lead = !open.length
+    ? "No changes are open."
+    : `${open.length} ${open.length === 1 ? "change is" : "changes are"} open.`;
+  if (isViewer || !open.length) return lead;
+  if (!mine.length) return `${lead} None is waiting for you.`;
+  return `${lead} ${mine.length === open.length && mine.length > 1 ? "All" : mine.length} ${mine.length === 1 ? "is" : "are"} waiting for your approval.`;
+}
+
 export default function ChangeList() {
   const { s, user } = useStore();
   const [type, setType] = useState('All');
@@ -60,6 +70,8 @@ export default function ChangeList() {
   const highCount = openList.filter((c) => c.priority === 'High').length;
   const draftsCount = openList.filter((c) => c.status === 'Draft').length;
   const releasedCount = typed.filter((c) => c.status === 'Released').length;
+  const allOpen = s.changes.filter((c) => !['Released', 'Closed', 'Cancelled'].includes(c.status));
+  const allMine = allOpen.filter((c) => c.approvals.some((a) => eligible(c, a, user, true)));
 
   const rows = typed.filter((c) => {
     if (quick === 'mine') return awaitingMe.includes(c);
@@ -70,12 +82,16 @@ export default function ChangeList() {
 
   return (
     <>
-      <div className="page-head">
+      <div className="page-head finding-head">
         <div>
-          <h1>Changes</h1>
-          <p className="muted">
-            {openList.length} open · {inReviewCount} awaiting approval · {highCount} high priority ·{' '}
-            <Term k="ECR">ECR</Term> / <Term k="ECO">ECO</Term>
+          <h1>
+            <span className="eyebrow">Changes</span>
+            <span className="sr">: </span>
+            <span className="finding">{changeFinding(allOpen, allMine, user.role === 'Viewer')}</span>
+          </h1>
+          <p className="muted asof">
+            {inReviewCount} in review, {highCount} high priority, {draftsCount} {draftsCount === 1 ? 'draft' : 'drafts'}. Requests are{' '}
+            <Term k="ECR">ECR</Term>, orders are <Term k="ECO">ECO</Term>.
           </p>
         </div>
         <div className="actions">
@@ -121,7 +137,7 @@ export default function ChangeList() {
         getRowId={(c) => c.id}
         columns={columns}
         rowProps={(c) => ({
-          className: c.priority === 'High' || c.status === 'Rejected' ? 'row-critical' : '',
+          className: c.status === 'Rejected' ? 'row-critical' : '',
         })}
         empty="No changes match those filters."
       />
