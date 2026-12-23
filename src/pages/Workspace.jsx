@@ -495,7 +495,7 @@ function Scenario({ arg }) {
                 })}
               </svg>
               <div className="sim-chart-legend">
-                <span>Dashed line: safety reserve ({fmt(x.reserve)}) · Shaded zone: below reserve</span>
+                <span>Dashed line: {x.service ? "safety stock and service reserve" : "safety reserve"} ({fmt(x.reserve)}) · Shaded zone: below reserve</span>
                 <span>Min balance: {fmt(Math.min(...vals))} · Ending balance: {fmt(vals[vals.length - 1])}</span>
               </div>
             </div>
@@ -2534,7 +2534,7 @@ function Exchange({ arg }) {
               deliveries:
                 "Include every open PO line for each listed part. The new schedule replaces its entire open quantity. Use a single zero-quantity line to clear a schedule. Line IDs must be unique.",
               stock:
-                "Updates on-hand and protected safety stock for listed parts. Existing deliveries are preserved.",
+                "Updates on-hand and protected safety stock for listed parts. Add a fourth column, service_reserve, to set spares aside for service. Without it, service reserves stay as they are. Existing deliveries are preserved.",
               market:
                 "Use approved MPNs with Active, NRND, EOL or Obsolete status. The latest quote updates manufacturer lifecycle and sourcing flags. Omit the part column for unique MPNs. Prices are in USD. Quotes inform review without changing approved prices.",
             }[type]
@@ -2717,7 +2717,7 @@ function Exchange({ arg }) {
                   type === "market"
                     ? headers[type].split(",")
                     : type === "stock"
-                      ? ["Part", "On hand from", "To", "Reserve from", "To"]
+                      ? ["Part", "On hand from", "To", "Safety stock from", "To", "Service reserve from", "To"]
                       : [
                           "Part",
                           "Open from",
@@ -2752,6 +2752,8 @@ function Exchange({ arg }) {
                                 a[0].onHand,
                                 st.safety || 0,
                                 a[0].safety,
+                                st.service || 0,
+                                a[0].service ?? (st.service || 0),
                               ]
                             : [
                                 id,
@@ -2819,13 +2821,14 @@ function Exchange({ arg }) {
           />
         ) : type === "stock" ? (
           <Grid
-            heads={["Part", "On hand", "Reserve", "On order"]}
+            heads={["Part", "On hand", "Safety stock", "Service reserve", "On order"]}
             rows={Object.entries(s.stock)
               .filter(([id]) => id.includes(q))
               .map(([id, x]) => [
                 <Part id={id} />,
                 x.onHand,
                 x.safety || 0,
+                x.service || 0,
                 x.onOrder,
               ])}
           />
@@ -2898,6 +2901,7 @@ function Calendar() {
     "Buy",
     "Est. USD",
     "Safety stock",
+    "Service reserve",
     "Pull forward",
     "Buy if expedited",
   ];
@@ -2918,7 +2922,8 @@ function Calendar() {
                 x.net,
                 x.buy,
                 x.cost,
-                x.reserve,
+                x.safety,
+                x.service,
                 x.expedite,
                 x.purchasesAfterRush,
               ]),

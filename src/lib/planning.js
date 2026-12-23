@@ -130,14 +130,15 @@ export const PLANNING_TABLES = {
         ),
   ],
   inventory: [
-    "Stock on hand, total on order and safety stock.",
-    ["item", "onHand", "onOrder", "safetyStock"],
+    "Stock on hand, total on order, safety stock and service reserve.",
+    ["item", "onHand", "onOrder", "safetyStock", "serviceReserve"],
     (s) =>
       stockRows(s).map(({ id, x, orders }) => ({
         item: id,
         onHand: x.onHand || 0,
         onOrder: orders.reduce((n, d) => n + d.qty, 0),
         safetyStock: x.safety || 0,
+        serviceReserve: x.service || 0,
       })),
   ],
   receipts: [

@@ -224,11 +224,12 @@ export function ltbPlan(s, itemId, input = {}) {
     high = clamp(num(input.high, LTB_DEFAULTS.high), 0, 10);
   const total = (mult) => {
     const tail = Math.ceil(monthly * months * mult),
-      serviceQty = Math.ceil(((p.gross + tail) * service) / 100),
+      // spares are covered once, by the percentage or the fixed reserve, whichever is larger
+      serviceQty = Math.max(Math.ceil(((p.gross + tail) * service) / 100), p.service),
       yieldQty = Math.ceil(((p.gross + tail + serviceQty) * loss) / 100);
     return { tail, serviceQty, yieldQty, need: p.gross + tail + serviceQty + yieldQty };
   };
-  const floor = total(low).need + p.reserve,
+  const floor = total(low).need + p.safety,
     onOrder = p.onOrder - p.unconfirmed; // orders nobody has dated cannot cover a final buy
   const scenarios = [
     ["Conservative", low],
@@ -236,7 +237,7 @@ export function ltbPlan(s, itemId, input = {}) {
     ["Aggressive", high],
   ].map(([name, mult]) => {
     const t = total(mult);
-    const net = Math.max(0, t.need + p.reserve - p.onHand - onOrder);
+    const net = Math.max(0, t.need + p.safety - p.onHand - onOrder);
     const buy = net > 0 ? Math.ceil(Math.max(net, p.moq) / p.pack) * p.pack : 0;
     // what is left over if you buy this much and demand comes in at the conservative level
     const excess = Math.max(0, p.onHand + onOrder + buy - floor);
@@ -245,7 +246,7 @@ export function ltbPlan(s, itemId, input = {}) {
       mult,
       plan: p.gross,
       ...t,
-      safety: p.reserve,
+      safety: p.safety,
       onHand: p.onHand,
       onOrder,
       net,
@@ -262,6 +263,7 @@ export function ltbPlan(s, itemId, input = {}) {
     moq: p.moq,
     pack: p.pack,
     lead: p.lead,
+    serviceReserve: p.service,
     inputs: { months, monthly, service, yield: loss, low, high },
     deadline: lastTimeBuy(s, itemId),
     scenarios,

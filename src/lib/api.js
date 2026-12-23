@@ -59,7 +59,8 @@ const position = (s, id) => {
     onHand: p.onHand,
     onOrder: p.onOrder,
     onOrderUnconfirmed: p.unconfirmed,
-    safetyStock: p.reserve,
+    safetyStock: p.safety,
+    serviceReserve: p.service,
     short: p.net,
     suggestedBuy: p.buy,
     cannotBuy: p.uncovered,
@@ -320,7 +321,8 @@ function changeImpactTool(s, u, full, a) {
         madeInHouse: !!x.made,
         onHand: x.onHand,
         onOrder: x.onOrder,
-        safetyStock: x.reserve,
+        safetyStock: x.safety,
+        serviceReserve: x.service,
         scrapQty: x.scrapped || 0,
         before: side(x.old),
         after: side(x),
@@ -353,8 +355,8 @@ function runoutTool(s, u, full, a) {
       basis: r.surplus
         ? "Stock outlasts the build plan. This is the earliest date that leaves the least stock and open orders without demand." + (limitedCosts(s) ? " Costs use the standard unit cost." : "")
         : r.short
-          ? "The next build needs more of this part than is free above its safety stock."
-          : "The build before this date uses the last free stock. Safety stock is kept.",
+          ? "The next build needs more of this part than is free above its safety stock and service reserve."
+          : "The build before this date uses the last free stock. Safety stock and service reserve are kept.",
       stockLeft: r.left,
       options: (r.options || []).map((o) => ({ date: o.date, ...(!noCosts(s) && { exposure: o.exposure, newBuys: o.newBuys }) })),
     },
@@ -388,7 +390,7 @@ export const TOOLS = [
   },
   {
     name: "runout_date",
-    description: "Suggested cutover date for a draft ECO that uses up existing stock, with the part that sets the date and the stock left. Safety stock is never spent.",
+    description: "Suggested cutover date for a draft ECO that uses up existing stock, with the part that sets the date and the stock left. Safety stock and the service reserve are never spent.",
     inputSchema: { type: "object", properties: { change: str("ECO id"), start: str("First day to consider as YYYY-MM-DD. Leave out for today.") }, required: ["change"] },
     run: runoutTool,
   },

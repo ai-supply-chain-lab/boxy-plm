@@ -489,7 +489,7 @@ function Ltb({ arg }) {
     <>
       {heading("Last-time buy", "How much to buy before a part goes away", <Csv name={"last-time-buy-" + id} rows={[["Line", ...plan.scenarios.map((x) => x.name)], ...["plan", "tail", "serviceQty", "yieldQty", "need", "safety", "onHand", "onOrder", "net", "buy", "cash", "excess", "excessValue"].map((k) => [k, ...plan.scenarios.map((x) => x[k])])]} />)}
       <PageIntro id="ltb" purpose={<>When a manufacturer stops making a part, you get one last chance to buy. Buy too little and you cannot build. Buy too much and the money sits on a shelf.</>} can={["Enter how long you still need the part and how fast you use it.", "Compare a cautious, an expected and a high demand case.", "Record the decision so the next planner sees why."]}>
-        <p><b>How the numbers work.</b> Total need is the build plan, plus demand after the plan, plus service stock, plus yield loss, plus safety stock. Take away stock on hand and open orders. Round the rest up to the supplier's minimum and pack size.</p>
+        <p><b>How the numbers work.</b> Total need is the build plan, plus demand after the plan, plus service stock (the percentage or the part's service reserve, whichever is larger), plus yield loss, plus safety stock. Take away stock on hand and open orders. Round the rest up to the supplier's minimum and pack size.</p>
         <p><b>Excess risk</b> is what would be left over if you buy that amount and demand comes in at the conservative level.</p>
       </PageIntro>
       <HiddenCosts />
@@ -532,7 +532,7 @@ function Ltb({ arg }) {
           rows={[
             line("Build plan demand", "plan", "What the current build plan needs."),
             line("Demand after the plan", "tail", "Months × units per month × the scenario factor."),
-            line("Service and warranty", "serviceQty", "Spares kept for repairs."),
+            line("Service and warranty", "serviceQty", plan.serviceReserve ? `Spares kept for repairs: the percentage above or the fixed reserve of ${fmt(plan.serviceReserve)}, whichever is larger.` : "Spares kept for repairs."),
             line("Yield loss", "yieldQty", "Parts lost in manufacturing."),
             line("Safety stock", "safety", "The reserve you never plan to use."),
             line("Usable stock on hand", "onHand", "Already in the warehouse."),

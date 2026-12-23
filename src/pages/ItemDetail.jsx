@@ -424,6 +424,7 @@ function MadeTab({ item }) {
         {[
           ["onHand", "On hand"],
           ["safety", "Safety stock"],
+          ["service", "Service reserve"],
         ].map(([k, label]) => (
           <div key={k}>
             <span>{label}</span>

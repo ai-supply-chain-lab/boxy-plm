@@ -1502,7 +1502,7 @@ function Cutover({ c, edit, save }) {
                 ? "has " +
                   r.left +
                   " free before the next build, too few to cover it."
-                : "reaches its safety reserve after the preceding build."}{" "}
+                : "is down to its safety stock and service reserve after the preceding build."}{" "}
             Suggested cutover <strong>{r.date}</strong>.
           </p>
           <small>

@@ -914,7 +914,7 @@ const handlers = {
       fail("Viewers cannot change stock figures.");
     const cur = s.stock[itemId] || { onHand: 0, onOrder: 0 };
     const next = { ...cur };
-    for (const k of ["onHand", "onOrder", "safety"])
+    for (const k of ["onHand", "onOrder", "safety", "service"])
       if (k in patch) {
         const n = Number(patch[k]);
         if (!Number.isFinite(n) || n < 0)

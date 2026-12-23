@@ -23,10 +23,11 @@ export const DATASETS = {
   },
   stock: {
     label: "Inventory",
-    help: "On-hand and safety stock for every part you buy.",
+    help: "On-hand, safety stock and service reserve for every part you buy.",
     fields: [
       ["onHand", "On hand", "int"],
       ["safety", "Safety stock", "int"],
+      ["service", "Service reserve", "int"],
     ],
   },
 };
@@ -39,6 +40,7 @@ const SYNONYMS = {
   leadTimeWeeks: ["leadtime", "leadtimeweeks", "leadweeks", "lead", "lt"],
   onHand: ["onhand", "qtyonhand", "quantityonhand", "stock", "inventory", "qoh", "quantity", "qty"],
   safety: ["safety", "safetystock", "reserve", "minimum", "minstock"],
+  service: ["service", "servicereserve", "servicestock", "spares"],
 };
 const squash = (x) => String(x).toLowerCase().replace(/[^a-z0-9]/g, "");
 
@@ -128,6 +130,7 @@ export function bulkRows(s, dataset) {
       values: {
         onHand: s.stock?.[i.id]?.onHand ?? 0,
         safety: s.stock?.[i.id]?.safety ?? 0,
+        service: s.stock?.[i.id]?.service ?? 0,
       },
     }));
 }

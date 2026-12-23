@@ -4,6 +4,8 @@ export const headers = {
   deliveries: "part,po_line,quantity,arrival",
   market: "part,mpn,source,available,unit_price,lead_weeks,lifecycle,as_of",
 };
+/** The stock file may carry a fourth column. Files with three columns still import. */
+export const STOCK_SERVICE_HEADER = headers.stock + ",service_reserve";
 export function validDate(x) {
   return (
     /^\d{4}-\d\d-\d\d$/.test(x) &&
@@ -46,7 +48,8 @@ export function validateFeed(s, type, text) {
   const lines = text.trim().split(/\r?\n/);
   const header = lines.shift()?.trim().toLowerCase();
   const byMpn = type === "market" && header === headers.market.slice(5);
-  if (!byMpn && header !== headers[type])
+  const withService = type === "stock" && header === STOCK_SERVICE_HEADER;
+  if (!byMpn && !withService && header !== headers[type])
     return { errors: ["Expected header " + headers[type]], rows };
   if (lines.length > 3000)
     return { errors: ["Import up to 3,000 rows at a time."], rows };
@@ -83,7 +86,7 @@ export function validateFeed(s, type, text) {
         return +x;
       };
       if (
-        v.length !== headers[type].split(",").length ||
+        v.length !== (withService ? header : headers[type]).split(",").length ||
         v.some((x) => !x || x.length > 180)
       )
         throw Error("Check column count and blank fields");
@@ -94,7 +97,7 @@ export function validateFeed(s, type, text) {
         throw Error("Unknown stocked part " + id);
       let key = id,
         row;
-      if (type === "stock") row = { id, onHand: number(a), safety: number(b) };
+      if (type === "stock") row = { id, onHand: number(a), safety: number(b), ...(withService && { service: number(c) }) };
       if (type === "deliveries") {
         if (!validDate(c)) throw Error("Use YYYY-MM-DD for arrival");
         key = a.toUpperCase();
@@ -252,6 +255,8 @@ export function importFeed(s, u, f, fail, log) {
         const r = rows.find((x) => x.id === id);
         st.onHand = r.onHand;
         st.safety = r.safety;
+        // a file without the service column leaves the service reserve alone
+        if (r.service !== undefined) st.service = r.service;
       } else {
         st.deliveries = rows
           .filter((x) => x.id === id && x.qty > 0)
@@ -293,9 +298,15 @@ export function splitReceipts(stock, day = localToday()) {
   }
   return { confirmed, unconfirmed };
 }
+/** Units a plan must never spend: safety stock, plus spares set aside for service. */
+export function reserveOf(stock) {
+  const safety = stock?.safety || 0,
+    service = stock?.service || 0;
+  return { safety, service, reserve: safety + service };
+}
 export function schedule(stock, demands, lead, day = localToday()) {
   const { confirmed: receipts, unconfirmed } = splitReceipts(stock, day);
-  const reserve = stock.safety || 0;
+  const { safety, service, reserve } = reserveOf(stock);
   const daily = new Map();
   function entry(date) {
     if (!daily.has(date))
@@ -339,6 +350,8 @@ export function schedule(stock, demands, lead, day = localToday()) {
     firstGap,
     firstShort,
     coverGap,
+    safety,
+    service,
     reserve,
     onOrder: [...receipts, ...unconfirmed].reduce((a, b) => a + b.qty, 0),
     // open orders left out of the balance until someone confirms when they arrive

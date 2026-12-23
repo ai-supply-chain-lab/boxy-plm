@@ -913,6 +913,7 @@ function planIndex(s) {
       return {
         onHand: st.onHand || 0,
         safety: st.safety || 0,
+        service: st.service || 0,
         receipts: openReceipts(st).filter((r) => validDate(r.date) && r.date >= day),
         scrapFrom: cuts.get(id),
       };
@@ -988,6 +989,7 @@ export function supplyPosition(s, itemId, extraDemand = []) {
     ? scrapLeft(
         st.onHand || 0,
         byProduct.filter((r) => r.buildDate < cut).reduce((n, r) => n + r.need, 0),
+        st.service,
       )
     : 0;
   const demands = [...byProduct, ...extraDemand];
@@ -1048,7 +1050,7 @@ export function supplyPosition(s, itemId, extraDemand = []) {
     scrapped: lost,
     scrapDate,
     onTheWay,
-    surplus: Math.max(0, projection.balance),
+    surplus: Math.max(0, projection.balance - projection.service),
   };
 }
 

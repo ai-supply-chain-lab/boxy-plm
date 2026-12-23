@@ -61,6 +61,7 @@ export function plantStockOf(s, plantId, itemId) {
     ...total,
     onHand: own ? own.onHand || 0 : rest("onHand"),
     safety: own ? own.safety || 0 : rest("safety"),
+    service: own ? own.service || 0 : rest("service"),
   };
   if (total.deliveries) {
     out.deliveries = total.deliveries.filter((d) => receiptPlant(s, itemId, d) === plantId);
@@ -91,7 +92,7 @@ export function splitProblems(s) {
   const ids = new Set(side.flatMap((p) => Object.keys(s.plantStock?.[p.id] || {})));
   for (const id of ids) {
     const st = s.stock?.[id] || {};
-    for (const [key, word] of [["onHand", "on hand"], ["onOrder", "on order"]]) {
+    for (const [key, word] of [["onHand", "on hand"], ["onOrder", "on order"], ["service", "service reserve"]]) {
       if (key === "onOrder" && st.deliveries) continue;
       const claimed = side.reduce((n, p) => n + (s.plantStock[p.id]?.[id]?.[key] || 0), 0);
       if (claimed > (st[key] || 0))

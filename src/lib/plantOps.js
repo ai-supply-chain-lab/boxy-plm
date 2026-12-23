@@ -56,7 +56,7 @@ export function plantOps(s, u, { kind, id, fields: f = {} }, fail, log) {
     const p = plantById(s, id) || fail("Plant not found.");
     if (p.main || p.id === mainPlant(s).id) fail("The main plant cannot be removed.");
     const used =
-      Object.values(s.plantStock?.[id] || {}).some((x) => x.onHand || x.onOrder || x.safety) ||
+      Object.values(s.plantStock?.[id] || {}).some((x) => x.onHand || x.onOrder || x.safety || x.service) ||
       (s.buildPlan || []).some((b) => b.sites?.some((x) => x.plant === id)) ||
       Object.values(s.receiptPlants || {}).includes(id) ||
       s.requisitions?.some((r) => r.plant === id) ||
@@ -74,8 +74,8 @@ export function plantOps(s, u, { kind, id, fields: f = {} }, fail, log) {
     const p = side();
     if (!itemById(s, id)) fail("Choose a part.");
     const total = s.stock?.[id] || { onHand: 0, onOrder: 0 };
-    const row = { onHand: 0, onOrder: 0, safety: 0, ...s.plantStock?.[p.id]?.[id] };
-    for (const [key, word] of [["onHand", "on hand"], ["onOrder", "on order"], ["safety", "safety stock"]]) {
+    const row = { onHand: 0, onOrder: 0, safety: 0, service: 0, ...s.plantStock?.[p.id]?.[id] };
+    for (const [key, word] of [["onHand", "on hand"], ["onOrder", "on order"], ["safety", "safety stock"], ["service", "service reserve"]]) {
       if (!(key in f)) continue;
       const n = f[key] === "" ? NaN : Number(f[key]);
       if (!whole(n)) fail("Enter a whole quantity of zero or more.");
@@ -89,7 +89,7 @@ export function plantOps(s, u, { kind, id, fields: f = {} }, fail, log) {
       row[key] = n;
     }
     ((s.plantStock ??= {})[p.id] ??= {})[id] = row;
-    log(s, u, "Plant stock set", id, `${p.id}: on hand ${row.onHand}, on order ${row.onOrder}, safety ${row.safety}`);
+    log(s, u, "Plant stock set", id, `${p.id}: on hand ${row.onHand}, on order ${row.onOrder}, safety ${row.safety}, service ${row.service}`);
     return id;
   }
   if (kind === "plantBuild") {

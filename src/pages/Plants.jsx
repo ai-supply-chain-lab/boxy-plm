@@ -94,7 +94,7 @@ export function PlantsPage({ arg }) {
     id, header, size: 105, meta: { num: true }, accessorFn: (x) => x[key],
     cell: ({ row: { original: x } }) =>
       isMain || !canPlan || (key === "onOrder" && (s.stock[x.id]?.deliveries || placedOrders(s, x.id).length)) ? <>{n(x[key])}{key === "onOrder" && x.unconfirmed > 0 && <small className="muted"> {x.unconfirmed === x.onOrder ? "" : n(x.unconfirmed) + " "}not confirmed</small>}</> : (
-        <EditText type="number" ariaLabel={`${key === "onHand" ? "On hand" : "On order"} at ${plant.name}, ${x.id}`} value={x[key]} onSave={(v) => edit("plantStock", x.id, { [key]: v }, `${plant.name} updated. The main plant holds the rest.`)} />
+        <EditText type="number" ariaLabel={`${{ onHand: "On hand", onOrder: "On order", service: "Service reserve" }[key]} at ${plant.name}, ${x.id}`} value={x[key]} onSave={(v) => edit("plantStock", x.id, { [key]: v }, `${plant.name} updated. The main plant holds the rest.`)} />
       ),
   });
   const columns = [
@@ -103,6 +103,7 @@ export function PlantsPage({ arg }) {
     num("gross", () => <Term k="Gross requirement">Needed</Term>, (x) => x.gross),
     share("hand", () => <Term k="On hand">On hand</Term>, "onHand"),
     share("order", () => <Term k="On order">On order</Term>, "onOrder"),
+    share("service", "Service reserve", "service"),
     { id: "net", header: () => <Term k="Net shortage">Short</Term>, size: 95, meta: { num: true }, accessorFn: (x) => x.net, cell: ({ getValue }) => (getValue() ? <b className="short">{n(getValue())}</b> : <span className="muted">covered</span>) },
     { id: "buy", header: "Suggested buy", size: 115, meta: { num: true }, accessorFn: (x) => x.buy, cell: ({ getValue, row: { original: x } }) => x.blocked ? <span className="short" title={x.blocked}>No source for {n(x.uncovered)}</span> : (getValue() ? <b>{n(getValue())}</b> : "") },
     { id: "by", header: "Order by", size: 120, accessorFn: (x) => (x.net ? x.orderBy || "" : ""), cell: ({ getValue }) => (getValue() ? <span className={getValue() < day() ? "short" : ""}>{shortDate(getValue())}</span> : "") },

@@ -19,7 +19,7 @@ export function shiftDate(date, days) {
  * How stock on hand that a change will scrap leaves the shelf. Builds before the cutover may
  * still use it. Whatever they leave is lost.
  */
-export const scrapLeft = (onHand, needBefore) => Math.max(0, onHand - needBefore);
+export const scrapLeft = (onHand, needBefore, service = 0) => Math.max(0, onHand - needBefore - service);
 
 /**
  * Lowest level at which each item appears, so an item is netted only after every parent has
@@ -55,7 +55,7 @@ function levels(builds, childrenOf) {
  * linesOf(rev,b)   [{ childItemId, qty }]
  * made(id)         true when we build it, false when we buy it
  * leadWeeks(id,rev) build time of a made item
- * stockOf(id)      { onHand, safety, receipts: [{ date, qty }], scrapFrom } for a made item
+ * stockOf(id)      { onHand, safety, service, receipts: [{ date, qty }], scrapFrom } for a made item
  *
  * Returns
  *   demand  Map id -> [{ build, date, need, per, depth }]  what builds need, and when
@@ -134,10 +134,11 @@ export function explode({ builds, revisionOf, linesOf, made, leadWeeks, stockOf 
         : 0;
       shelf.set(id, {
         balance: st.onHand || 0,
-        safety: st.safety || 0,
+        service: st.service || 0,
+        reserve: (st.safety || 0) + (st.service || 0),
         receipts: (st.receipts || []).slice().sort((a, b) => a.date.localeCompare(b.date)),
         cut,
-        scrap: cut ? scrapLeft(st.onHand || 0, before) : 0,
+        scrap: cut ? scrapLeft(st.onHand || 0, before, st.service) : 0,
       });
     }
     const st = shelf.get(id);
@@ -147,7 +148,7 @@ export function explode({ builds, revisionOf, linesOf, made, leadWeeks, stockOf 
         st.balance -= st.scrap;
         st.scrap = 0;
       }
-      const qty = r.need > 0 ? Math.max(0, r.need + st.safety - st.balance) : 0;
+      const qty = r.need > 0 ? Math.max(0, r.need + st.reserve - st.balance) : 0;
       st.balance += qty - r.need;
       if (r.need > 0) {
         if (!orders.has(id)) orders.set(id, []);

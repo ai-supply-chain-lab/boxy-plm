@@ -15,6 +15,8 @@ import "./home.css";
 const OPEN = (c) => !["Released", "Closed", "Cancelled", "Draft"].includes(c.status);
 const TAB_KEY = "boxy-home-tab";
 const num = (n) => Math.round(n || 0).toLocaleString("en-US");
+/** What the plan never spends for this part, in words. */
+const kept = (p) => (p.service ? (p.safety ? "safety stock and service reserve" : "service reserve") : "safety stock");
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 export function shortDate(iso) {
   if (!iso) return "";
@@ -55,7 +57,7 @@ export function needs(s, user, all) {
       rank = 2;
       when = ltb.date;
     } else {
-      tag = { tone: "attn", text: "Below safety " + shortDate(p.firstGap) };
+      tag = { tone: "attn", text: (p.service ? "Below reserve " : "Below safety ") + shortDate(p.firstGap) };
       rank = 2;
       when = p.firstGap;
     }
@@ -277,13 +279,13 @@ function PartCanvas({ s, p, eco }) {
           </h2>
           <p className="lede">
             {p.firstShort
-              ? `Runs out on ${shortDate(p.firstShort)}. Needs ${num(p.net)} more to cover the build plan${p.reserve ? " and safety stock" : ""}.`
+              ? `Runs out on ${shortDate(p.firstShort)}. Needs ${num(p.net)} more to cover the build plan${p.reserve ? " and " + kept(p) : ""}.`
               : p.net
-                ? `Dips below safety stock on ${shortDate(p.firstGap)}. Needs ${num(p.net)} more.`
+                ? `Dips below ${kept(p)} on ${shortDate(p.firstGap)}. Needs ${num(p.net)} more.`
                 : "Covered through the build plan."}
           </p>
         </div>
-        {p.firstShort ? <Tag tone="short">Short</Tag> : p.net ? <Tag tone="attn">Below safety</Tag> : <Tag tone="good">Covered</Tag>}
+        {p.firstShort ? <Tag tone="short">Short</Tag> : p.net ? <Tag tone="attn">{p.service ? "Below reserve" : "Below safety"}</Tag> : <Tag tone="good">Covered</Tag>}
       </div>
       <Projection p={p} eco={eco} />
       <div className="bx-tiles">
@@ -335,7 +337,7 @@ function ChangeCanvas({ s, c, all }) {
               </span>
               <span>
                 {a.fromRev && a.toRev ? <span className="mono soft">{a.fromRev} to {a.toRev} </span> : null}
-                {p?.firstShort ? <Tag tone="short">Short {shortDate(p.firstShort)}</Tag> : p?.net ? <Tag tone="attn">Below safety</Tag> : null}
+                {p?.firstShort ? <Tag tone="short">Short {shortDate(p.firstShort)}</Tag> : p?.net ? <Tag tone="attn">{p.service ? "Below reserve" : "Below safety"}</Tag> : null}
               </span>
             </li>
           );

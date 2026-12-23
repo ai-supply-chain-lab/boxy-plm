@@ -87,7 +87,7 @@ export function netMonths(demand, stock = {}, terms = {}, retire = "", { today =
     .reduce((a, b) => a + b.qty, 0);
   let i = 0,
     scrap = scrapFrom
-      ? scrapLeft(balance, demand.filter((d) => d.day < scrapFrom).reduce((n, d) => n + d.qty, 0))
+      ? scrapLeft(balance, demand.filter((d) => d.day < scrapFrom).reduce((n, d) => n + d.qty, 0), stock.service)
       : 0;
   const series = demand.map(({ day, qty, by = day }) => {
     if (scrap && day >= scrapFrom) {
@@ -100,7 +100,8 @@ export function netMonths(demand, stock = {}, terms = {}, retire = "", { today =
     while (i < dated.length && dated[i].date <= by) before += dated[i++].qty;
     while (i < dated.length && dated[i].date.slice(0, 7) <= day.slice(0, 7))
       late += dated[i++].qty;
-    const reserve = retire && day >= retire ? 0 : stock.safety || 0;
+    // a retired part needs no safety stock, but units in the field still need spares
+    const reserve = (retire && day >= retire ? 0 : stock.safety || 0) + (stock.service || 0);
     const net = qty ? Math.max(0, qty + reserve - opening - before) : 0;
     const multiple = terms.pack || 1;
     const suggested = net
@@ -356,6 +357,7 @@ export function horizon(
       return {
         onHand: st.onHand || 0,
         safety: st.safety || 0,
+        service: st.service || 0,
         receipts: splitReceipts(st, today).confirmed,
         scrapFrom: cuts.get(id),
       };
@@ -403,7 +405,8 @@ export function horizon(
       first: buys[0],
       last: buys.at(-1),
       retired,
-      remaining: series.at(-1).closing,
+      // spares set aside for service are not leftovers
+      remaining: Math.max(0, series.at(-1).closing - (stock.service || 0)),
     };
   });
   return { parts, trace, axis, inputs, warnings: [...warnings] };

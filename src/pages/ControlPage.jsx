@@ -12,6 +12,7 @@ import {
   REV_SCHEMES,
 } from "../lib/rules.js";
 import { today, inventory, status, types } from "../lib/controls.js";
+import { STOCK_SERVICE_HEADER } from "../lib/exchange.js";
 import { ArrowUpRight, Download, Plus, CheckCircle2 } from "lucide-react";
 import "./controls.css";
 function csv(name, header, rows) {
@@ -732,11 +733,11 @@ function Inventory() {
   function save() {
     const rows = dirty.map((id) => {
       const x = data.find((r) => r.id === id);
-      return [id, x.onHand, x.reserve];
+      return [id, x.onHand, x.safety, x.service];
     });
     askConfirm({
       title: "Apply edited inventory levels?",
-      body: `Update on-hand and safety stock for ${rows.length} edited parts (including filtered-out rows). Scenario volume, delay, and excluded-source assumptions remain local.`,
+      body: `Update on-hand, safety stock and service reserve for ${rows.length} edited parts (including filtered-out rows). Scenario volume, delay, and excluded-source assumptions remain local.`,
       confirmLabel: "Apply " + rows.length + " edits",
       onConfirm: () => {
         if (
@@ -746,7 +747,7 @@ function Inventory() {
               kind: "feed",
               fields: {
                 type: "stock",
-                text: toCsv([["part", "on_hand", "safety_stock"], ...rows]),
+                text: toCsv([STOCK_SERVICE_HEADER.split(","), ...rows]),
               },
             },
             "Inventory updated.",
@@ -802,7 +803,8 @@ function Inventory() {
                   "Supplier",
                   "Demand",
                   "Stock",
-                  "Reserve",
+                  "Safety stock",
+                  "Service reserve",
                   "Open orders",
                   "Peak gap",
                   "Buy",
@@ -819,7 +821,8 @@ function Inventory() {
                   x.supplier,
                   x.gross,
                   x.onHand,
-                  x.reserve,
+                  x.safety,
+                  x.service,
                   x.onOrder,
                   x.net,
                   x.buy,
@@ -931,6 +934,7 @@ function Inventory() {
                   "Supplier",
                   "On hand",
                   "Safety",
+                  "Service",
                   "Demand",
                   "Open PO",
                   "Gap",
@@ -960,7 +964,7 @@ function Inventory() {
                     {x.supplier}
                     {x.hit && " · excluded"}
                   </td>
-                  {["onHand", "safety"].map((k) => (
+                  {["onHand", "safety", "service"].map((k) => (
                     <td key={k}>
                       <Input
                         aria-label={x.id + " " + k}
@@ -970,7 +974,7 @@ function Inventory() {
                         disabled={!allowed}
                         value={
                           draft[x.id]?.[k] ??
-                          (k === "safety" ? x.reserve : x.onHand) ??
+                          x[k] ??
                           0
                         }
                         onChange={(e) =>
