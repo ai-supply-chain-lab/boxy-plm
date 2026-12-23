@@ -89,6 +89,7 @@ const changeRow = (c) => ({
   createdBy: c.createdBy,
   createdAt: c.createdAt,
   affected: c.affected,
+  ...(c.faulty && { faulty: c.faulty }),
   ...(c.custom && { custom: c.custom }),
   approvals: (c.approvals || []).map((a) => ({
     role: a.role,
@@ -331,6 +332,7 @@ function changeImpactTool(s, u, full, a) {
         safetyStock: x.safety,
         serviceReserve: x.service,
         scrapQty: x.scrapped || 0,
+        ...(x.faulty && { scrapsServiceReserve: true }),
         before: side(x.old),
         after: side(x),
       })),

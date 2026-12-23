@@ -46,7 +46,7 @@ function frame(s, plantId) {
     revisions,
     bomLines,
     changes: s.changes.map((c) =>
-      c.type === "ECO" && c.status === "Released" && hasSiteTerms(c) ? termsAt(s, c, plantId) : c,
+      c.type === "ECO" && c.status === "Released" && (hasSiteTerms(c) || c.faulty) ? termsAt(s, c, plantId) : c,
     ),
     buildPlan: plantBuilds(s, plantId),
   };
@@ -191,9 +191,21 @@ export function companyPosition(s, itemId, extra, epoch) {
   for (const k of ["byProduct", "chase", "confirmed"])
     total[k] = plants.flatMap((p) => p[k].map((x) => ({ ...x, plant: p.plant })));
   for (const k of ["orderBy", "firstGap", "firstShort", "scrapDate"]) total[k] = first(k);
+  // The stress test needs the scrap terms. They only add up when every plant scraps the part.
+  const terms = plants.map((p) => p.scrapAll);
+  const scrapAll = terms.every(Boolean)
+    ? {
+        from: terms.map((t) => t.from).sort()[0],
+        later: terms.some((t) => t.later),
+        safety: terms.reduce((n, t) => n + t.safety, 0),
+        service: terms.reduce((n, t) => n + t.service, 0),
+      }
+    : undefined;
   return {
     ...one,
     ...total,
+    scrapAll,
+    faulty: plants.map((p) => p.faulty).find(Boolean) || "",
     plant: undefined,
     deviations: [...new Set(plants.flatMap((p) => p.deviations))],
     timeline: together(plants),

@@ -409,6 +409,8 @@ export const GLOSSARY = {
   Waiver: "Acceptance, given after building, of units that already exist and miss a requirement.",
   Disposition:
     "What happens to stock already on hand when the change goes live.",
+  "Faulty part":
+    "A part with a defect, so no unit of it should be used. Its service spares are scrapped with the rest of the stock. In a normal phase-out the spares are good and are kept.",
   Redline:
     "A marked-up view of what changes: additions in green, removals struck through.",
   "Ext qty":

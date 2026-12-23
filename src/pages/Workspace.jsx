@@ -18,7 +18,7 @@ import { Planner } from "./Planner.jsx";
 import { ReleaseSummary } from "./ReleaseSummary.jsx";
 import { BoxyHome } from "../boxy/Home.jsx";
 import { Mesh, Markup } from "./Drawing.jsx";
-import { headers, validateFeed, comparePacket } from "../lib/exchange.js";
+import { headers, keepOn, validateFeed, comparePacket } from "../lib/exchange.js";
 import { useState, useRef, useEffect, useMemo } from "react";
 import { useStore } from "../lib/store.jsx";
 import { Term } from "../components/ui.jsx";
@@ -479,7 +479,7 @@ function Scenario({ arg }) {
                         cx={cx}
                         cy={cy}
                         r="4.2"
-                        fill={t.balance < x.reserve ? "var(--bad)" : "var(--ok)"}
+                        fill={t.balance < keepOn(x.scrapAll, t.date || "", x.reserve) ? "var(--bad)" : "var(--ok)"}
                         stroke="var(--panel)"
                         strokeWidth="1.5"
                       >
@@ -520,7 +520,7 @@ function Scenario({ arg }) {
             t.orders.join(", ") || "—",
             fmt(t.received),
             fmt(t.need),
-            <b className={t.balance < x.reserve ? "short" : ""}>
+            <b className={t.balance < keepOn(x.scrapAll, t.date, x.reserve) ? "short" : ""}>
               {fmt(t.balance)}
             </b>,
             fmt(t.required),

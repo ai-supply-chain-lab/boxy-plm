@@ -1,7 +1,8 @@
-import { columns, schedule, openReceipts, validDate } from "./exchange.js";
+import { columns, keepOn, schedule, openReceipts, validDate } from "./exchange.js";
 import { explode, scrapLeft, shiftDate } from "./mrp.js";
 import { packetExtras } from "./erpPacket.js";
 import { packetSites } from "./plants.js";
+import { faultyAt } from "./faulty.js";
 import { companyBuilds, companyGaps, companyPosition, plannedByPlant, orderQty } from "./plantview.js";
 // Pure PLM rules: no React, no storage. Every function takes the state and returns data.
 
@@ -827,19 +828,33 @@ export const touch = () => {
 const planCache = new WeakMap();
 const NO_BOM_NEEDED = ["Software", "Document"];
 
+/** Add what one change scraps to a map of cuts. The earliest date wins. */
+export function addScrap(cuts, s, c) {
+  const faulty = faultyAt(s, c);
+  const scrapped = /^scrap/i.test(c.disposition || "")
+    ? c.affected.filter((a) => a.fromRev !== null).map((a) => a.itemId)
+    : [];
+  for (const id of new Set([...scrapped, ...faulty])) {
+    const had = cuts.get(id);
+    cuts.set(id, {
+      date: had && had.date < c.effectiveDate ? had.date : c.effectiveDate,
+      faulty: had?.faulty || (faulty.includes(id) ? c.id : ""),
+    });
+  }
+}
+
 /**
  * Stock of an item that a released change will scrap, keyed by item: the cutover date from which
  * new builds may no longer use it. Changes already in effect are left out, because their scrap
- * has left the stock count.
+ * has left the stock count. Each entry is { date, faulty }, where faulty is the ECO that calls the part
+ * faulty, so its service reserve is scrapped too. See faulty.js.
  */
 export function scrapCuts(s, day = todayIso()) {
   const cuts = new Map();
   for (const c of s.changes || []) {
-    if (c.type !== "ECO" || c.status !== "Released" || !/^scrap/i.test(c.disposition || "")) continue;
+    if (c.type !== "ECO" || c.status !== "Released") continue;
     if (!(c.effectiveDate > day) && !c.simulated) continue;
-    for (const a of c.affected)
-      if (a.fromRev !== null && (!cuts.has(a.itemId) || cuts.get(a.itemId) > c.effectiveDate))
-        cuts.set(a.itemId, c.effectiveDate);
+    addScrap(cuts, s, c);
   }
   return cuts;
 }
@@ -915,7 +930,8 @@ function planIndex(s) {
         safety: st.safety || 0,
         service: st.service || 0,
         receipts: openReceipts(st).filter((r) => validDate(r.date) && r.date >= day),
-        scrapFrom: cuts.get(id),
+        scrapFrom: cuts.get(id)?.date,
+        scrapAll: !!cuts.get(id)?.faulty,
       };
     },
   });
@@ -997,16 +1013,24 @@ export function supplyPosition(s, itemId, extraDemand = []) {
   const lost = cut
     ? scrapLeft(
         st.onHand || 0,
-        byProduct.filter((r) => r.buildDate < cut).reduce((n, r) => n + r.need, 0),
-        st.service,
+        byProduct.filter((r) => r.buildDate < cut.date).reduce((n, r) => n + r.need, 0),
+        cut.faulty ? 0 : st.service,
       )
     : 0;
   const demands = [...byProduct, ...extraDemand];
-  const scrapDate = lost
-    ? byProduct.filter((r) => r.buildDate >= cut && r.need > 0).map((r) => r.date).sort()[0] || cut
-    : "";
+  const after = cut ? byProduct.filter((r) => r.buildDate >= cut.date && r.need > 0).map((r) => r.date).sort() : [];
+  const from = cut ? after[0] || cut.date : "";
+  const scrapDate = lost ? from : "";
+  const scrapAll = cut?.faulty
+    ? {
+        from,
+        later: after.length > 0 || extraDemand.some((r) => r.need > 0 && r.date >= cut.date),
+        safety: st.safety || 0,
+        service: st.service || 0,
+      }
+    : undefined;
   if (lost) demands.push({ need: lost, scrap: true, date: scrapDate });
-  const projection = schedule(st, demands, lead);
+  const projection = schedule(scrapAll ? { ...st, scrapAll } : st, demands, lead);
   const { net } = projection;
   const roundBuy = (n) => orderQty(n, moq, pack);
   // Orders already placed from a purchase request are a decision made. If they land late the part
@@ -1057,6 +1081,8 @@ export function supplyPosition(s, itemId, extraDemand = []) {
     uncovered: blocked ? wanted : 0,
     scrapped: lost,
     scrapDate,
+    scrapAll,
+    faulty: cut?.faulty || "", // the ECO that scraps this part as faulty
     onTheWay,
     surplus: Math.max(0, projection.balance - projection.service),
     excess: Math.max(0, projection.balance - projection.reserve),
@@ -1087,7 +1113,7 @@ export function byBuild(p) {
       return {
         ...d,
         balance,
-        short: d.need > 0 && balance < p.reserve,
+        short: d.need > 0 && balance < keepOn(p.scrapAll, d.last, p.reserve),
         orderBy: d.needBy && p.lead > 0 ? shiftDate(d.needBy, -7 * p.lead) : "",
       };
     });

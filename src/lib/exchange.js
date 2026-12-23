@@ -304,9 +304,19 @@ export function reserveOf(stock) {
     service = stock?.service || 0;
   return { safety, service, reserve: safety + service };
 }
+/**
+ * Units to keep on one day when a change scraps a faulty part, spares included.
+ * scrapAll = { from, later, safety, service }: the day the stock goes, and whether builds still use the
+ * part afterwards. Before that day nobody buys a faulty part to protect spares that will be scrapped.
+ * From that day the full reserve is rebuilt with good units, or nothing is kept if no build uses the part.
+ */
+export const keepOn = (scrapAll, date, reserve) =>
+  !scrapAll ? reserve : date < scrapAll.from ? scrapAll.safety : scrapAll.later ? scrapAll.safety + scrapAll.service : 0;
 export function schedule(stock, demands, lead, day = localToday()) {
   const { confirmed: receipts, unconfirmed } = splitReceipts(stock, day);
-  const { safety, service, reserve } = reserveOf(stock);
+  const { scrapAll } = stock;
+  // once a faulty part has no builds left, nothing is held back for it
+  const { safety, service, reserve } = reserveOf(scrapAll && !scrapAll.later ? null : stock);
   const daily = new Map();
   function entry(date) {
     if (!daily.has(date))
@@ -330,7 +340,7 @@ export function schedule(stock, demands, lead, day = localToday()) {
   for (const d of timeline) {
     balance += d.received - d.need;
     d.balance = balance;
-    d.gap = d.need ? Math.max(0, reserve - balance) : 0;
+    d.gap = d.need ? Math.max(0, keepOn(scrapAll, d.date, reserve) - balance) : 0;
     if (d.gap && !firstGap) firstGap = d.date;
     if (balance < 0 && !firstShort) firstShort = d.date;
     net = Math.max(net, d.gap);

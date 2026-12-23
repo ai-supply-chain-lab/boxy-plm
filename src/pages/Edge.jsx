@@ -529,6 +529,11 @@ function Ltb({ arg }) {
           )}
           Unit price {money(plan.price)} · minimum {fmt(plan.moq)} · pack {fmt(plan.pack)} · lead {plan.lead} wk
         </p>
+        {plan.faulty && (
+          <div className="note bad" role="status">
+            <b>{plan.faulty} scraps this part as faulty{plan.scrapDate && " on " + plan.scrapDate}.</b> Units left on the shelf by then are not counted as stock below. Buy more only if the supplier has fixed the fault.
+          </div>
+        )}
         <Grid
           heads={["", ...plan.scenarios.map((x) => x.name + " (× " + x.mult + ")")]}
           rows={[

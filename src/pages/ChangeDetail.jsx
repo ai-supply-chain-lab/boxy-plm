@@ -66,8 +66,10 @@ const STEP_HELP = {
 import { Impact as PurchaseImpact } from "./ControlPage.jsx";
 import { FinanceGate, ChangeExtras } from "./Edge.jsx";
 import { NoticeBox } from "./PartsData.jsx";
-import { plantName, siteProblems } from "../lib/plants.js";
+import { plantName, plantsOf, siteProblems } from "../lib/plants.js";
 import { PlantCutover } from "../components/PlantCutover.jsx";
+import { FaultyParts } from "../components/FaultyParts.jsx";
+import { faultyAt, faultyProblems } from "../lib/faulty.js";
 import { missingUses, runout } from "../lib/review.js";
 import { can, canSignImpact } from "../lib/access.js";
 import { assess, financeState } from "../lib/finance.js";
@@ -110,7 +112,7 @@ export default function ChangeDetail({ id }) {
     isEco && ["Draft", "In Review", "Approved"].includes(c.status)
       ? [
           ...releaseProblems(s, c),
-          ...(draft ? fieldProblems(s, c) : []),
+          ...(draft ? [...fieldProblems(s, c), ...faultyProblems(s, c)] : []),
           ...siteProblems(s, c),
           ...outstanding(s, c.id).map(
             (r) => r.id + " · " + r.title + " · pending release gate",
@@ -610,6 +612,7 @@ export default function ChangeDetail({ id }) {
               </label>
             )}
           </div>
+          {isEco && <FaultyParts c={c} edit={edit} save={save} />}
           <ChangeCustomFields c={c} editable={edit} />
           {isEco && draft && <Cutover c={c} edit={edit} save={save} />}
           <label className="field">
@@ -727,6 +730,7 @@ function MoneyAtStake({ c }) {
 
 function ChangeNextStep({ c, problems }) {
   const { s, user, run, askConfirm } = useStore();
+  const faulty = [...new Set(plantsOf(s).flatMap((p) => faultyAt(s, c, p.id)))];
   const isEco = c.type === "ECO";
   const eng = canEdit(user);
   const who = (role) =>
@@ -1080,6 +1084,7 @@ function ChangeNextStep({ c, problems }) {
           </>
         ) : null}{" "}
         Old stock: {(c.disposition || "not stated").toLowerCase()}.
+        {faulty.length > 0 && <> {faulty.join(", ")} {faulty.length === 1 ? "is" : "are"} faulty, so the service spares are scrapped too.</>}
       </p>
     </NextStep>
   );

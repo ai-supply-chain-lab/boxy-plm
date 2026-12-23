@@ -1,5 +1,5 @@
 import { columns, validDate, splitReceipts } from "./exchange.js";
-import { isPurchased, bomOf, chooseOffer, stockOf, scrapCuts, todayIso } from "./rules.js";
+import { isPurchased, bomOf, chooseOffer, stockOf, addScrap, scrapCuts, todayIso } from "./rules.js";
 import { explode, scrapLeft } from "./mrp.js";
 const validMonth = (m) => /^\d{4}-(0[1-9]|1[0-2])$/.test(m);
 export function months(start) {
@@ -74,7 +74,7 @@ export function parseForecast(text) {
  * Net one part month by month. Each demand row has the build day and, when the part goes into a
  * subassembly first, "by": the earlier day it must be on hand.
  */
-export function netMonths(demand, stock = {}, terms = {}, retire = "", { today = "", scrapFrom = "" } = {}) {
+export function netMonths(demand, stock = {}, terms = {}, retire = "", { today = "", scrapFrom = "", scrapAll = false } = {}) {
   let balance = stock.onHand ?? 0;
   const receipts =
     stock.deliveries ??
@@ -87,7 +87,7 @@ export function netMonths(demand, stock = {}, terms = {}, retire = "", { today =
     .reduce((a, b) => a + b.qty, 0);
   let i = 0,
     scrap = scrapFrom
-      ? scrapLeft(balance, demand.filter((d) => d.day < scrapFrom).reduce((n, d) => n + d.qty, 0), stock.service)
+      ? scrapLeft(balance, demand.filter((d) => d.day < scrapFrom).reduce((n, d) => n + d.qty, 0), scrapAll ? 0 : stock.service)
       : 0;
   const series = demand.map(({ day, qty, by = day }) => {
     if (scrap && day >= scrapFrom) {
@@ -100,8 +100,10 @@ export function netMonths(demand, stock = {}, terms = {}, retire = "", { today =
     while (i < dated.length && dated[i].date <= by) before += dated[i++].qty;
     while (i < dated.length && dated[i].date.slice(0, 7) <= day.slice(0, 7))
       late += dated[i++].qty;
-    // a retired part needs no safety stock, but units in the field still need spares
-    const reserve = (retire && day >= retire ? 0 : stock.safety || 0) + (stock.service || 0);
+    // A retired part needs no safety stock, but units in the field still need spares. A faulty part
+    // gets no spares before its stock is scrapped, and good ones after that if builds still use it.
+    const spares = scrapAll && (day < scrapFrom || retire) ? 0 : stock.service || 0;
+    const reserve = (retire && day >= retire ? 0 : stock.safety || 0) + spares;
     const net = qty ? Math.max(0, qty + reserve - opening - before) : 0;
     const multiple = terms.pack || 1;
     const suggested = net
@@ -336,8 +338,7 @@ export function horizon(
   // lead time earlier at each level. Quantities stay in the month of the finished build.
   const today = todayIso(),
     cuts = scrapCuts(s, today);
-  if (eco && /^scrap/i.test(eco.disposition || ""))
-    for (const a of eco.affected) if (a.fromRev !== null) cuts.set(a.itemId, eco.effectiveDate);
+  if (eco) addScrap(cuts, s, eco);
   const { demand: needs } = explode({
     builds: builds.filter((b) => !isPurchased(s, b.itemId)),
     revisionOf: (b, id) => views[b.month].get(id)?.r,
@@ -359,7 +360,8 @@ export function horizon(
         safety: st.safety || 0,
         service: st.service || 0,
         receipts: splitReceipts(st, today).confirmed,
-        scrapFrom: cuts.get(id),
+        scrapFrom: cuts.get(id)?.date,
+        scrapAll: !!cuts.get(id)?.faulty,
       };
     },
   });
@@ -386,7 +388,7 @@ export function horizon(
       stock,
       terms,
       retired ? transition.when : "",
-      { today, scrapFrom: cuts.get(id) },
+      { today, scrapFrom: cuts.get(id)?.date, scrapAll: !!cuts.get(id)?.faulty },
     );
     if (undated)
       warnings.add("Undated and overdue receipts excluded. Confirm delivery dates in ERP.");
@@ -405,8 +407,8 @@ export function horizon(
       first: buys[0],
       last: buys.at(-1),
       retired,
-      // spares set aside for service are not leftovers
-      remaining: Math.max(0, series.at(-1).closing - (stock.service || 0)),
+      // spares set aside for service are not leftovers, unless the part is faulty
+      remaining: Math.max(0, series.at(-1).closing - (retired && cuts.get(id)?.faulty ? 0 : stock.service || 0)),
     };
   });
   return { parts, trace, axis, inputs, warnings: [...warnings] };

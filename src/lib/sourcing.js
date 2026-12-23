@@ -230,6 +230,7 @@ export function ltbPlan(s, itemId, input = {}) {
     return { tail, serviceQty, yieldQty, need: p.gross + tail + serviceQty + yieldQty };
   };
   const floor = total(low).need + p.safety,
+    onHand = p.onHand - (p.faulty ? p.scrapped : 0), // faulty units cover nothing
     onOrder = p.onOrder - p.unconfirmed; // orders nobody has dated cannot cover a final buy
   const scenarios = [
     ["Conservative", low],
@@ -237,17 +238,17 @@ export function ltbPlan(s, itemId, input = {}) {
     ["Aggressive", high],
   ].map(([name, mult]) => {
     const t = total(mult);
-    const net = Math.max(0, t.need + p.safety - p.onHand - onOrder);
+    const net = Math.max(0, t.need + p.safety - onHand - onOrder);
     const buy = net > 0 ? Math.ceil(Math.max(net, p.moq) / p.pack) * p.pack : 0;
     // what is left over if you buy this much and demand comes in at the conservative level
-    const excess = Math.max(0, p.onHand + onOrder + buy - floor);
+    const excess = Math.max(0, onHand + onOrder + buy - floor);
     return {
       name,
       mult,
       plan: p.gross,
       ...t,
       safety: p.safety,
-      onHand: p.onHand,
+      onHand,
       onOrder,
       net,
       buy,
@@ -264,6 +265,8 @@ export function ltbPlan(s, itemId, input = {}) {
     pack: p.pack,
     lead: p.lead,
     serviceReserve: p.service,
+    faulty: p.faulty,
+    scrapDate: p.scrapDate,
     inputs: { months, monthly, service, yield: loss, low, high },
     deadline: lastTimeBuy(s, itemId),
     scenarios,
@@ -352,7 +355,7 @@ export function alternates(s, itemId, weights = weightsOf(s)) {
   for (const link of s.alternates || []) {
     if (link.itemId !== itemId || !itemById(s, link.altItemId)) continue;
     const p = supplyPosition(s, link.altItemId),
-      free = Math.max(0, p.onHand + p.onOrder - p.unconfirmed - p.gross - p.reserve),
+      free = Math.max(0, p.onHand - (p.faulty ? p.scrapped : 0) + p.onOrder - p.unconfirmed - p.gross - p.reserve),
       quoted = amlOf(s, link.altItemId)
         .map((a) => quoteStock(s, link.altItemId, a.part.mpn))
         .filter((x) => x != null);

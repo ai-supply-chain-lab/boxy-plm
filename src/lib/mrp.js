@@ -55,7 +55,8 @@ function levels(builds, childrenOf) {
  * linesOf(rev,b)   [{ childItemId, qty }]
  * made(id)         true when we build it, false when we buy it
  * leadWeeks(id,rev) build time of a made item
- * stockOf(id)      { onHand, safety, service, receipts: [{ date, qty }], scrapFrom } for a made item
+ * stockOf(id)      { onHand, safety, service, receipts: [{ date, qty }], scrapFrom, scrapAll } for a made item.
+ *                  scrapAll means the part is faulty, so its spares are scrapped too
  *
  * Returns
  *   demand  Map id -> [{ build, date, need, per, depth }]  what builds need, and when
@@ -134,11 +135,12 @@ export function explode({ builds, revisionOf, linesOf, made, leadWeeks, stockOf 
         : 0;
       shelf.set(id, {
         balance: st.onHand || 0,
-        service: st.service || 0,
+        // spares of a faulty part are not protected before they are scrapped
+        early: (st.safety || 0) + (st.scrapAll ? 0 : st.service || 0),
         reserve: (st.safety || 0) + (st.service || 0),
         receipts: (st.receipts || []).slice().sort((a, b) => a.date.localeCompare(b.date)),
         cut,
-        scrap: cut ? scrapLeft(st.onHand || 0, before, st.service) : 0,
+        scrap: cut ? scrapLeft(st.onHand || 0, before, st.scrapAll ? 0 : st.service) : 0,
       });
     }
     const st = shelf.get(id);
@@ -148,7 +150,7 @@ export function explode({ builds, revisionOf, linesOf, made, leadWeeks, stockOf 
         st.balance -= st.scrap;
         st.scrap = 0;
       }
-      const qty = r.need > 0 ? Math.max(0, r.need + st.reserve - st.balance) : 0;
+      const qty = r.need > 0 ? Math.max(0, r.need + (builds[r.build].date < st.cut ? st.early : st.reserve) - st.balance) : 0;
       st.balance += qty - r.need;
       if (r.need > 0) {
         if (!orders.has(id)) orders.set(id, []);

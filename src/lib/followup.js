@@ -66,6 +66,7 @@ export function scopeOf(s, c, role) {
     .filter((l) => ids.has(l.parentRevId))
     .map((l) => [l.parentRevId, l.childItemId, l.qty, l.refDes]);
   const base = [c.type, c.affected, ...(c.sourceEdits?.length ? [c.sourceEdits] : [])];
+  if (c.faulty) base.push(c.faulty);
   if (Object.keys(c.custom || {}).length) base.push(c.custom);
   const parts = {
     Engineering: [revs.map((r) => [r.id, r.description, r.lifecycle, r.attrs, r.cost, r.uom]), lines],

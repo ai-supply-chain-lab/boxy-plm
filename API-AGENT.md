@@ -43,7 +43,10 @@ Plan each plant by itself, then add the plants up.
 2. Component need = quantity x (1 + `scrapPercent` / 100). It is needed `leadTimeWeeks` before its parent is due, level by level.
 3. At a made item use stock and dated receipts first, but keep `safetyStock` + `serviceReserve`. Pass down only what is left to build. A finished product on the build plan is not reduced by its own stock.
 4. A receipt with no date, or a date in the past, is not cover.
-5. When a firm cutover says "Scrap existing stock" and has not started, stock left after the last build before it is lost, except the service reserve.
+5. When a firm cutover says "Scrap existing stock" and has not started, stock left after the last build before it is lost, except the service reserve. When its `scrapServiceReserve` is true the part is faulty and the reserve is lost too:
+   - A `cutover-lines` row with action "Removed" and `scrapServiceReserve` true scraps the component the same way, even though the component has no `cutovers` row of its own.
+   - For need dates before the loss, keep only `safetyStock`. From the loss on, keep `safetyStock` + `serviceReserve` if later builds still need the part, and nothing if none do. At a made item, builds dated before the cutover keep only `safetyStock`.
+   - The loss falls on the first need date of the builds from the cutover on, or on the cutover date if no build needs the part.
 6. The shortage is the largest gap below the reserve on any day with need. Round up to whole units.
 7. Substitutions come last, for bought parts only. Take the `deviations` rows of the plant in the order listed. For each one:
    - Plan `item` as above, counting the quantities earlier rows already gave it. Look at the days with need from `from` to `to`, both included. If there are none, skip the row.

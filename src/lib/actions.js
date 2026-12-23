@@ -7,6 +7,7 @@ import { guard, operations } from "./operations.js";
 import { checkTree, packet, amlOf, avlOf, touch, dutyConflict, LIFECYCLES } from "./rules.js";
 import { validDate, confirmPlaced } from "./exchange.js";
 import { settleOrders } from "./plants.js";
+import { faultyProblems, setFaulty } from "./faulty.js";
 import { sourceGate, stageSource, applySourceEdits, linkSource, unlinkSource } from "./sourceControl.js";
 import { checkAttrs, setChangeFields, carryFields, fieldProblems } from "./fields.js";
 // State changes. Each action takes (state, user, payload), works on a copy and returns
@@ -365,10 +366,10 @@ const handlers = {
     if (c.status !== "Draft") fail("Only a Draft change can be edited.");
     if (!user || user.role === "Viewer") fail("Viewers cannot edit changes.");
     const mine = c.createdById ? c.createdById === user.id : c.createdBy === user.name;
-    const planned = Object.keys(patch).every((k) => ["effectiveDate", "disposition"].includes(k));
+    const planned = Object.keys(patch).every((k) => ["effectiveDate", "disposition", "faulty"].includes(k));
     if (!mine && !canEdit(user) && !(user.approvalRole === "Supply Chain" && planned))
       fail(
-        "Only the author, an Engineer or an Admin can edit this change. Supply Chain can set its effective date and disposition.",
+        "Only the author, an Engineer or an Admin can edit this change. Supply Chain can set its effective date, disposition and faulty parts.",
       );
     if ("effectiveDate" in patch) checkDate(patch.effectiveDate);
     for (const k of [
@@ -380,6 +381,7 @@ const handlers = {
       "effectiveDate",
     ])
       if (k in patch) c[k] = patch[k];
+    if ("faulty" in patch) log(s, user, "Faulty part answer", c.id, setFaulty(s, c, patch.faulty, fail));
     if ("custom" in patch) setChangeFields(s, c, patch.custom, fail);
   },
 
@@ -503,7 +505,7 @@ const handlers = {
     if (c.status !== "Draft") fail("Only a Draft can be submitted.");
     if (!user || user.role === "Viewer") fail("Viewers cannot submit.");
     if (!c.affected.length) fail("Add at least one affected item first.");
-    const unanswered = fieldProblems(s, c);
+    const unanswered = [...fieldProblems(s, c), ...faultyProblems(s, c)];
     if (unanswered.length) fail(`Fix these before submitting: ${unanswered.join(" ")}`);
     const { rule, cost } = route(s, c);
     delete c.routing;
@@ -1019,6 +1021,7 @@ export function apply(state, name, payload = {}) {
           c?.affected,
           c?.effectiveDate,
           c?.disposition,
+          c?.faulty,
           c?.custom,
           revisions,
           data.bomLines.filter((l) => ids.has(l.parentRevId)),
