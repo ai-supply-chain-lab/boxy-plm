@@ -35,11 +35,13 @@ const { pathToFileURL } = require("node:url");
       await p.keyboard.press("Escape");
       return state;
     };
+    // Home opens on "Needs you"; the exceptions table is on its second tab, also after a reload.
+    const board = () => p.getByRole("tab", { name: "Planner board" }).click();
     const screen = async (name) => {
       if (process.env.CAPTURE) await p.screenshot({ path: name + ".png" });
     };
     await p.goto(pathToFileURL(process.cwd() + "/dist/index.html").href);
-    await p.getByText("Planner overview").waitFor();
+    await p.locator("main h1", { hasText: "Home" }).waitFor();
     await p.evaluate(() => document.fonts.ready);
     await screen("finaldesk");
     await btn("Planning").focus();
@@ -49,8 +51,10 @@ const { pathToFileURL } = require("node:url");
     );
     await p.keyboard.press("Escape");
     assert.equal(await btn("Planning").getAttribute("aria-expanded"), "false");
+    await board();
     await btn("Collapse banner").click();
     await p.reload();
+    await board();
     await btn("Expand banner").waitFor();
     await btn("Planning").click();
     await p.locator('.topnav a[href="#reports"]').click();
@@ -63,7 +67,8 @@ const { pathToFileURL } = require("node:url");
       await p
         .locator(".barspace b")
         .evaluateAll((el) => el.reduce((t, e) => t + Number(e.textContent), 0)),
-      12,
+      parseInt(await btn(/short parts/).innerText()),
+      "the chart holds every short part once",
     );
     await p.locator(".months button").first().click();
     await p.locator(".breakdown a").first().waitFor();
@@ -76,10 +81,14 @@ const { pathToFileURL } = require("node:url");
     await btn("Capture plan").click();
     await p.getByText("Baseline", { exact: true }).waitFor();
     await go("desk");
+    await board();
     console.log(
       "PASS keyboard menus, collapsed banner, live chart counts, drill-through and snapshots",
     );
-    await btn("Review 300-00090").click();
+    const rows = await p
+      .locator(".exceptions tbody button[aria-label^='Review ']")
+      .evaluateAll((el) => el.map((e) => e.getAttribute("aria-label").slice(7)));
+    await btn("Review " + rows[0]).click();
     await p.getByRole("dialog").waitFor();
     await screen("finalreview");
     await btn("Next part").click();
@@ -88,7 +97,7 @@ const { pathToFileURL } = require("node:url");
         .locator(".inspectbody .pn")
         .innerText()
         .then((t) => t.trim()),
-      "300-00101",
+      rows[1],
     );
     await btn("Previous part").click();
     await p.keyboard.press("Escape");
@@ -115,6 +124,7 @@ const { pathToFileURL } = require("node:url");
     await label("Filter parts").fill("320-00310");
     await btn("Save view").click();
     await p.reload();
+    await board();
     await p.locator(".exceptions td[data-col=stock]").waitFor();
     assert.equal(await p.locator(".exceptions tbody tr").count(), 1);
     await label("Filter parts").fill("");
@@ -139,6 +149,7 @@ const { pathToFileURL } = require("node:url");
     await btn("Show sidebar").click();
     await setting("Dark mode");
     await p.reload();
+    await board();
     assert.equal(await btn("Show sidebar").getAttribute("aria-pressed"), "true");
     assert.deepEqual(
       [await isChecked("Compact rows"), await isChecked("Dark mode")],
@@ -179,6 +190,7 @@ const { pathToFileURL } = require("node:url");
     await go("desk");
     await p.evaluate(() => localStorage.removeItem("lp-view"));
     await p.reload();
+    await board();
     await p.setViewportSize({ width: 390, height: 844 });
     await p.waitForTimeout(300);
     await screen("finalphone");

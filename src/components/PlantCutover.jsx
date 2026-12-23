@@ -48,6 +48,7 @@ export function PlantCutover({ c }) {
           { id: "d", header: "Own start date", size: 165, accessorFn: (p) => site(p)?.date || "", cell: ({ row: { original: p } }) => edit ? <Input type="date" aria-label={"Start date at " + plantName(s, p.plant)} value={site(p)?.date || ""} onChange={(e) => terms(p, { date: e.target.value })} /> : shortDate(site(p)?.date) || "Same as ECO" },
           { id: "l", header: "From lot", size: 90, accessorFn: (p) => site(p)?.fromLot || 0, cell: ({ row: { original: p } }) => <EditText type="number" disabled={!edit} ariaLabel={"First lot at " + plantName(s, p.plant)} value={site(p)?.fromLot ?? ""} onSave={(v) => terms(p, { fromLot: v })} /> },
           { id: "s", header: "Switches on", size: 170, accessorFn: (p) => p.cutover.date, cell: ({ row: { original: p } }) => <>{shortDate(p.cutover.date) || "No date"} <small className="muted">{p.cutover.basis}</small></> },
+          { id: "h", header: "New parts needed", size: 150, accessorFn: (p) => p.replacements.map((x) => x.neededOn).sort()[0] || "", cell: ({ row: { original: p }, getValue }) => getValue() ? <>{shortDate(getValue())}{p.replacements.some((x) => x.late) && <small className="flag error"> Too late to order</small>}</> : "None" },
           cash("e", "Exposure", (p) => p.totals.exposure),
           cash("n", "New buys", (p) => p.totals.newBuys),
           cash("v", "Buys avoided", (p) => p.totals.avoided),
@@ -55,7 +56,7 @@ export function PlantCutover({ c }) {
       />
       {a.plants.filter((p) => p.cutover.warning).map((p) => <p className="note" key={p.plant}>{p.cutover.warning}</p>)}
       <h3>Leftover stock <span className="h-sub">what happens to it, per part and plant</span></h3>
-      {done && <p className="muted">These figures are recalculated from today's stock. The signed amounts are under Financial impact.</p>}
+      {done && <p className="muted">These figures are recalculated from today's stock and build plan. The signed amounts are under Financial impact.</p>}
       {stock.length ? (
         <DataTable
           inline

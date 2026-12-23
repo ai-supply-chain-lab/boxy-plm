@@ -36,17 +36,28 @@ async function go(page, section, id) {
       return p;
     };
     const p = await page();
+    // People, theme and row height live in the account menu at the top right.
+    const accountMenu = async () => {
+      await p.getByRole("button", { name: /account and settings/i }).click();
+      return p.getByRole("menu");
+    };
+    const actAs = async (name) =>
+      (await accountMenu()).getByRole("menuitemradio", { name }).click();
+    const darkMode = async () => {
+      await (await accountMenu()).getByRole("menuitemcheckbox", { name: "Dark mode" }).click();
+      await p.keyboard.press("Escape");
+    };
     await p.goto("file://" + process.cwd() + "/dist/index.html");
     await p.waitForTimeout(420);
     await p.screenshot({ path: "desk.png" });
-    await p.getByLabel("Dark mode").click();
+    await darkMode();
     await p.setViewportSize({ width: 390, height: 844 });
     await p.waitForTimeout(450);
     await p.screenshot({ path: "phone.png" });
     await p.setViewportSize({ width: 1280, height: 920 });
     await p.waitForTimeout(400);
     await p.screenshot({ path: "dark.png" });
-    await p.getByLabel("Dark mode").click();
+    await darkMode();
     await go(p, "Planning", "exchange");
     await p
       .getByLabel("CSV import")
@@ -61,7 +72,7 @@ async function go(page, section, id) {
     await p
       .locator("tr")
       .filter({ hasText: "320-00310" })
-      .getByText("2026-12-14")
+      .getByText("2026-08-24")
       .waitFor();
     await p.screenshot({ path: "calendar.png" });
     await p
@@ -70,7 +81,7 @@ async function go(page, section, id) {
       .getByRole("link", { name: /Review/ })
       .click();
     await p.getByText("Projected inventory").waitFor();
-    await p.getByText("1,040 short").waitFor();
+    await p.getByText("1,580 short").waitFor();
     await p.screenshot({ path: "scenario.png" });
     await p.getByText("Create follow-up task").click();
     await p
@@ -106,7 +117,7 @@ async function go(page, section, id) {
       .getByText("Create ECR")
       .click();
     await p.waitForURL(/#change-ECR-\d+$/);
-    await p.locator(".who select").selectOption("u1");
+    await actAs("Priya");
     await p
       .locator("input[type=file]:not([aria-label^=Replace])")
       .first()
@@ -176,7 +187,7 @@ async function go(page, section, id) {
     };
     const a = await login("u1"),
       v = await login("u3", true);
-    await a.getByText("Planner overview").waitFor();
+    await a.locator("main h1", { hasText: "Home" }).waitFor();
     await go(a, "Operations", "portal");
     await a.getByText("+ New record").click();
     const f = a.locator("dialog");
@@ -185,7 +196,8 @@ async function go(page, section, id) {
     await f.getByLabel("Supplier").first().selectOption("s1");
     await a.getByText("Save record").click();
     await a.getByText("Confirm capacity", { exact: true }).first().waitFor();
-    await v.getByText("Run scenario").click();
+    await v.getByRole("tab", { name: "Planner board" }).click();
+    await v.getByText("Run a what-if").click();
     await v.getByText("Apply supply terms").click();
     await v.getByText(/held back so nothing gets overwritten/).waitFor();
     await v.getByRole("button", { name: "Load latest state" }).click();

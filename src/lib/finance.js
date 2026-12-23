@@ -5,6 +5,7 @@ import { changeById, rolledCost, dated } from "./rules.js";
 import { validDate } from "./exchange.js";
 import { assessSites, bySite } from "./plantplan.js";
 import { plantBuilds } from "./plants.js";
+import { beforeRelease } from "./plantview.js";
 
 const round = (n) => Math.round(n * 100) / 100;
 
@@ -58,8 +59,32 @@ export function costView(s, date) {
   };
 }
 
+const plusWeeks = (day, n) => new Date(Date.parse(day) + n * 604800000).toISOString().slice(0, 10);
+/**
+ * When a part the change uses more of must be on hand, and whether a new order can still make it.
+ * It is late when the plant is short of it and the last day to order has passed.
+ */
+function replacementNeed(now, was) {
+  if (!(now.gross > was.gross)) return null;
+  const before = new Map(was.timeline.map((d) => [d.date, d.need]));
+  const neededOn = now.timeline.find((d) => d.need > (before.get(d.date) || 0))?.date;
+  if (!neededOn) return null;
+  const caused = !!now.firstGap && now.net > was.net && !(was.firstGap && was.firstGap <= now.firstGap);
+  return {
+    neededOn,
+    units: Math.ceil(now.gross - was.gross),
+    short: Math.max(0, now.net),
+    shortOn: now.firstGap,
+    leadTimeWeeks: now.lead,
+    orderBy: now.orderBy,
+    arrives: now.lead > 0 ? plusWeeks(today(), now.lead) : today(),
+    late: caused && !!now.orderBy && now.orderBy < today(),
+  };
+}
+
 /** Dollar effect of releasing this ECO on the given cutover date. */
 export function assess(s, id, cutover) {
+  s = beforeRelease(s, id);
   const c = changeById(s, id);
   if (!c || c.type !== "ECO") return null;
   if (!cutover && bySite(s, c)) return assessSites(s, id);
@@ -69,12 +94,18 @@ export function assess(s, id, cutover) {
       ? c.effectiveDate
       : today();
   const scrapAll = /^scrap/i.test(c.disposition || "");
+  const replacements = [];
   const lines = impact(s, id, date).map((x) => {
     // Plant by plant: stock one plant strands is not used up by another plant's demand.
     const pairs = x.plants ? x.plants.map((p, i) => [p, x.old.plants[i]]) : [[x, x.old]];
     const added = (idle) => pairs.reduce((n, [now, was]) => n + Math.max(0, idle(now) - idle(was)), 0) * x.price;
     const stranded = added(idleOnHand);
     const committed = added(idleOnOrder);
+    if (!x.made)
+      for (const [now, was] of pairs) {
+        const r = replacementNeed(now, was);
+        if (r) replacements.push({ id: x.id, description: x.description, plant: now.plant || s.plantScope || "", ...r });
+      }
     return {
       id: x.id,
       description: x.description,
@@ -88,6 +119,11 @@ export function assess(s, id, cutover) {
       committed: round(committed),
       scrap: scrapAll ? round(stranded) : 0,
       scrapQty: x.scrapped || 0,
+      // units still to buy before rounding to the supplier's minimum, so plants can share one order
+      toBuy: x.made || x.blocked ? 0 : Math.max(0, x.net - x.onTheWay),
+      toBuyBefore: x.made || x.old.blocked ? 0 : Math.max(0, x.old.net - x.old.onTheWay),
+      moq: x.moq,
+      pack: x.pack,
       newBuy: round(Math.max(0, x.amount - x.old.amount)),
       avoided: round(Math.max(0, x.old.amount - x.amount)),
     };
@@ -121,6 +157,7 @@ export function assess(s, id, cutover) {
     date,
     disposition: c.disposition,
     lines,
+    replacements,
     totals: {
       stranded,
       committed,

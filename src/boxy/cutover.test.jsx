@@ -29,8 +29,10 @@ describe("Plant cutover practice change", () => {
     const by = Object.fromEntries(a.plants.map((x) => [x.plant, x]));
     expect(by.NORTH.cutover).toEqual({ date: "2027-06-01", basis: "ECO date" });
     expect(by.SOUTH.cutover).toEqual({ date: "2027-07-05", basis: "Plant date" });
-    expect(by.NORTH.totals).toMatchObject({ exposure: 0, newBuys: 2040, avoided: 1860 });
-    expect(by.SOUTH.totals).toMatchObject({ exposure: 620, newBuys: 1360, avoided: 620 });
+    // One company order: 400 new at $6.80 is $2,720, and the old part's order drops from 1,600 to 1,300.
+    // North uses 240 of the 400 new units and 240 of the 300 no longer bought; South has the rest.
+    expect(by.NORTH.totals).toMatchObject({ exposure: 0, newBuys: 1632, avoided: 1488 });
+    expect(by.SOUTH.totals).toMatchObject({ exposure: 620, newBuys: 1088, avoided: 372 });
     expect(finding(p.s, a.plants)).toBe("South plant switches 5 weeks after North plant");
     // the saved workspace is untouched
     expect(seed().changes.some((c) => c.title === "Swap the VRM controller on the H4 card")).toBe(false);
@@ -42,9 +44,10 @@ describe("Plant cutover practice change", () => {
     expect(h1()).toBe("South plant switches 5 weeks after North plant.");
     expect(document.querySelector("main").textContent).toContain("Practice data");
     const table = document.querySelector(".cx-money").textContent;
-    for (const v of [620, 2040, 1360, 1860]) expect(table).toContain(money(v));
+    for (const v of [620, 1632, 1088, 1488]) expect(table).toContain(money(v));
     expect(document.querySelectorAll(".cx-timeline .lane").length).toBe(2);
-    expect(document.querySelector(".cx-chips").textContent).toContain("320-00310");
+    expect([...document.querySelectorAll(".cx-chips")].at(-1).textContent).toContain("320-00310");
+    expect(document.querySelector("main").textContent).toContain("North plant needs it by Mar 29");
     // nothing reached the saved workspace
     const stored = JSON.parse(localStorage.getItem("boxy-pilot-1"));
     expect(stored.changes.length).toBe(seed().changes.length);

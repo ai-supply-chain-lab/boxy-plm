@@ -87,6 +87,20 @@ function buildsFrom(s, start) {
   });
 }
 
+/**
+ * Can the parts that take over be there in time for this cutover? Lists the ones that cannot, and the
+ * next start date after a planned build for which they can. That date asks more of the old part.
+ */
+function replacementCheck(plan, c, date) {
+  const lateOn = (day) => assess(plan, c.id, day).replacements.filter((x) => x.late);
+  const late = lateOn(date);
+  if (!late.length) return {};
+  const later = [...new Set(plantBuilds(plan).map((b) => shift(b.date, 1)))].filter((d) => d > date).sort();
+  // The day after the last build needs no new parts at all, so it is not an answer.
+  const inTime = later.slice(0, -1).find((d) => !lateOn(d).length) || "";
+  return { late, inTime };
+}
+
 // The effective date is inclusive. Never split a day's builds or spend the safety reserve.
 export function runout(s, c, start = today()) {
   if (
@@ -163,6 +177,7 @@ export function runout(s, c, start = today()) {
       .map((date) => ({ date, ...assess(plan, c.id, date).totals }));
     const best = options.reduce((a, b) => (b.exposure < a.exposure ? b : a));
     return {
+      ...replacementCheck(plan, c, best.date),
       id: retiring[0].id,
       date: best.date,
       left: null,
@@ -171,6 +186,7 @@ export function runout(s, c, start = today()) {
       options,
     };
   }
+  const check = replacementCheck(plan, c, first.date);
   const dates = [
     ...new Set(
       [
@@ -178,11 +194,13 @@ export function runout(s, c, start = today()) {
         first.date,
         shift(first.date, 1),
         c.effectiveDate,
-      ].filter((d) => d >= start),
+        check.inTime,
+      ].filter((d) => d && d >= start),
     ),
   ].sort();
   return {
     ...first,
+    ...check,
     options: dates.map((date) => ({
       date,
       ...assess(plan, c.id, date).totals,

@@ -48,10 +48,9 @@ const { chromium } = require("playwright"),
     await btn("Search workspace").click();
     await p.keyboard.press("Escape");
     await p.locator(".kit-search").waitFor({ state: "hidden" });
-    assert(
-      await btn("Search workspace").evaluate(
-        (el) => document.activeElement === el,
-      ),
+    // focus goes back to the button a moment after the dialog has gone
+    await p.waitForFunction(
+      () => document.activeElement?.getAttribute("aria-label") === "Search workspace",
     );
     await go("reports");
     await shot("reports");

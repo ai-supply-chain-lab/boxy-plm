@@ -366,6 +366,9 @@ function runoutTool(s, u, full, a) {
           ? "The next build needs more of this part than is free above its safety stock and service reserve."
           : "The build before this date uses the last free stock. Safety stock and service reserve are kept.",
       stockLeft: r.left,
+      // parts the new design needs that a new order can no longer deliver in time for the suggested date
+      lateReplacements: (r.late || []).map((x) => ({ part: x.id, ...(x.plant && { plant: x.plant }), neededOn: x.shortOn, orderBy: x.orderBy, leadTimeWeeks: x.leadTimeWeeks, arrivesIfOrderedToday: x.arrives })),
+      ...(r.late && { earliestDateReplacementsArrive: r.inTime || null }),
       options: (r.options || []).map((o) => ({ date: o.date, ...(!noCosts(s) && { exposure: o.exposure, newBuys: o.newBuys }) })),
     },
   };

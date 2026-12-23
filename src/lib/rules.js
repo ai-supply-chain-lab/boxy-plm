@@ -2,7 +2,7 @@ import { columns, schedule, openReceipts, validDate } from "./exchange.js";
 import { explode, scrapLeft, shiftDate } from "./mrp.js";
 import { packetExtras } from "./erpPacket.js";
 import { packetSites } from "./plants.js";
-import { companyBuilds, companyGaps, companyPosition, plannedByPlant } from "./plantview.js";
+import { companyBuilds, companyGaps, companyPosition, plannedByPlant, orderQty } from "./plantview.js";
 // Pure PLM rules: no React, no storage. Every function takes the state and returns data.
 
 export const LIFECYCLES = [
@@ -872,14 +872,12 @@ function planIndex(s) {
     "|" +
     s.items.length +
     "|" +
-    JSON.stringify(s.buildPlan || []) +
-    "|" +
-    s.items
-      .filter((i) => categoryOf(i.category).make && s.stock?.[i.id])
-      .map((i) => i.id + JSON.stringify(s.stock[i.id]))
-      .join();
+    JSON.stringify(s.buildPlan || []);
   const hit = planCache.get(s);
-  if (hit && hit.sign === sign) return hit;
+  // Only stock the plan read while it was worked out can change it. Checking that short list instead of
+  // every assembly in the library matters, because this runs once for each part asked for.
+  if (hit && hit.sign === sign && [...hit.read].every(([id, was]) => JSON.stringify(stockOf(s, id)) === was)) return hit;
+  const read = new Map();
   const day = todayIso();
   const items = new Map(s.items.map((i) => [i.id, i]));
   const make = (id) => {
@@ -911,6 +909,7 @@ function planIndex(s) {
     leadWeeks: (id, rev) => Number(rev?.leadTimeWeeks) || 0,
     stockOf: (id) => {
       const st = stockOf(s, id);
+      read.set(id, JSON.stringify(st));
       return {
         onHand: st.onHand || 0,
         safety: st.safety || 0,
@@ -933,6 +932,7 @@ function planIndex(s) {
     }
   const made = {
     sign,
+    read,
     demand,
     orders,
     gaps,
@@ -1008,8 +1008,7 @@ export function supplyPosition(s, itemId, extraDemand = []) {
   if (lost) demands.push({ need: lost, scrap: true, date: scrapDate });
   const projection = schedule(st, demands, lead);
   const { net } = projection;
-  const roundBuy = (n) =>
-    n > 0 ? Math.ceil(Math.max(n, moq) / pack) * pack : 0;
+  const roundBuy = (n) => orderQty(n, moq, pack);
   // Orders already placed from a purchase request are a decision made. If they land late the part
   // stays short and shows as an expedite, but the plan does not ask for the same units again.
   const ordered = (s.requisitions || [])

@@ -14,6 +14,9 @@ import { isLive, substitutions, withReceipts } from "./deviations.js";
 /** Whole units, without letting a rounding error in the last decimal add one more. */
 export const wholeUp = (n) => Math.ceil(n - 1e-6) + 0; // "+ 0" turns -0 into 0
 
+/** What a supplier would be asked for to cover a need: at least the minimum order, in whole packs. */
+export const orderQty = (n, moq = 1, pack = 1) => (n > 0 ? Math.ceil(Math.max(n, moq) / pack) * pack : 0);
+
 // Everything in the view except stock and purchase requests, which are read live.
 function frame(s, plantId) {
   const revisions = s.revisions.map((r) => {
@@ -176,7 +179,7 @@ export function companyPosition(s, itemId, extra, epoch) {
   const [one] = plants;
   const sum = (get) => plants.reduce((n, p) => n + (get(p) || 0), 0);
   const first = (key) => plants.map((p) => p[key]).filter(Boolean).sort()[0] || "";
-  const order = (n) => (n > 0 ? Math.ceil(Math.max(n, one.moq) / one.pack) * one.pack : 0);
+  const order = (n) => orderQty(n, one.moq, one.pack);
   const blocked = plants.map((p) => p.blocked).find(Boolean) || "";
   const wanted = order(sum((p) => Math.max(0, p.net - p.onTheWay)));
   // One new order serves every plant, so only what it cannot cover has to be pulled forward.
@@ -227,6 +230,29 @@ export function likeForLike(s, ecoId) {
     }
   }
   return add.length ? { ...s, mboms: [...s.mboms, ...add] } : s;
+}
+
+/**
+ * A released change as it stood just before release, so its effect can still be worked out afterwards.
+ * Without this the "before" and the "after" are the same design and every figure is zero.
+ */
+export function beforeRelease(s, ecoId) {
+  const c = changeById(s, ecoId);
+  if (c?.type !== "ECO" || c.status !== "Released") return s;
+  const previous = new Set();
+  const revisions = s.revisions.map((r) => {
+    if (r.ecoId !== ecoId || !["Released", "Superseded"].includes(r.status)) return r;
+    // Only the newest release hands its place back. An older one was already replaced by a later change.
+    if (r.status === "Released") previous.add(r.itemId + "|" + c.affected.find((a) => a.itemId === r.itemId)?.fromRev);
+    return { ...r, status: "Pending", effective: undefined, releasedAt: null };
+  });
+  return {
+    ...s,
+    revisions: revisions.map((r) =>
+      r.status === "Superseded" && previous.has(r.itemId + "|" + r.rev) ? { ...r, status: "Released" } : r,
+    ),
+    changes: s.changes.map((x) => (x.id === ecoId ? { ...x, status: "Approved" } : x)),
+  };
 }
 
 /** Where a company shortage sits, for example [{ plant: "NORTH", net: 1520 }]. Empty when one plant is planned. */

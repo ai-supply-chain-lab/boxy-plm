@@ -1503,11 +1503,26 @@ function Cutover({ c, edit, save }) {
                   r.left +
                   " free before the next build, too few to cover it."
                 : "is down to its safety stock and service reserve after the preceding build."}{" "}
-            Suggested cutover <strong>{r.date}</strong>.
+            {r.late ? "Stock points to a cutover on" : "Suggested cutover"} <strong>{r.date}</strong>.
           </p>
+          {r.late && (
+            <div className="note bad" role="status">
+              <b>The new parts cannot be there in time for {r.date}.</b>
+              <ul>
+                {r.late.map((x) => (
+                  <li key={x.id + x.plant}>
+                    <ItemLink id={x.id} />{x.plant && " at " + plantName(s, x.plant)} is needed on hand by {x.shortOn}. It takes{" "}
+                    {x.leadTimeWeeks} weeks, so the last day to order was {x.orderBy}. Ordered today, it arrives {x.arrives}.
+                  </li>
+                ))}
+              </ul>
+              {r.inTime
+                ? `From ${r.inTime} they can be there in time, but more builds then use the old part. Check that it can still be bought.`
+                : "No later start date inside the build plan solves this. Rush the order or move the build."}
+            </div>
+          )}
           <small>
-            Uses future builds and dated receipts. Check replacement lead times
-            and undated orders before applying.
+            Uses future builds and dated receipts. Check undated orders before applying.
           </small>
           {can(s, user, "costs") && (
             <div tabIndex={0} role="group" aria-label="Scrollable table" className="gridscroll">
@@ -1526,6 +1541,7 @@ function Cutover({ c, edit, save }) {
                       <td>
                         {x.date === r.date ? <b>{x.date}</b> : x.date}
                         {x.date === c.effectiveDate ? " · current" : ""}
+                        {x.date === r.inTime ? " · new parts arrive in time" : ""}
                       </td>
                       <td>{money(x.stranded)}</td>
                       <td>{money(x.exposure)}</td>
@@ -1545,6 +1561,11 @@ function Cutover({ c, edit, save }) {
               {c.effectiveDate === r.date
                 ? "Suggested date applied"
                 : "Use " + r.date}
+            </Button>
+          )}
+          {edit && r.inTime && c.effectiveDate !== r.inTime && (
+            <Button variant="outline" size="sm" className="ghost small" onClick={() => save({ effectiveDate: r.inTime })}>
+              Use {r.inTime}
             </Button>
           )}
         </>

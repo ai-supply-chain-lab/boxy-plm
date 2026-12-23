@@ -15,15 +15,28 @@ const { chromium } = require("playwright"),
       if (/^https?:/.test(r.url())) errors.push(r.url());
     });
     const url = pathToFileURL(process.cwd() + "/dist/index.html").href;
+    // People, theme and row height live in the account menu at the top right.
+    const accountMenu = async () => {
+      await p.getByRole("button", { name: /account and settings/i }).click();
+      return p.getByRole("menu");
+    };
+    const actAs = async (name) =>
+      (await accountMenu()).getByRole("menuitemradio", { name }).click();
+    const actingAs = async (name) => {
+      const menu = await accountMenu();
+      const on = await menu.getByRole("menuitemradio", { name }).getAttribute("aria-checked");
+      await p.keyboard.press("Escape");
+      return on === "true";
+    };
     await p.goto(url + "#desk");
-    await p.locator(".who select").selectOption("u1");
+    await actAs("Priya");
     await p.getByText("Open manufacturing demo", { exact: true }).click();
     await p.locator(".factoryRoutes").waitFor();
-    assert.equal(await p.locator(".who select").inputValue(), "u3");
-    await p.locator(".who select").selectOption("u5");
+    assert(await actingAs("Marco"));
+    await actAs("Sam");
     await p.reload();
     await p.locator(".factoryRoutes").waitFor();
-    assert.equal(await p.locator(".who select").inputValue(), "u5");
+    assert(await actingAs("Sam"));
     const go = async (key) => {
       await p.evaluate((key) => (location.hash = key), key);
       await p.waitForTimeout(550);
@@ -66,7 +79,7 @@ const { chromium } = require("playwright"),
     }
     await p.getByText("Return to starter workspace").click();
     await p.getByText("Open manufacturing demo", { exact: true }).waitFor();
-    assert.equal(await p.locator(".who select").inputValue(), "u1");
+    assert(await actingAs("Priya"));
     assert.deepEqual(errors, []);
     console.log(
       "PASS manufacturing persistence, isolated starter, role switch, purchasing drilldown, laptop and phone",

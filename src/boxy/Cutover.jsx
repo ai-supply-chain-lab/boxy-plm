@@ -265,6 +265,10 @@ export function CutoverPage({ arg }) {
   const cash = (n) => (s.hidden?.costs === "none" ? "Hidden" : money(n));
   const leftovers = a.lines.filter((x) => x.stranded > 0).sort((x, y) => y.stranded - x.stranded);
   const phased = new Set(plants.map((p) => p.cutover.date)).size > 1;
+  const late = a.replacements.filter((x) => x.late);
+  // The parts the change uses more of, by the first day a plant must have them on hand.
+  const firstNeed = (p) => p.replacements.slice().sort((x, y) => x.neededOn.localeCompare(y.neededOn))[0];
+  const signed = c.status === "Released" && !Object.keys(trial).length ? c.finance : null;
   const shortCount = (p) => plantPlan(s, p).short.length;
   return (
     <div className="bx cx">
@@ -333,12 +337,37 @@ export function CutoverPage({ arg }) {
               <caption className="sr-only">Cost by plant</caption>
               <thead><tr><th scope="col">Measure</th>{plants.map((p) => <th scope="col" key={p.plant}>{plantName(s, p.plant)}</th>)}</tr></thead>
               <tbody>
+                <tr>
+                  <th scope="row">New parts needed on hand</th>
+                  {plants.map((p) => {
+                    const x = firstNeed(p);
+                    return <td key={p.plant} className={p.replacements.some((r) => r.late) ? "low" : ""}>{x ? shortDate(x.neededOn) : "None"}</td>;
+                  })}
+                </tr>
                 <tr><th scope="row">Leftover stock at risk</th>{plants.map((p) => <td key={p.plant} className={p.totals.exposure > 0 ? "low" : ""}>{cash(p.totals.exposure)}</td>)}</tr>
                 <tr><th scope="row">New buys</th>{plants.map((p) => <td key={p.plant}>{cash(p.totals.newBuys)}</td>)}</tr>
                 <tr><th scope="row">Buys avoided</th>{plants.map((p) => <td key={p.plant} className="good">{cash(p.totals.avoided)}</td>)}</tr>
               </tbody>
             </table>
           </div>
+          {signed && (
+            <p className="bx-note">
+              Worked out from today's stock and build plan. Supply Chain signed for {cash(signed.totals.exposure)} at risk and {cash(signed.totals.newBuys)} of new buys on {shortDate(signed.at.slice(0, 10))}.
+            </p>
+          )}
+          {late.length > 0 && (
+            <>
+              <h3>New parts that cannot be there in time</h3>
+              <ul className="cx-chips">
+                {late.map((x) => (
+                  <li key={x.plant + x.id}>
+                    <a className="mono" href={"#item-" + x.id}>{x.id}</a>
+                    <span>{plantName(s, x.plant)} needs it by {shortDate(x.shortOn)}. The last day to order was {shortDate(x.orderBy)}. Ordered today, it arrives {shortDate(x.arrives)}.</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
           {leftovers.length > 0 ? (
             <>
               <h3>Left over when each plant switches</h3>

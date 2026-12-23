@@ -14,8 +14,15 @@ const { chromium } = require("playwright"),
       await p.goto("file://" + process.cwd() + "/dist/index.html#" + hash);
       await p.waitForTimeout(160);
     };
+    // People, theme and row height live in the account menu at the top right.
+    const accountMenu = async () => {
+      await p.getByRole("button", { name: /account and settings/i }).click();
+      return p.getByRole("menu");
+    };
+    const actAs = async (name) =>
+      (await accountMenu()).getByRole("menuitemradio", { name }).click();
     await goto("controls");
-    await p.locator(".who select").selectOption("u5");
+    await actAs("Sam");
     await p.getByText("Add approval rule", { exact: true }).click();
     await p.locator(".flowform [name=signer]").first().selectOption("u4");
     await p.getByText("Save approval rule", { exact: true }).click();
