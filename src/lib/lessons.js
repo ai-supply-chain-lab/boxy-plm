@@ -1,4 +1,5 @@
 import { financeState } from "./finance.js";
+import { plantName } from "./plants.js";
 // The learning path. Answers are computed from the live data, so they stay right after changes are released.
 import {
   flatBom,
@@ -106,6 +107,10 @@ export function buildLessons(s) {
 
   // lesson 5
   const pos = supplyPosition(s, "320-00310");
+  const sites = (pos.plants || []).map(
+    (p) =>
+      `${plantName(s, p.plant)}: needs ${p.gross.toLocaleString()}, holds ${p.onHand.toLocaleString()}${p.onOrder ? ` plus ${p.onOrder.toLocaleString()} on order` : ""}, short ${p.net.toLocaleString()}.`,
+  );
   const ltb = lastTimeBuy(s, "320-00310");
   const perWs = qtyIn(s, "100-00011", "320-00310");
   const gapEcr = s.changes.find(
@@ -418,9 +423,11 @@ export function buildLessons(s) {
           },
           prompt: `Last-time buy for 320-00310${ltb ? `, closing ${shortDate(ltb.date + "T12:00:00")}` : ""}. Work it out yourself first: add up the need by product, take off stock, round up to the MOQ. How many do you order?`,
           answer: pos.buy,
-          right: `Need ${pos.gross.toLocaleString()}, hold ${pos.onHand.toLocaleString()}${pos.onOrder ? ` plus ${pos.onOrder.toLocaleString()} on order` : ""}, short ${pos.net.toLocaleString()}, rounded up to lots of ${pos.moq.toLocaleString()}. Miss the deadline and there is no second chance.`,
-          hint: "Gross requirement minus on hand minus on order, then round up to the order multiple. The Supply plan tab shows each number.",
-          worked: `${pos.byProduct.map((r) => `${r.builds} x ${r.per}`).join(" + ") || "0"} = ${pos.gross.toLocaleString()}. Less ${pos.onHand.toLocaleString()} on hand${pos.onOrder ? ` and ${pos.onOrder.toLocaleString()} on order` : ""} = ${pos.net.toLocaleString()}. Rounded up to the next ${pos.moq.toLocaleString()} = ${pos.buy.toLocaleString()}.`,
+          right: `${pos.plants ? sites.join(" ") + " Together" : `Need ${pos.gross.toLocaleString()}, hold ${pos.onHand.toLocaleString()}${pos.onOrder ? ` plus ${pos.onOrder.toLocaleString()} on order` : ""},`} short ${pos.net.toLocaleString()}, rounded up to lots of ${pos.moq.toLocaleString()}. Miss the deadline and there is no second chance.`,
+          hint: pos.plants
+            ? "Work out each plant by itself: need minus on hand minus on order. Add the shortages, then round up to the order multiple. The Supply plan tab shows each number."
+            : "Gross requirement minus on hand minus on order, then round up to the order multiple. The Supply plan tab shows each number.",
+          worked: pos.plants ? `${sites.join(" ")} Together ${pos.net.toLocaleString()}. Rounded up to the next ${pos.moq.toLocaleString()} = ${pos.buy.toLocaleString()}.` : `${pos.byProduct.map((r) => `${r.builds} x ${r.per}`).join(" + ") || "0"} = ${pos.gross.toLocaleString()}. Less ${pos.onHand.toLocaleString()} on hand${pos.onOrder ? ` and ${pos.onOrder.toLocaleString()} on order` : ""} = ${pos.net.toLocaleString()}. Rounded up to the next ${pos.moq.toLocaleString()} = ${pos.buy.toLocaleString()}.`,
         },
         {
           id: "l5c",

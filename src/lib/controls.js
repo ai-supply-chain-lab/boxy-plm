@@ -11,6 +11,7 @@ import {
   sourcingFlags,
   rolledCost,
 } from "./rules.js";
+import { likeForLike } from "./plantview.js";
 export const today = () => new Date().toLocaleDateString("sv-SE");
 export const types = ["Requirement", "Training", "FMEA", "Milestone", "Review"];
 export function status(row, day = today()) {
@@ -283,7 +284,7 @@ export function assemblies(s) {
         price,
         buy: 0,
         amount: 0,
-        excess: Math.max(0, x.balance - x.reserve) * price,
+        excess: x.excess * price,
         risk: "",
       };
     });
@@ -294,6 +295,7 @@ export function inventory(s, scale = 100, blocked = "", delay = 0) {
     buildPlan: s.buildPlan.map((b) => ({
       ...b,
       qty: Math.ceil((b.qty * scale) / 100),
+      ...(b.sites && { sites: b.sites.map((x) => ({ ...x, qty: Math.floor((x.qty * scale) / 100) })) }),
     })),
   };
   return s.items
@@ -310,7 +312,7 @@ export function inventory(s, scale = 100, blocked = "", delay = 0) {
               requisitions: (plan.requisitions || []).filter((r) => r.item !== id),
               stock: {
                 ...plan.stock,
-                [id]: { ...st, onOrder: 0, deliveries: [] },
+                [id]: { ...st, onOrder: 0, deliveries: [] }, // an empty list, so no plant keeps a share of it
               },
             },
             id,
@@ -331,7 +333,7 @@ export function inventory(s, scale = 100, blocked = "", delay = 0) {
         hit,
         price,
         amount: x.buy * price,
-        excess: Math.max(0, x.balance - x.reserve) * price,
+        excess: x.excess * price,
         deadline: [cutoff, lastTimeBuy(s, id)?.date].filter(Boolean).sort()[0],
         risk: sourcingFlags(s, id)
           .map((a) => a.text)
@@ -339,8 +341,13 @@ export function inventory(s, scale = 100, blocked = "", delay = 0) {
       };
     });
 }
+/**
+ * What an ECO does to every part if the whole company switches on one date. Plant dates on the ECO are
+ * set aside here. assessSites() in plantplan.js is the plant by plant answer.
+ */
 export function impact(s, id, cutover) {
   if (!validDate(cutover)) return [];
+  s = likeForLike(s, id);
   const next = {
     ...s,
     revisions: s.revisions.map((r) =>
@@ -350,7 +357,7 @@ export function impact(s, id, cutover) {
     ),
     // the plan reads the disposition from released changes, so show it this one as released
     changes: s.changes.map((c) =>
-      c.id === id ? { ...c, status: "Released", effectiveDate: cutover, simulated: true } : c,
+      c.id === id ? { ...c, status: "Released", effectiveDate: cutover, simulated: true, sites: undefined } : c,
     ),
   };
   const orig = new Map([...inventory(s), ...assemblies(s)].map((r) => [r.id, r]));

@@ -23,7 +23,8 @@ import {
   shortDate,
   byBuild,
 } from "../lib/rules.js";
-import { PlanGaps, ChaseList } from "../components/SupplyNotes.jsx";
+import { PlanGaps, ChaseList, shortAtText } from "../components/SupplyNotes.jsx";
+import { mainPlant, multiPlant, plantBuilds, plantName, splitProblems } from "../lib/plants.js";
 
 const n = (v) => v.toLocaleString();
 const columns = [
@@ -52,6 +53,17 @@ const columns = [
   },
 ];
 
+/** With more than one plant, say where each shortage sits, next to the total. */
+const columnsFor = (s) =>
+  multiPlant(s)
+    ? columns.toSpliced(columns.findIndex((c) => c.id === "net") + 1, 0, {
+        id: "where", header: "Short at", size: 235,
+        accessorFn: (x) => shortAtText(s, x.p),
+        // break the line between plants, never inside one
+        cell: ({ getValue }) => getValue().split(" \u00b7 ").map((t, i) => <span key={t}>{i > 0 && " \u00b7 "}<span className="nowrap">{t}</span></span>),
+      })
+    : columns;
+
 const today = () => new Date().toLocaleDateString("sv-SE");
 const plural = (n, one, many) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
 const colDate = (iso) =>
@@ -70,11 +82,17 @@ function supplyFinding(rows, now = today()) {
   return `${lead} ${late.length} ${late.length === 1 ? "is" : "are"} already past ${late.length === 1 ? "its" : "their"} order date.`;
 }
 
-/** Projected stock after each build date, per part: the time-phased view of the plan. */
-function CoverageGrid({ s, rows }) {
+/** Projected stock after each build date, per part and plant: the time-phased view of the plan. */
+function CoverageGrid({ s, rows: parts, onlyShort }) {
   const now = today();
-  const dates = [...new Set((s.buildPlan || []).map((b) => b.date))].sort();
-  const builds = (d) => s.buildPlan.filter((b) => b.date === d);
+  const many = multiPlant(s);
+  // One row per plant, because a balance added up over plants can look covered while one of them is short.
+  const rows = many
+    ? parts.flatMap((x) => x.p.plants.filter((p) => (onlyShort ? p.net > 0 : p.gross || p.onHand || p.onOrder)).map((p) => ({ ...x, p, plant: p.plant })))
+    : parts;
+  const plan = plantBuilds(s);
+  const dates = [...new Set(plan.map((b) => b.date))].sort();
+  const builds = (d) => plan.filter((b) => b.date === d);
   const data = rows.map((x) => {
     // columns are finished builds; the part itself is needed earlier, while assemblies are built
     const groups = byBuild(x.p);
@@ -85,8 +103,8 @@ function CoverageGrid({ s, rows }) {
       const isShort = !!g?.need && g.short;
       return {
         d,
-        need: g?.need || 0,
-        balance: last,
+        need: Math.ceil((g?.need || 0) - 1e-6), // a scrap allowance can give part of a unit
+        balance: Math.floor(last + 1e-6),
         isShort,
         isLate: isShort && !!g.orderBy && g.orderBy < now,
         orderBy: g?.orderBy || "",
@@ -101,7 +119,7 @@ function CoverageGrid({ s, rows }) {
       <span className="sp-colhead">
         <b>{colDate(d)}</b>
         <span>
-          {builds(d).map((b) => `${b.itemId} × ${b.qty.toLocaleString()}`).join(", ")}
+          {builds(d).map((b) => `${b.itemId} × ${b.qty.toLocaleString()}${many && b.plant !== mainPlant(s).id ? " at " + plantName(s, b.plant) : ""}`).join(", ")}
         </span>
       </span>
     ),
@@ -131,6 +149,7 @@ function CoverageGrid({ s, rows }) {
   });
   const gridColumns = [
     { id: "part", header: "Part number", size: 128, meta: { sticky: true }, accessorFn: (x) => x.i.number, cell: ({ row }) => <ItemLink id={row.original.i.id} /> },
+    ...(many ? [{ id: "plant", header: "Plant", size: 118, accessorFn: (x) => plantName(s, x.plant) }] : []),
     { id: "start", header: () => <Term k="On hand">On hand</Term>, size: 96, meta: { num: true }, accessorFn: (x) => x.p.onHand, cell: ({ getValue }) => <span className="sp-cell sp-idle">{n(getValue())}</span> },
     ...dates.map(cellColumn),
   ];
@@ -139,7 +158,7 @@ function CoverageGrid({ s, rows }) {
     <section className="sp-grid" aria-labelledby="sp-grid-title">
       <div className="sp-grid-head">
         <h2 id="sp-grid-title">
-          Coverage by build <span className="h-sub">projected stock once each build has its parts, confirmed receipts included</span>
+          Coverage by build <span className="h-sub">projected stock once each build has its parts, confirmed receipts included{many ? ", one row per plant" : ""}</span>
         </h2>
         <ul className="sp-legend" aria-label="Legend">
           <li><i className="sp-sw sp-covered" aria-hidden="true" />Covered</li>
@@ -152,7 +171,7 @@ function CoverageGrid({ s, rows }) {
         label="Coverage by build"
         viewKey="supply-grid"
         data={data}
-        getRowId={(x) => x.i.id}
+        getRowId={(x) => x.i.id + (x.plant || "")}
         columns={gridColumns}
         empty="Nothing to show. Pick All bought parts to see covered parts too."
       />
@@ -236,6 +255,7 @@ export default function SupplyPlan() {
       "On order",
       "Not confirmed",
       "Net shortage",
+      ...(multiPlant(s) ? ["Short at"] : []),
       "MOQ",
       "Suggested buy",
       "Lead time (weeks)",
@@ -249,12 +269,15 @@ export default function SupplyPlan() {
       p.onOrder,
       p.unconfirmed,
       p.net,
+      ...(multiPlant(s) ? [shortAtText(s, p)] : []),
       p.moq,
       p.buy,
       p.lead,
       ltb?.date || "",
     ]),
   ];
+
+  const partColumns = useMemo(() => columnsFor(s), [s]);
 
   return (
     <>
@@ -322,6 +345,13 @@ export default function SupplyPlan() {
           is listed under Orders to confirm. A change order that is not released yet
           does not move these numbers.
         </p>
+        {multiPlant(s) && (
+          <p>
+            <b>More than one plant.</b> Each plant is planned with its own stock, BOM and start dates, and this page adds
+            them up. Stock at one plant does not hide a shortage at another. One order can serve several plants, so the
+            minimum and pack are applied once, to the total. See <a href="#plants">Plants</a> for each plant by itself.
+          </p>
+        )}
       </PageIntro>
 
       <section className="sp-section" aria-labelledby="sp-plan-title">
@@ -352,7 +382,8 @@ export default function SupplyPlan() {
         />
       </div>
       <PlanGaps s={s} />
-      <CoverageGrid s={s} rows={shown} />
+      {splitProblems(s).map((w) => <p className="note bad" key={w.text} role="status">{w.text} This plan counts the company total only. Fix the share on <a href="#plants">Plants</a>.</p>)}
+      <CoverageGrid s={s} rows={shown} onlyShort={show === "short"} />
       <section className="sp-section" aria-labelledby="sp-parts-title">
         <h2 id="sp-parts-title">
           What to buy <span className="h-sub">net shortage against the whole plan, rounded to MOQ and pack</span>
@@ -362,7 +393,7 @@ export default function SupplyPlan() {
           label="Bought parts and shortages"
           data={shown}
           getRowId={(x) => x.i.id}
-          columns={columns}
+          columns={partColumns}
           empty="Nothing is short. Every bought part is covered by stock and open orders."
         />
       </section>

@@ -3,6 +3,7 @@
 // could be bypassed.
 import { describe, it, expect, vi, beforeAll, afterAll } from "vitest";
 import { buildSeed } from "../data/seed.js";
+import { onePlant } from "./onePlant.fixture.js";
 import { apply } from "./actions.js";
 import { assess, financeState } from "./finance.js";
 import { horizon } from "./horizon.js";
@@ -282,7 +283,7 @@ describe("high severity", () => {
 
   it("7. counts an ordered purchase request as supply until the ERP reports it", () => {
     const id = "320-00310";
-    let s = buildSeed();
+    let s = onePlant(buildSeed());
     expect(supplyPosition(s, id).buy).toBe(1600);
     s = go(s, PLANNER, "operation", { kind: "requisition", fields: { item: id, qty: 1600, reason: "Shortage" } }).state;
     const pr = s.requisitions[0].id;

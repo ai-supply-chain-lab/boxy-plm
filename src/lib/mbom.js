@@ -28,6 +28,37 @@ export function mbomFor(s, itemId, plantId, revId) {
   return best;
 }
 
+/**
+ * The lines a plant BOM starts with for a new engineering revision: the plant's own choices from its
+ * last BOM, then whatever engineering changed. A part that is new to the BOM gets engineering's quantity.
+ */
+export function carryForward(last, eng, prefix) {
+  const before = new Map(last ? JSON.parse(last.stamp) : []);
+  const mine = new Map((last?.lines || []).map((l) => [l.childItemId, l]));
+  const lines = [],
+    reasons = {};
+  const keep = (part) => {
+    if (last?.reasons?.[part]) reasons[part] = last.reasons[part];
+  };
+  const push = (childItemId, qty, from = {}) =>
+    lines.push({ id: prefix + (lines.length + 1), childItemId, qty, refDes: from.refDes || "", step: from.step || "", scrapPct: from.scrapPct || 0 });
+  for (const l of eng) {
+    const own = mine.get(l.childItemId);
+    if (own) {
+      const custom = own.qty !== before.get(l.childItemId) && before.get(l.childItemId) === l.qty;
+      push(l.childItemId, custom ? own.qty : l.qty, { ...own, refDes: l.refDes });
+      if (custom) keep(l.childItemId);
+    } else if (last && before.has(l.childItemId) && l.qty > 0) keep(l.childItemId); // left out before, still left out
+    else if (l.qty > 0) push(l.childItemId, l.qty, { refDes: l.refDes });
+  }
+  for (const l of last?.lines || [])
+    if (!before.has(l.childItemId) && !eng.some((e) => e.childItemId === l.childItemId)) {
+      push(l.childItemId, l.qty, l);
+      keep(l.childItemId);
+    }
+  return { lines, reasons };
+}
+
 /** Draft, Released, Replaced or Out of date, with one plain sentence on what it means. */
 export function mbomState(s, m) {
   const rev = revById(s, m.revId);

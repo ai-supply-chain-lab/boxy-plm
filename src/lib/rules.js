@@ -2,6 +2,7 @@ import { columns, schedule, openReceipts, validDate } from "./exchange.js";
 import { explode, scrapLeft, shiftDate } from "./mrp.js";
 import { packetExtras } from "./erpPacket.js";
 import { packetSites } from "./plants.js";
+import { companyBuilds, companyGaps, companyPosition, plannedByPlant } from "./plantview.js";
 // Pure PLM rules: no React, no storage. Every function takes the state and returns data.
 
 export const LIFECYCLES = [
@@ -945,16 +946,20 @@ function planIndex(s) {
 
 /** Assemblies the plan could not look inside, so demand for their parts is missing. */
 export const planGaps = (s) =>
-  planIndex(s).gaps.map((g) => ({
-    itemId: g.itemId,
-    product: g.build.itemId,
-    date: g.build.date,
-    reason: g.reason,
-  }));
+  plannedByPlant(s)
+    ? companyGaps(s, epoch)
+    : planIndex(s).gaps.map((g) => ({
+        itemId: g.itemId,
+        product: g.build.itemId,
+        date: g.build.date,
+        reason: g.reason,
+      }));
 
 /** Planned builds of one made item: what is needed, what stock covers, what to start and when. */
 export const plannedBuilds = (s, itemId) =>
-  (planIndex(s).orders.get(itemId) || []).map(({ build, ...o }) => ({ ...o, product: build.itemId, buildDate: build.date }));
+  plannedByPlant(s)
+    ? companyBuilds(s, itemId, epoch)
+    : (planIndex(s).orders.get(itemId) || []).map(({ build, ...o }) => ({ ...o, product: build.itemId, buildDate: build.date }));
 
 /**
  * Demand, stock and the buy that covers the gap for one part.
@@ -962,8 +967,12 @@ export const plannedBuilds = (s, itemId) =>
  * Each byProduct row is one build. "date" is when the part must be on hand, which is before the
  * finished build date by the build time of every level above it. "need" is what is left to make
  * after subassembly stock is used, so it can be lower than builds x per.
+ *
+ * With more than one plant the answer is the sum of the plants, with each plant's own position in
+ * `plants`. See companyPosition() in plantview.js.
  */
 export function supplyPosition(s, itemId, extraDemand = []) {
+  if (plannedByPlant(s)) return companyPosition(s, itemId, extraDemand, epoch);
   const plan = planIndex(s);
   const byProduct = (plan.demand.get(itemId) || [])
     .map((r) => ({
@@ -1051,12 +1060,14 @@ export function supplyPosition(s, itemId, extraDemand = []) {
     scrapDate,
     onTheWay,
     surplus: Math.max(0, projection.balance - projection.service),
+    excess: Math.max(0, projection.balance - projection.reserve),
   };
 }
 
 /**
  * A position grouped by finished build date: what the builds of that day need, the first day the
  * part must be on hand, the balance once that need is met, and the last day to order for it.
+ * With several plants, ask for one plant at a time: byBuild(p.plants[0]).
  */
 export function byBuild(p) {
   const days = new Map();

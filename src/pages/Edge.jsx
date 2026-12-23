@@ -7,6 +7,8 @@ import { useMemo, useState, useEffect, isValidElement } from "react";
 import { useStore } from "../lib/store.jsx";
 import { PageIntro, Term } from "../components/ui.jsx";
 import { DataTable } from "../components/DataTable.jsx";
+import { shortAtText } from "../components/SupplyNotes.jsx";
+import { mainPlant, multiPlant, plantName, plantsOf } from "../lib/plants.js";
 import { PartsData, Materials } from "./PartsData.jsx";
 import { ImportParts } from "./ImportParts.jsx";
 import { CadImport } from "./CadImport.jsx";
@@ -1194,8 +1196,8 @@ function Due() {
         <h2>Purchase requests</h2>
         <p className="muted">Raised automatically when a last-time-buy decision is recorded, or by hand below. Export the open ones for the buyer.</p>
         <Grid
-          heads={["Request", "Part", "Quantity", "Estimated cost", "Supplier", "Need by", "Why", "Status", ""]}
-          rows={prs.map((r) => [r.id, <Part id={r.item} />, r.qty, { money: r.amount }, r.supplier, r.needBy || "Not set", r.reason, <Tag tone={r.status === "Open" ? "warn" : r.status === "Ordered" ? "ok" : "neutral"}>{r.status}{r.po ? " · " + r.po : ""}{r.arrival && !r.confirmedAt ? " · due " + r.arrival : ""}</Tag>,
+          heads={["Request", "Part", ...(multiPlant(s) ? ["Plant"] : []), "Quantity", "Estimated cost", "Supplier", "Need by", "Why", "Status", ""]}
+          rows={prs.map((r) => [r.id, <Part id={r.item} />, ...(multiPlant(s) ? [plantName(s, r.plant || mainPlant(s).id)] : []), r.qty, { money: r.amount }, r.supplier, r.needBy || "Not set", r.reason, <Tag tone={r.status === "Open" ? "warn" : r.status === "Ordered" ? "ok" : "neutral"}>{r.status}{r.po ? " · " + r.po : ""}{r.arrival && !r.confirmedAt ? " · due " + r.arrival : ""}</Tag>,
             r.status === "Open" && planner ? (
               <form className="inline" onSubmit={(e) => { e.preventDefault(); run("operation", { kind: "requisition", id: r.id, fields: { status: "Ordered", ...Object.fromEntries(new FormData(e.currentTarget)) } }, r.id + " marked as ordered."); }}>
                 <Input name="po" aria-label={"Purchase order number for " + r.id} placeholder="PO number" style={{ width: 110 }} />
@@ -1212,8 +1214,9 @@ function Due() {
         {prs.length > 0 && <Csv name="purchase-requests" label="↓ Export for the buyer" rows={[["Request", "Part", "Quantity", "Unit price", "Amount", "Supplier", "Need by", "Reason", "Status", "PO"], ...prs.map((r) => [r.id, r.item, r.qty, r.price, r.amount, r.supplier, r.needBy, r.reason, r.status, r.po || ""])]} />}
         {planner && (
           <form className="labform" onSubmit={(e) => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.currentTarget)); if (run("operation", { kind: "requisition", fields: { ...f, qty: Number(f.qty) } }, "Purchase request raised.") !== undefined) e.currentTarget.reset(); }}>
-            <label>Part<select name="item">{ids.map((id) => { const p = supplyPosition(s, id); return <option key={id} value={id}>{id} · {currentRev(s, id)?.description}{p.buy ? " · suggested " + p.buy : ""}</option>; })}</select></label>
+            <label>Part<select name="item">{ids.map((id) => { const p = supplyPosition(s, id); return <option key={id} value={id}>{id} · {currentRev(s, id)?.description}{p.buy ? " · suggested " + p.buy : ""}{shortAtText(s, p) && " (short at " + shortAtText(s, p) + ")"}</option>; })}</select></label>
             <label>Quantity<Input name="qty" type="number" min="1" required /></label>
+            {multiPlant(s) && <label>For plant<select name="plant">{plantsOf(s).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
             <label>Need by<Input name="needBy" type="date" /></label>
             <label>Why<select name="reason"><option>Shortage</option><option>Last-time buy</option><option>Safety stock</option></select></label>
             <Button>Raise purchase request</Button>

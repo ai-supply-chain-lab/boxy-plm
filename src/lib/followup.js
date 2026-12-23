@@ -15,6 +15,7 @@ import {
 } from "./rules.js";
 import { financeState } from "./finance.js";
 import { validDate } from "./exchange.js";
+import { multiPlant, plantById } from "./plants.js";
 import { today, status as controlStatus } from "./controls.js";
 
 const planner = (u) => u?.role === "Admin" || u?.approvalRole === "Supply Chain";
@@ -107,14 +108,15 @@ export function carry(s, c) {
 export const PR_STATES = ["Open", "Ordered", "Cancelled"];
 
 /** Create or refresh the open purchase request for a part and reason. */
-export function raiseRequisition(s, u, { item, qty, reason, needBy = "", note = "" }) {
+export function raiseRequisition(s, u, { item, qty, reason, needBy = "", note = "", plant = "" }) {
   const p = supplyPosition(s, item);
+  const orderBy = (plant && p.plants?.find((x) => x.plant === plant)?.orderBy) || p.orderBy;
   const price = p.offer?.unitPrice ?? currentRev(s, item)?.cost ?? 0;
   s.requisitions ??= [];
   s.seq.pr ??= 1;
-  let row = s.requisitions.find((r) => r.item === item && r.reason === reason && r.status === "Open");
+  let row = s.requisitions.find((r) => r.item === item && r.reason === reason && r.status === "Open" && (r.plant || "") === plant);
   if (!row) {
-    row = { id: "PR-" + String(s.seq.pr++).padStart(4, "0"), item, reason, status: "Open", raisedBy: u.name, raisedAt: new Date().toISOString() };
+    row = { id: "PR-" + String(s.seq.pr++).padStart(4, "0"), item, reason, status: "Open", raisedBy: u.name, raisedAt: new Date().toISOString(), ...(plant && { plant }) };
     s.requisitions.unshift(row);
   }
   Object.assign(row, {
@@ -122,7 +124,7 @@ export function raiseRequisition(s, u, { item, qty, reason, needBy = "", note = 
     price,
     amount: Math.round(qty * price * 100) / 100,
     supplier: p.offer?.supplier?.name || "",
-    needBy: validDate(needBy) ? needBy : p.orderBy || "",
+    needBy: validDate(needBy) ? needBy : orderBy || "",
     note,
     owner: s.users.find((x) => x.approvalRole === "Supply Chain" && !x.disabled)?.name || u.name,
   });
@@ -357,7 +359,8 @@ export function followOps(s, u, { kind, id, fields: f = {} }, fail, log, handler
         plan.onTheWay.toLocaleString() + " units are already ordered and on the way. " +
           (plan.buy ? "The plan needs " + plan.buy.toLocaleString() + " more." : "Expedite that order instead of buying again."),
       );
-    const row = raiseRequisition(s, u, { item: f.item, qty, reason: f.reason || "Shortage", needBy: f.needBy, note: f.note || "" });
+    if (f.plant && !plantById(s, f.plant)) fail("Choose a plant from the list.");
+    const row = raiseRequisition(s, u, { item: f.item, qty, reason: f.reason || "Shortage", needBy: f.needBy, note: f.note || "", plant: f.plant && multiPlant(s) ? f.plant : "" });
     log(s, u, "Purchase request raised", row.id, row.item + " × " + row.qty + " · need by " + (row.needBy || "not set"));
     return row.id;
   }

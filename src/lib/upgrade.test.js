@@ -1,5 +1,6 @@
 import { it, expect, describe } from "vitest";
 import { buildSeed } from "../data/seed.js";
+import { onePlant } from "./onePlant.fixture.js";
 import { apply } from "./actions.js";
 import { packet, supplyPosition } from "./rules.js";
 import { schedule, comparePacket, headers, validateFeed } from "./exchange.js";
@@ -12,7 +13,7 @@ const feed = (s, type, data) =>
 describe("Dated supply", () => {
   it("finds an earlier shortage even when total supply exceeds demand", () => {
     const { state } = feed(
-      buildSeed(),
+      onePlant(buildSeed()),
       "deliveries",
       id + ",A,100,2027-01-11\n" + id + ",B,2000,2027-01-26",
     );
@@ -181,7 +182,7 @@ it("reads ASCII and binary STL and rejects invalid files", () => {
   expect(() => parseSTL(new ArrayBuffer(0))).toThrow();
 });
 it("expedites later receipts first so a second gap is also covered", () => {
-  const s = buildSeed();
+  const s = onePlant(buildSeed());
   s.stock[id] = {
     onHand: 300,
     deliveries: [

@@ -6,6 +6,7 @@ import { similarItems, scopeOf, remember, carry, stampDeadlines, afterRelease } 
 import { guard, operations } from "./operations.js";
 import { checkTree, packet, amlOf, avlOf, touch, dutyConflict, LIFECYCLES } from "./rules.js";
 import { validDate, confirmPlaced } from "./exchange.js";
+import { settleOrders } from "./plants.js";
 import { sourceGate, stageSource, applySourceEdits, linkSource, unlinkSource } from "./sourceControl.js";
 import { checkAttrs, setChangeFields, carryFields, fieldProblems } from "./fields.js";
 // State changes. Each action takes (state, user, payload), works on a copy and returns
@@ -922,7 +923,7 @@ const handlers = {
         next[k] = Math.round(n);
       }
     s.stock[itemId] = next;
-    if ("onOrder" in patch) confirmPlaced(s, itemId);
+    if ("onOrder" in patch) settleOrders(s, itemId, confirmPlaced(s, itemId));
     log(
       s,
       user,
@@ -1092,6 +1093,7 @@ export function apply(state, name, payload = {}) {
         "departments",
         "plants",
         "plantStock",
+        "receiptPlants",
         "mboms",
         "deviations",
       ]) {
@@ -1099,7 +1101,7 @@ export function apply(state, name, payload = {}) {
           new Map(
             (Array.isArray(d[k])
               ? d[k]
-              : Object.entries(d[k] || {}).map(([id, v]) => ({ id, ...v }))
+              : Object.entries(d[k] || {}).map(([id, v]) => (v && typeof v === "object" ? { id, ...v } : { id, value: v }))
             ).map((x) => [x.id || x.itemId, x]),
           );
         const a = rows(state),

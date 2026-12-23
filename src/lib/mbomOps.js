@@ -2,7 +2,7 @@
 import { bomOf, canApproveAs, canEdit, currentRev, itemById, revById } from "./rules.js";
 import { visible } from "./access.js";
 import { plantById, plantName, plantRev } from "./plants.js";
-import { mbomById, stampOf, mbomProblems } from "./mbom.js";
+import { carryForward, mbomById, stampOf, mbomProblems } from "./mbom.js";
 
 // Would adding `child` put `parent` inside itself?
 function loops(s, parent, child, seen = new Set()) {
@@ -39,30 +39,7 @@ export function mbomOps(s, u, { kind, id, fields: f = {} }, fail, log) {
       .sort((a, b) => b.seq - a.seq)[0];
     s.seq.misc += 1;
     const seq = s.seq.misc;
-    const before = new Map(last ? JSON.parse(last.stamp) : []);
-    const mine = new Map((last?.lines || []).map((l) => [l.childItemId, l]));
-    const lines = [],
-      reasons = {};
-    const keep = (part) => {
-      if (last?.reasons?.[part]) reasons[part] = last.reasons[part];
-    };
-    let n = 0;
-    const push = (childItemId, qty, from = {}) =>
-      lines.push({ id: "ml" + seq + "-" + ++n, childItemId, qty, refDes: from.refDes || "", step: from.step || "", scrapPct: from.scrapPct || 0 });
-    for (const l of eng) {
-      const own = mine.get(l.childItemId);
-      if (own) {
-        const custom = own.qty !== before.get(l.childItemId) && before.get(l.childItemId) === l.qty;
-        push(l.childItemId, custom ? own.qty : l.qty, { ...own, refDes: l.refDes });
-        if (custom) keep(l.childItemId);
-      } else if (last && before.has(l.childItemId) && l.qty > 0) keep(l.childItemId); // left out before, still left out
-      else if (l.qty > 0) push(l.childItemId, l.qty, { refDes: l.refDes });
-    }
-    for (const l of last?.lines || [])
-      if (!before.has(l.childItemId) && !eng.some((e) => e.childItemId === l.childItemId)) {
-        push(l.childItemId, l.qty, l);
-        keep(l.childItemId);
-      }
+    const { lines, reasons } = carryForward(last, eng, "ml" + seq + "-");
     const m = {
       id: "MBOM-" + seq,
       seq,

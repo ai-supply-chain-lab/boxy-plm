@@ -4,7 +4,7 @@ import { Input } from "../components/kit/input";
 import { Button } from "../components/kit/button";
 import { useStore } from "../lib/store.jsx";
 import { apiWrite, WRITE_ROUTES } from "../lib/apiWrite.js";
-import { PLANNING_TABLES } from "../lib/planning.js";
+import { PLANNING_TABLES_V2 } from "../lib/planningV2.js";
 import { Grid, Tag } from "./Edge.jsx";
 
 const EXAMPLES = [
@@ -65,9 +65,10 @@ export function WriteApi({ origin }) {
       </section>
       <section className="pane">
         <h2>Feed for planning systems</h2>
-        <p>Any planning system can load these tables on a schedule. Each one is a flat list, as JSON or as a CSV file. The feed is not tied to one product.</p>
-        <Grid heads={["Table", "What it holds"]} rows={Object.entries(PLANNING_TABLES).map(([name, [about]]) => [<code>/planning/{name}</code>, about])} />
-        <p className="muted">First load everything and keep the <code>position</code> from <code>/api/v1/planning</code>. After that, ask <code>/api/v1/planning/events?after=POSITION</code> for what changed. CSV example: <code>curl -H "Authorization: Bearer YOUR_TOKEN" "{origin}/api/v1/planning/bom?format=csv"</code></p>
+        <p>Any planning system can load these tables on a schedule. Each one is a flat list, as JSON or as a CSV file. The feed is not tied to one product. Version 2 says which plant each row belongs to, so a planning system finds the same shortages as the Plants page.</p>
+        <Grid heads={["Table", "What it holds"]} rows={Object.entries(PLANNING_TABLES_V2).map(([name, [about]]) => [<code>/api/v2/planning/{name}</code>, about])} />
+        <p className="muted">First load everything and keep the <code>position</code> from <code>/api/v2/planning</code>. After that, ask <code>/api/v2/planning/events?after=POSITION</code> for what changed. CSV example: <code>curl -H "Authorization: Bearer YOUR_TOKEN" "{origin}/api/v2/planning/bom?format=csv"</code></p>
+        <p className="muted">Version 1, at <code>/api/v1/planning</code>, still works and gives company totals without plants. Add those up with care: a total can look covered while one plant is short.</p>
       </section>
     </>
   );

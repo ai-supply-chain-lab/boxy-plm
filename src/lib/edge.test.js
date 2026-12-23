@@ -1,6 +1,7 @@
 import { runout, entryWarnings, missingUses } from "./review.js";
 import { describe, it, expect } from "vitest";
 import { buildSeed } from "../data/seed.js";
+import { onePlant } from "./onePlant.fixture.js";
 import { apply } from "./actions.js";
 import { bomOf, changeById, supplyPosition, currentRev } from "./rules.js";
 import { redact, level, can } from "./access.js";
@@ -309,7 +310,8 @@ describe("REST API and MCP", () => {
     expect(api(s, u, "GET", "/api/v1/items?q=vrm").body.data.every((x) => /vrm/i.test(x.description))).toBe(true);
     expect(api(s, u, "GET", "/api/v1/items/200-00021/bom?flat=1").body.data.find((x) => x.part === "320-00310").qty).toBe(2);
     const short = api(s, u, "GET", "/api/v1/inventory?short=1").body.data;
-    expect(short.length).toBe(19);
+    expect(short.length).toBe(22); // short at one plant or more
+    expect(short.find((x) => x.id === "320-00310").plants.map((x) => [x.plant, x.short])).toEqual([["NORTH", 1520], ["SOUTH", 60]]);
     expect(short.find((x) => x.id === "320-00310").suggestedBuy).toBe(supplyPosition(s, "320-00310").buy);
     expect(api(s, u, "GET", "/api/v1/changes/ECO-0006/financial-impact").body.data.signOff.required).toBe(false);
     expect(api(s, u, "GET", "/api/v1/items/999-00000").status).toBe(404);
@@ -334,7 +336,7 @@ describe("REST API and MCP", () => {
     expect(list.result.tools.length).toBe(TOOLS.length);
     expect(list.result.tools.every((t) => t.inputSchema && !t.run)).toBe(true);
     const call = mcp(s, u, { jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "list_shortages", arguments: {} } });
-    expect(JSON.parse(call.result.content[0].text).length).toBe(19);
+    expect(JSON.parse(call.result.content[0].text).length).toBe(22);
     const asked = mcp(s, u, { jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "ask_boxy", arguments: { question: INSIGHT_EXAMPLES[2] } } });
     expect(JSON.parse(asked.result.content[0].text).title).toMatch(/8 weeks/);
     expect(mcp(s, u, { jsonrpc: "2.0", id: 5, method: "tools/call", params: { name: "nope" } }).error.code).toBe(-32602);
@@ -507,6 +509,7 @@ describe("Early ECO review", () => {
   const old = "320-00310", start = "2027-01-01";
   it("protects safety stock and starts the new revision after the last whole build", () => {
     const {s,ecoId}=swapEco(), c=changeById(s,ecoId);
+    onePlant(s);
     s.stock[old]={onHand:400,safety:20,deliveries:[{date:"2027-01-11",qty:100}]};
     // the 3 May servers need this part 16 weeks earlier, when their cards are built
     expect(runout(s,c,start)).toMatchObject({date:"2027-05-04",short:false});
@@ -518,6 +521,7 @@ describe("Early ECO review", () => {
   });
   it("never invents a date beyond the forecast or on a scrap ECO",()=>{
     const {s,ecoId}=swapEco(),c=changeById(s,ecoId);
+    onePlant(s);
     s.stock[old].onHand=20000;
     // stock outlasts the plan: offer the earliest date that strands the least, not nothing
     const plenty=runout(s,c,start);
@@ -528,6 +532,13 @@ describe("Early ECO review", () => {
     expect(runout(s,c,"2028-01-01").date).toBeUndefined();
     c.disposition="Scrap existing stock";
     expect(runout(s,c,start)).toBeNull();
+  });
+  it("names the first plant to run out, whatever the others still hold",()=>{
+    const {s,ecoId}=swapEco(),c=changeById(s,ecoId);
+    s.stock[old].onHand=20000; // South keeps its own share, too few for its July build
+    expect(runout(s,c,start)).toMatchObject({plant:"SOUTH",date:"2027-07-12",left:s.plantStock.SOUTH[old].onHand,short:true});
+    s.plantStock.SOUTH[old].onHand=5000;
+    expect(runout(s,c,start)).toMatchObject({surplus:true});
   });
   it("shows supplier and availability warnings at selection",()=>{
     expect(entryWarnings(buildSeed(),old).map(x=>x.text)).toEqual(expect.arrayContaining(["Single source","Manufacturer EOL",expect.stringMatching(/short/)]));

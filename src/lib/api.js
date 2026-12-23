@@ -7,6 +7,7 @@ import { insight } from "./insight.js";
 import { ask } from "./work.js";
 import { deadlines } from "./followup.js";
 import { planningFeed, PLANNING_ROUTES } from "./planning.js";
+import { planningFeedV2, PLANNING_ROUTES_V2 } from "./planningV2.js";
 import { WRITE_ROUTES } from "./apiWrite.js";
 import { draftList } from "./changeAgent.js";
 import { impact, today } from "./controls.js";
@@ -71,6 +72,9 @@ const position = (s, id) => {
     supplier: p.offer?.supplier?.name || null,
     unitPrice: p.offer?.unitPrice ?? null,
     lastTimeBuy: lastTimeBuy(s, id)?.date || null,
+    ...(p.plants && {
+      plants: p.plants.map((x) => ({ plant: x.plant, required: x.gross, onHand: x.onHand, onOrder: x.onOrder, short: x.net, orderBy: x.orderBy || null })),
+    }),
     risks: sourcingFlags(s, id).map((f) => f.text),
   };
 };
@@ -113,6 +117,7 @@ export const ROUTES = [
   ["GET /api/v1/audit", "Latest activity. Add ?limit=n (max 200)."],
   ["GET /api/v1/items/{id}/draft", "The draft revision of an item and its BOM."],
   ...PLANNING_ROUTES,
+  ...PLANNING_ROUTES_V2,
   ["GET /api/v1/agent/drafts", "Change requests drafted by the AI agent, with the supply impact and the person's decision."],
 ];
 
@@ -122,7 +127,7 @@ export function api(full, user, method, url) {
   const s = redact(full, user);
   const [path, query = ""] = url.split("?");
   const qs = new URLSearchParams(query);
-  const seg = path.replace(/^\/api\/v1\/?/, "").split("/").filter(Boolean).map(decodeURIComponent);
+  const seg = path.replace(/^\/api\/v[12]\/?/, "").split("/").filter(Boolean).map(decodeURIComponent);
   const ok = (data, page) => ({ status: 200, body: page ? { data, page } : { data } });
   // Lists are returned a page at a time: ?limit=n (1 to 1000, default 500) and ?cursor= from page.next.
   const limit = Math.min(1000, Math.max(1, parseInt(qs.get("limit"), 10) || 500));
@@ -134,6 +139,8 @@ export function api(full, user, method, url) {
       next: offset + limit < rows.length ? String(offset + limit) : null,
     });
   const miss = (what) => ({ status: 404, body: { error: what + " not found." } });
+  // Version 2 holds only the planning feed. Everything else is version 1.
+  if (/^\/api\/v2\/planning(\/|$)/.test(path)) return planningFeedV2(s, seg, qs, eventOf);
   if (!path.startsWith("/api/v1")) return miss("Resource");
   if (!seg.length) return ok({ name: "Boxy PLM API", version: API_VERSION, routes: [...ROUTES, ...WRITE_ROUTES].map(([r, about]) => ({ route: r, about })) });
 
@@ -352,6 +359,7 @@ function runoutTool(s, u, full, a) {
       currentEffectiveDate: c.effectiveDate || null,
       suggestedCutover: r.date,
       part: r.id,
+      ...(r.plant && { plant: r.plant }),
       basis: r.surplus
         ? "Stock outlasts the build plan. This is the earliest date that leaves the least stock and open orders without demand." + (limitedCosts(s) ? " Costs use the standard unit cost." : "")
         : r.short

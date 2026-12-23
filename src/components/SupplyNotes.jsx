@@ -2,8 +2,13 @@
 import { Link, ItemLink, Icon } from "./ui.jsx";
 import { DataTable } from "./DataTable.jsx";
 import { planGaps, shortDate } from "../lib/rules.js";
+import { shortAt } from "../lib/plantview.js";
+import { plantName } from "../lib/plants.js";
 
 const day = (iso) => shortDate(iso + "T12:00:00");
+
+/** Which plants are short of a part, as plain text for a table cell, a tooltip or a file. */
+export const shortAtText = (s, p) => shortAt(p).map((x) => `${plantName(s, x.plant)} ${x.net.toLocaleString()}`).join(" \u00b7 ");
 
 /** Assemblies the plan could not look inside. Their parts are missing from every number below. */
 export function PlanGaps({ s }) {

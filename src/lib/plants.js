@@ -49,25 +49,65 @@ export function receiptPlant(s, itemId, d) {
   return plantById(s, chosen) ? chosen : mainPlant(s).id;
 }
 
+/**
+ * What the other plants really hold of a company total. The total always wins: when shares claim more
+ * than there is, the later plants in the list get less, and the screens ask someone to fix the shares.
+ */
+function shares(s, itemId, key) {
+  let left = s.stock?.[itemId]?.[key] || 0;
+  const out = {};
+  for (const p of others(s)) {
+    out[p.id] = Math.min(left, s.plantStock?.[p.id]?.[itemId]?.[key] || 0);
+    left -= out[p.id];
+  }
+  out[mainPlant(s).id] = left;
+  return out;
+}
+
 /** One plant's stock record for one part, in the shape the planning engine reads. */
 export function plantStockOf(s, plantId, itemId) {
   const total = s.stock?.[itemId] || { onHand: 0, onOrder: 0 };
-  const main = mainPlant(s).id;
-  const share = (p) => s.plantStock?.[p]?.[itemId] || {};
-  const rest = (key) =>
-    Math.max(0, (total[key] || 0) - others(s).reduce((n, p) => n + (share(p.id)[key] || 0), 0));
-  const own = plantId === main ? null : share(plantId);
-  const out = {
-    ...total,
-    onHand: own ? own.onHand || 0 : rest("onHand"),
-    safety: own ? own.safety || 0 : rest("safety"),
-    service: own ? own.service || 0 : rest("service"),
-  };
+  const at = (key) => shares(s, itemId, key)[plantId] || 0;
+  const out = { ...total, onHand: at("onHand"), safety: at("safety"), service: at("service") };
   if (total.deliveries) {
     out.deliveries = total.deliveries.filter((d) => receiptPlant(s, itemId, d) === plantId);
     out.onOrder = out.deliveries.reduce((n, d) => n + d.qty, 0);
-  } else out.onOrder = own ? own.onOrder || 0 : rest("onOrder");
+  } else out.onOrder = at("onOrder");
   return out;
+}
+
+/**
+ * After an on-order total arrives as one number: give each plant the orders that were placed for it,
+ * and drop shares of orders that are no longer open. `placed` holds the requests the total now covers.
+ * Dated order lines carry their own plant, so they need none of this.
+ */
+export function settleOrders(s, itemId, placed) {
+  if (!multiPlant(s) || s.stock?.[itemId]?.deliveries) return;
+  const main = mainPlant(s).id;
+  for (const r of placed) {
+    if (!r.plant || r.plant === main || !plantById(s, r.plant)) continue;
+    const row = (((s.plantStock ??= {})[r.plant] ??= {})[itemId] ??= { onHand: 0, onOrder: 0, safety: 0, service: 0 });
+    row.onOrder = (row.onOrder || 0) + r.qty;
+  }
+  const real = shares(s, itemId, "onOrder");
+  for (const p of others(s)) {
+    const row = s.plantStock?.[p.id]?.[itemId];
+    if (row?.onOrder > real[p.id]) row.onOrder = real[p.id];
+  }
+}
+
+/** One build split over the plants, never adding up to more than the build plan's total. */
+export function splitBuild(s, b) {
+  let kept = b.qty;
+  const main = mainPlant(s).id;
+  const sites = [];
+  for (const x of b.sites || []) {
+    if (x.plant === main || !plantById(s, x.plant)) continue;
+    const qty = Math.min(kept, x.qty);
+    kept -= qty;
+    sites.push({ ...x, qty, date: x.date || b.date });
+  }
+  return { kept, sites };
 }
 
 /** The build plan with every plant's share written out as its own row. */
@@ -75,11 +115,10 @@ export function plantBuilds(s, plantId) {
   const main = mainPlant(s).id;
   const rows = [];
   for (const b of s.buildPlan || []) {
-    const sites = (b.sites || []).filter((x) => x.plant !== main && plantById(s, x.plant));
-    const kept = Math.max(0, b.qty - sites.reduce((n, x) => n + x.qty, 0));
+    const { kept, sites } = splitBuild(s, b);
     rows.push({ itemId: b.itemId, plant: main, qty: kept, date: b.date, lot: b.lot || null });
     for (const x of sites)
-      rows.push({ itemId: b.itemId, plant: x.plant, qty: x.qty, date: x.date || b.date, lot: x.lot || null });
+      rows.push({ itemId: b.itemId, plant: x.plant, qty: x.qty, date: x.date, lot: x.lot || null });
   }
   return rows.filter((r) => r.qty > 0 && (!plantId || r.plant === plantId));
 }
@@ -92,7 +131,7 @@ export function splitProblems(s) {
   const ids = new Set(side.flatMap((p) => Object.keys(s.plantStock?.[p.id] || {})));
   for (const id of ids) {
     const st = s.stock?.[id] || {};
-    for (const [key, word] of [["onHand", "on hand"], ["onOrder", "on order"], ["service", "service reserve"]]) {
+    for (const [key, word] of [["onHand", "on hand"], ["onOrder", "on order"], ["safety", "safety stock"], ["service", "service reserve"]]) {
       if (key === "onOrder" && st.deliveries) continue;
       const claimed = side.reduce((n, p) => n + (s.plantStock[p.id]?.[id]?.[key] || 0), 0);
       if (claimed > (st[key] || 0))

@@ -140,11 +140,11 @@ export function PlantsPage({ arg }) {
           plant and shipped to another is not planned as a transfer.
         </p>
         <p>
-          The company plan can show less short than the plants added together, because it treats all stock as if it were in one
-          place. It also uses engineering BOMs only. Buy from the plant view when plants cannot share stock.
+          The company plan is these plants added up, so a shortage here always shows there too. Suggested buys can add up to
+          more here, because each plant rounds up to the supplier minimum by itself. The company plan rounds once.
         </p>
       </PageIntro>
-      {warnings.map((w) => <p className="note bad" key={w.text} role="status">{w.text} Lower the plant's share.</p>)}
+      {warnings.map((w) => <p className="note bad" key={w.text} role="status">{w.text} Planning counts the company total only. Lower the plant's share.</p>)}
       <PlanGaps s={plan.view} />
 
       <section className="sp-section" aria-labelledby="pl-builds">

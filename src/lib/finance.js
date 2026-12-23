@@ -4,6 +4,7 @@ import { impact, today } from "./controls.js";
 import { changeById, rolledCost, dated } from "./rules.js";
 import { validDate } from "./exchange.js";
 import { assessSites, bySite } from "./plantplan.js";
+import { plantBuilds } from "./plants.js";
 
 const round = (n) => Math.round(n * 100) / 100;
 
@@ -69,9 +70,11 @@ export function assess(s, id, cutover) {
       : today();
   const scrapAll = /^scrap/i.test(c.disposition || "");
   const lines = impact(s, id, date).map((x) => {
-    const stranded = Math.max(0, idleOnHand(x) - idleOnHand(x.old)) * x.price;
-    const committed =
-      Math.max(0, idleOnOrder(x) - idleOnOrder(x.old)) * x.price;
+    // Plant by plant: stock one plant strands is not used up by another plant's demand.
+    const pairs = x.plants ? x.plants.map((p, i) => [p, x.old.plants[i]]) : [[x, x.old]];
+    const added = (idle) => pairs.reduce((n, [now, was]) => n + Math.max(0, idle(now) - idle(was)), 0) * x.price;
+    const stranded = added(idleOnHand);
+    const committed = added(idleOnOrder);
     return {
       id: x.id,
       description: x.description,
@@ -102,7 +105,7 @@ export function assess(s, id, cutover) {
   };
   let savings = 0,
     units = 0;
-  for (const b of s.buildPlan || []) {
+  for (const b of plantBuilds(s)) {
     if (b.date < date) continue;
     const before = rolledCost(costView(s, b.date), b.itemId),
       after = rolledCost(costView(next, b.date), b.itemId);

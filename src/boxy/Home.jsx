@@ -10,6 +10,7 @@ import {
   whereUsed,
 } from "../lib/rules.js";
 import { blockers } from "../lib/readiness.js";
+import { shortAtText } from "../components/SupplyNotes.jsx";
 import "./home.css";
 
 const OPEN = (c) => !["Released", "Closed", "Cancelled", "Draft"].includes(c.status);
@@ -283,6 +284,7 @@ function PartCanvas({ s, p, eco }) {
               : p.net
                 ? `Dips below ${kept(p)} on ${shortDate(p.firstGap)}. Needs ${num(p.net)} more.`
                 : "Covered through the build plan."}
+            {shortAtText(s, p) && ` Short at ${shortAtText(s, p)}.`}
           </p>
         </div>
         {p.firstShort ? <Tag tone="short">Short</Tag> : p.net ? <Tag tone="attn">{p.service ? "Below reserve" : "Below safety"}</Tag> : <Tag tone="good">Covered</Tag>}

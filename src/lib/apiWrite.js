@@ -231,7 +231,7 @@ function plan(s, user, method, seg, body) {
       };
     }
     case "POST purchase-requests": {
-      const f = fields(body, { item: text(60, true), qty: number(true, true), reason: text(60), needBy: date, note: text(1000) }, ["item", "qty"]);
+      const f = fields(body, { item: text(60, true), qty: number(true, true), reason: text(60), needBy: date, note: text(1000), plant: text(60) }, ["item", "qty"]);
       item(f.item);
       return { steps: [["operation", { kind: "requisition", fields: f }]], at: "purchase-requests", summary: (r) => ({ id: r }), status: 201 };
     }

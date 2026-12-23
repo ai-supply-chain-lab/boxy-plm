@@ -9,6 +9,7 @@ import { upload, ReplaceFile, VersionHistory, FileLink } from "./Workspace.jsx";
 import { useState } from "react";
 import { TitleBlock, RevBubble, Unbroken } from "../components/TitleBlock.jsx";
 import { DataTable } from "../components/DataTable.jsx";
+import { multiPlant, plantName } from "../lib/plants.js";
 import { useStore } from "../lib/store.jsx";
 import {
   ItemLink,
@@ -86,6 +87,22 @@ const madeColumns = [
   { id: "q", header: "To build", size: 90, meta: { num: true }, accessorFn: (r) => r.qty, cell: ({ getValue }) => <b>{getValue().toLocaleString()}</b> },
   { id: "s", header: "Start by", size: 110, accessorFn: (r) => r.start, cell: ({ getValue }) => dayText(getValue()) },
   { id: "d", header: "Ready by", size: 110, accessorFn: (r) => r.due, cell: ({ getValue }) => dayText(getValue()) },
+];
+/** Adds the plant in front of a table of demand or builds, when there is more than one. */
+const withPlant = (s, columns) =>
+  multiPlant(s)
+    ? [{ id: "pl", header: "Plant", size: 120, accessorFn: (r) => plantName(s, r.plant) }, ...columns]
+    : columns;
+const count = (id, header, get, size = 105) => ({
+  id, header, size, meta: { num: true }, accessorFn: get, cell: ({ getValue }) => getValue().toLocaleString(),
+});
+const siteColumns = [
+  count("g", "Needed", (r) => r.gross),
+  count("h", "On hand", (r) => r.onHand),
+  count("o", "On order", (r) => r.onOrder),
+  count("r", "Reserve", (r) => r.reserve),
+  { id: "n", header: "Short", size: 105, meta: { num: true }, accessorFn: (r) => r.net, cell: ({ getValue }) => getValue() ? <b className="short">{getValue().toLocaleString()}</b> : <span className="muted">covered</span> },
+  { id: "b", header: "Order by", size: 120, accessorFn: (r) => (r.net ? r.orderBy : ""), cell: ({ getValue }) => dayText(getValue()) },
 ];
 const usedColumns = [
   { id: "lv", header: "Level", size: 80, accessorFn: (n) => n.depth, cell: ({ row }) => <span className="lvl" style={{ paddingLeft: row.original.depth * 16 }}>{row.original.depth + 1}</span> },
@@ -445,7 +462,7 @@ function MadeTab({ item }) {
           label="Planned builds"
           data={builds}
           getRowId={(r, i) => String(i)}
-          columns={madeColumns}
+          columns={withPlant(s, madeColumns)}
         />
       ) : (
         <Empty>No product on the build plan uses this item. Nothing needs to be built.</Empty>
@@ -504,10 +521,10 @@ function SupplyTab({ item }) {
           label="What the build plan needs"
           data={p.byProduct}
           getRowId={(r, i) => (r.item?.id || "") + i}
-          columns={needColumns}
+          columns={withPlant(s, needColumns)}
           footer={
             <tr>
-              <td colSpan={7}>
+              <td colSpan={multiPlant(s) ? 8 : 7}>
                 <Term k="Gross requirement">Gross requirement</Term>
               </td>
               <td className="num">{p.gross.toLocaleString()}</td>
@@ -582,6 +599,20 @@ function SupplyTab({ item }) {
           <b>{p.buy ? p.buy.toLocaleString() : 0}</b>
         </div>
       </div>
+      {p.plants?.length > 1 && (
+        <>
+          <p className="muted">
+            The shortage is worked out at each plant and then added up, because stock at one plant does not cover another.
+          </p>
+          <DataTable
+            inline
+            label="Position by plant"
+            data={p.plants.filter((x) => x.gross || x.onHand || x.onOrder)}
+            getRowId={(r) => r.plant}
+            columns={withPlant(s, siteColumns)}
+          />
+        </>
+      )}
       {p.unconfirmed > 0 && (
         <div className="banner edit">
           <Icon name="clock" size={20} />

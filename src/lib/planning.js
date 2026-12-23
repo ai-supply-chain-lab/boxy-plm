@@ -14,7 +14,7 @@ import {
 
 const day = (x) => String(x || "").slice(0, 10) || null;
 const startOf = (r) => r.effective || day(r.releasedAt) || "";
-const hidden = (s, id) => !!s.hidden?.items?.includes(id);
+export const hidden = (s, id) => !!s.hidden?.items?.includes(id);
 
 /**
  * Stock rows with every open order, including one placed from a purchase request that the ERP has
@@ -224,8 +224,10 @@ const TOUCHES = {
   requisitions: ["purchase-requests"],
 };
 
+const FEED = { base: "/api/v1/planning", tables: PLANNING_TABLES, touches: TOUCHES };
+
 /** What moved, oldest first, from position `after`. Says which tables to load again, never who did it or the values. */
-export function planningEvents(s, after, limit, eventOf) {
+export function planningEvents(s, after, limit, eventOf, { tables: all, touches } = FEED) {
   const total = s.audit.length;
   // The log only grows. A position beyond its end means the workspace was replaced: start again.
   if (after > total) return { events: [], next: total, more: false, reset: true };
@@ -242,6 +244,12 @@ export function planningEvents(s, after, limit, eventOf) {
     if (d.table === "aml") return d.field === "itemId" ? [d.before, d.after] : [];
     if (d.table === "mfrParts") return [partOf.get(d.id)];
     if (d.table === "avl") return d.field === "mfrPartId" ? [partOf.get(d.before), partOf.get(d.after)] : [partOf.get((s.avl || []).find((v) => v.id === d.id)?.mfrPartId)];
+    if (d.table === "plantStock") return [d.field]; // plant, then item
+    if (d.table === "deviations") {
+      const x = (s.deviations || []).find((r) => r.id === d.id);
+      return [x?.item, x?.substitute];
+    }
+    if (d.table === "mboms") return [(s.mboms || []).find((r) => r.id === d.id)?.itemId];
     if (d.table === "requisitions") return [(s.requisitions || []).find((r) => r.id === d.id)?.item];
     return [];
   };
@@ -251,13 +259,13 @@ export function planningEvents(s, after, limit, eventOf) {
     const e = s.audit[total - 1 - seq]; // newest is first in the log
     seq += 1;
     const delta = e.delta || [];
-    const tables = [...new Set(delta.flatMap((d) => TOUCHES[d.table] || []))];
+    const tables = [...new Set(delta.flatMap((d) => touches[d.table] || []))];
     const items = [...new Set([...delta.flatMap(itemsOf), e.target].filter((id) => known.has(id) && !hidden(s, id)))];
     const change = s.changes.find((c) => c.id === e.target)?.id || null;
     // An import that kept no before and after values: the reader cannot tell what moved, so load all.
     const bulk = !delta.length && /^Imported/i.test(e.action || "");
     if (!tables.length && !change && !bulk) continue;
-    events.push({ position: seq, at: e.at, event: eventOf(e), change, items, tables: bulk ? Object.keys(PLANNING_TABLES) : tables });
+    events.push({ position: seq, at: e.at, event: eventOf(e), change, items, tables: bulk ? Object.keys(all) : tables });
   }
   return { events, next: seq, more: seq < total, reset: false };
 }
@@ -270,7 +278,7 @@ const count = (v, d) => {
 const plain = (v) => (typeof v === "string" && /^[=+\-@\t\r]/.test(v) ? "'" + v : v ?? "");
 
 /** Answer GET /api/v1/planning/... Returns { status, body, type? }. */
-export function planningFeed(s, seg, qs, eventOf) {
+export function planningFeed(s, seg, qs, eventOf, feed = FEED) {
   const stamp = { serial: s.serial || 0, asOf: new Date().toISOString() };
   if (!seg[1])
     return {
@@ -279,18 +287,18 @@ export function planningFeed(s, seg, qs, eventOf) {
         data: {
           ...stamp,
           position: s.audit.length,
-          tables: Object.entries(PLANNING_TABLES).map(([name, [about, columns, rows]]) => ({ name, about, columns, rows: rows(s).length })),
+          tables: Object.entries(feed.tables).map(([name, [about, columns, rows]]) => ({ name, about, columns, rows: rows(s).length })),
         },
       },
     };
   if (seg[2]) return { status: 404, body: { error: "Resource not found." } };
   if (seg[1] === "events") {
     const limit = Math.min(1000, Math.max(1, count(qs.get("limit"), 200)));
-    const { events, ...rest } = planningEvents(s, count(qs.get("after"), 0), limit, eventOf);
+    const { events, ...rest } = planningEvents(s, count(qs.get("after"), 0), limit, eventOf, feed);
     return { status: 200, body: { data: events, ...stamp, ...rest } };
   }
-  const table = Object.hasOwn(PLANNING_TABLES, seg[1]) && PLANNING_TABLES[seg[1]];
-  if (!table) return { status: 404, body: { error: "No planning table called " + seg[1] + ". GET /api/v1/planning lists them." } };
+  const table = Object.hasOwn(feed.tables, seg[1]) && feed.tables[seg[1]];
+  if (!table) return { status: 404, body: { error: "No planning table called " + seg[1] + ". GET " + feed.base + " lists them." } };
   const [, columns, build] = table;
   const rows = build(s);
   if (qs.get("format") === "csv")

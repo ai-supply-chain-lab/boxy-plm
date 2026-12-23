@@ -30,7 +30,7 @@ describe("Plant cutover practice change", () => {
     expect(by.NORTH.cutover).toEqual({ date: "2027-06-01", basis: "ECO date" });
     expect(by.SOUTH.cutover).toEqual({ date: "2027-07-05", basis: "Plant date" });
     expect(by.NORTH.totals).toMatchObject({ exposure: 0, newBuys: 2040, avoided: 1860 });
-    expect(by.SOUTH.totals).toMatchObject({ exposure: 732.51, newBuys: 1360, avoided: 1720 });
+    expect(by.SOUTH.totals).toMatchObject({ exposure: 620, newBuys: 1360, avoided: 620 });
     expect(finding(p.s, a.plants)).toBe("South plant switches 5 weeks after North plant");
     // the saved workspace is untouched
     expect(seed().changes.some((c) => c.title === "Swap the VRM controller on the H4 card")).toBe(false);
@@ -42,7 +42,7 @@ describe("Plant cutover practice change", () => {
     expect(h1()).toBe("South plant switches 5 weeks after North plant.");
     expect(document.querySelector("main").textContent).toContain("Practice data");
     const table = document.querySelector(".cx-money").textContent;
-    for (const v of [732.51, 2040, 1360, 1860, 1720]) expect(table).toContain(money(v));
+    for (const v of [620, 2040, 1360, 1860]) expect(table).toContain(money(v));
     expect(document.querySelectorAll(".cx-timeline .lane").length).toBe(2);
     expect(document.querySelector(".cx-chips").textContent).toContain("320-00310");
     // nothing reached the saved workspace

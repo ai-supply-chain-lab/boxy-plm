@@ -66,7 +66,7 @@ const STEP_HELP = {
 import { Impact as PurchaseImpact } from "./ControlPage.jsx";
 import { FinanceGate, ChangeExtras } from "./Edge.jsx";
 import { NoticeBox } from "./PartsData.jsx";
-import { siteProblems } from "../lib/plants.js";
+import { plantName, siteProblems } from "../lib/plants.js";
 import { PlantCutover } from "../components/PlantCutover.jsx";
 import { missingUses, runout } from "../lib/review.js";
 import { can, canSignImpact } from "../lib/access.js";
@@ -1495,7 +1495,7 @@ function Cutover({ c, edit, save }) {
       ) : (
         <>
           <p>
-            <ItemLink id={r.id} />{" "}
+            <ItemLink id={r.id} />{r.plant && " at " + plantName(s, r.plant)}{" "}
             {r.surplus
               ? "has more stock than the build plan uses. The earliest date that strands the least is shown in bold."
               : r.short

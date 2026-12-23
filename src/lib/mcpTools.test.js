@@ -1,6 +1,7 @@
 // The where_used, change_impact and runout_date tools an AI assistant calls over MCP.
 import { describe, it, expect } from "vitest";
 import { buildSeed } from "../data/seed.js";
+import { onePlant } from "./onePlant.fixture.js";
 import { apply } from "./actions.js";
 import { mcp } from "./api.js";
 import { impact } from "./controls.js";
@@ -107,6 +108,7 @@ describe("change_impact", () => {
 describe("runout_date", () => {
   const tight = () => {
     const x = swapEco();
+    onePlant(x.s);
     x.s.stock[old] = { onHand: 400, safety: 20, deliveries: [{ date: "2027-01-12", qty: 100 }] };
     return x;
   };

@@ -10,6 +10,7 @@ import {
 } from "./rules.js";
 import { impact, today } from "./controls.js";
 import { assess } from "./finance.js";
+import { plantBuilds, splitBuild } from "./plants.js";
 
 export function entryWarnings(s, id) {
   const flags = sourcingFlags(s, id);
@@ -74,6 +75,18 @@ function shift(day, n) {
   return new Date(Date.parse(day) + n * 86400000).toISOString().slice(0, 10);
 }
 
+// The build plan from a day on. Each plant can build on its own date, so each share is checked by itself.
+function buildsFrom(s, start) {
+  return (s.buildPlan || []).flatMap((b) => {
+    if (!b.sites?.length) return b.date >= start ? [b] : [];
+    const split = splitBuild(s, b);
+    const kept = b.date >= start ? split.kept : 0;
+    const sites = split.sites.filter((x) => x.date >= start);
+    const qty = kept + sites.reduce((n, x) => n + x.qty, 0);
+    return qty ? [{ ...b, sites, qty }] : [];
+  });
+}
+
 // The effective date is inclusive. Never split a day's builds or spend the safety reserve.
 export function runout(s, c, start = today()) {
   if (
@@ -89,7 +102,7 @@ export function runout(s, c, start = today()) {
     };
   const plan = {
     ...s,
-    buildPlan: (s.buildPlan || []).filter((b) => b.date >= start),
+    buildPlan: buildsFrom(s, start),
   };
   const retiring = impact(plan, c.id, start).filter(
     (x) => x.old.gross > x.gross,
@@ -100,8 +113,17 @@ export function runout(s, c, start = today()) {
         "No planned build uses fewer purchased parts yet. Check the draft BOM and upcoming builds.",
     };
   const limits = [];
-  for (const x of retiring) {
-    if (x.made) continue;
+  // With more than one plant, the first plant to run out sets the date.
+  const stores = retiring
+    .filter((x) => !x.made)
+    .flatMap((x) =>
+      x.plants
+        ? x.plants.map((now, i) => ({ id: x.id, reserve: now.reserve, old: x.old.plants[i], less: x.old.plants[i].gross > now.gross, plant: now.plant }))
+        : [{ id: x.id, reserve: x.reserve, old: x.old, less: true }],
+    )
+    .filter((x) => x.less);
+  for (const x of stores) {
+    const at = x.plant ? { plant: x.plant } : {};
     let free = (x.old.onHand || 0) - x.reserve;
     const receipts = x.old.confirmed.slice().sort((a, b) => a.date.localeCompare(b.date));
     // Walk the finished builds. A receipt helps a build only if it lands before the part is needed.
@@ -111,6 +133,7 @@ export function runout(s, c, start = today()) {
       if (free < d.need) {
         limits.push({
           id: x.id,
+          ...at,
           date: d.date,
           left: Math.max(0, free),
           short: true,
@@ -121,6 +144,7 @@ export function runout(s, c, start = today()) {
       if (free === 0) {
         limits.push({
           id: x.id,
+          ...at,
           date: shift(d.date, 1),
           left: 0,
           short: false,
@@ -133,7 +157,7 @@ export function runout(s, c, start = today()) {
   if (!first) {
     // Stock outlasts the plan. Compare a switch after each build and keep the
     // earliest date that leaves the least stock without demand.
-    const days = [...new Set(plan.buildPlan.map((b) => shift(b.date, 1)))];
+    const days = [...new Set(plantBuilds(plan).map((b) => shift(b.date, 1)))];
     const options = [...new Set([start, ...days])]
       .sort()
       .map((date) => ({ date, ...assess(plan, c.id, date).totals }));

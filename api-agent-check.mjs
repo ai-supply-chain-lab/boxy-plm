@@ -69,6 +69,15 @@ const csv = await call(reader.raw, "GET", "/planning/bom?format=csv");
 assert.match(csv.type, /^text\/csv/);
 assert.match(csv.body, /^parent,parentRevision/);
 done("planning feed as JSON and CSV, " + feed.body.data.tables.length + " tables");
+const v2 = async (path, opt = {}) => {
+  const r = await fetch(H + "/api/v2" + path, { ...opt, headers: { Authorization: "Bearer " + reader.raw } });
+  return { status: r.status, text: await r.text() };
+};
+const sites = JSON.parse((await v2("/planning/inventory?limit=5000")).text).data;
+assert.ok(new Set(sites.map((r) => r.plant)).size > 1);
+assert.match((await v2("/planning/bom?format=csv")).text, /^plant,parent,parentRevision/);
+assert.equal((await v2("/planning/demand", { method: "PUT" })).status, 405);
+done("version 2 of the feed names the plant on every row and is read only");
 
 // 2. a write, seen by the feed
 assert.equal((await call(reader.raw, "PUT", "/planning/inventory", { rows: [{ item: "320-00310", onHand: 1 }] })).status, 403);

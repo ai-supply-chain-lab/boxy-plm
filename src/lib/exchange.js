@@ -194,9 +194,9 @@ export function validateFeed(s, type, text) {
 }
 /** An on-order update from the ERP or a planner replaces the orders Boxy was holding in its place. */
 export function confirmPlaced(s, itemId) {
-  for (const r of s.requisitions || [])
-    if (r.item === itemId && r.status === "Ordered" && r.arrival && !r.confirmedAt)
-      r.confirmedAt = new Date().toISOString();
+  const placed = (s.requisitions || []).filter((r) => r.item === itemId && r.status === "Ordered" && r.arrival && !r.confirmedAt);
+  for (const r of placed) r.confirmedAt = new Date().toISOString();
+  return placed;
 }
 export function importFeed(s, u, f, fail, log) {
   if (u.role !== "Admin" && u.approvalRole !== "Supply Chain")

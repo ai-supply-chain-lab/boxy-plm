@@ -343,13 +343,13 @@ describe("lessons", () => {
     }).state;
     s = run(as(s, "u1"), "releaseChange", { changeId: eco.result }).state;
     const p = supplyPosition(s, "320-00310");
-    expect([p.gross, p.net, p.buy]).toEqual([1000, 700, 700]);
+    expect([p.gross, p.net, p.buy]).toEqual([1000, 800, 800]); // the 100 at South are no use to North
     expect(supplyPosition(s, "320-00315").gross).toBe(880);
     s = run(as(s, "u3"), "setBuildQty", {
       itemId: "100-00011",
       qty: 130,
     }).state;
-    expect(supplyPosition(s, "320-00310").net).toBe(780);
+    expect(supplyPosition(s, "320-00310").net).toBe(880);
   });
 });
 

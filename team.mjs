@@ -424,7 +424,7 @@ http
       if (directory && /^\/scim\/v2(\/|\?|$)/.test(req.url))
         return await directory(req, res);
       const bearer =
-        /^\/(mcp$|api\/v1(\/|\?|$))/.test(req.url) &&
+        /^\/(mcp$|api\/v[12](\/|\?|$))/.test(req.url) &&
         req.headers.authorization?.match(/^Bearer (lat_[a-f0-9]{48})$/)?.[1];
       if (
         req.headers.host !== (cloud?.origin.host || host) ||
@@ -433,7 +433,7 @@ http
           req.headers.origin !== (cloud?.origin.origin || "http://" + host))
       )
         return send({ error: "Origin mismatch" }, 403);
-      if (/^\/(mcp$|api\/v1(\/|\?|$))/.test(req.url)) {
+      if (/^\/(mcp$|api\/v[12](\/|\?|$))/.test(req.url)) {
         // Programs sign in with a token. A browser cannot send this header across
         // sites, so these two paths need no origin check.
         if (blocked(req))
@@ -483,8 +483,8 @@ http
           return res.end();
         }
         const out =
-          req.method === "GET"
-            ? api(state, actor, "GET", req.url)
+          req.method === "GET" || req.url.startsWith("/api/v2") // version 2 is read only
+            ? api(state, actor, req.method, req.url)
             : await connect.write(req, bearer);
         return send(out.body, out.status, out.type);
       }
