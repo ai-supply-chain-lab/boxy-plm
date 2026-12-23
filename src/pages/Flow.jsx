@@ -18,6 +18,8 @@ import {
   changeById,
 } from "../lib/rules.js";
 import { route, valuation, eligible, readySteps } from "../lib/flow.js";
+import { stagesOf } from "../lib/workflows.js";
+import { FlowStrip } from "../components/FlowStrip.jsx";
 import "./flow.css";
 const today = () => new Date().toLocaleDateString("sv-SE");
 function Table({ heads, rows }) {
@@ -73,6 +75,18 @@ function signers(s, r) {
     .map((a) => nameOf(s, a.assignee))
     .join(r.mode === "Parallel" ? " + " : " → ");
 }
+/** Who will be asked, in one sentence, for the route this draft would take. */
+export function RouteSentence({ c }) {
+  const { s } = useStore();
+  const { rule } = route(s, c);
+  if (rule?.mode !== "Staged")
+    return rule
+      ? <>These people will be asked to approve: {signers(s, rule)}.</>
+      : c.urgent
+        ? "Fast-track: Engineering and Supply Chain will each be asked to approve. Quality reviews after release."
+        : "Engineering, Supply Chain and Quality will each be asked to approve.";
+  return <>This follows the workflow “{rule.name}”: {stagesOf(rule.steps).map((st) => st.steps.map((x) => x.role).join(" and ")).join(", then ")}.</>;
+}
 export function Routing() {
   const { s, user, run } = useStore();
   const admin = user.role === "Admin";
@@ -88,6 +102,9 @@ export function Routing() {
   );
   return (
     <div className="flow">
+      <p>
+        <a href="#workflows">Build an approval workflow</a> to add stages, more departments or conditions. Workflows are checked before the older rules below, which can leave out a department.
+      </p>
       <p>
         First matching rule wins. New rules appear first. Submitted reviews keep
         their assigned signers.
@@ -189,8 +206,10 @@ export function Routing() {
     </div>
   );
 }
+/** True while a draft would follow a configured workflow, which replaces the per-change route settings. */
+export const followsWorkflow = (s, c) => c.status === "Draft" && route(s, c).rule?.mode === "Staged";
 export function RouteSummary({ c }) {
-  const { s, user, run } = useStore(),
+  const { s, user, run, askConfirm } = useStore(),
     draft = c.status === "Draft";
   const { rule, cost } = draft
     ? route(s, c)
@@ -201,7 +220,9 @@ export function RouteSummary({ c }) {
         <p>
           <b>
             {rule
-              ? rule.mode + " · " + signers(s, rule)
+              ? rule.mode === "Staged"
+                ? "Workflow: " + rule.name + " · version " + rule.version
+                : rule.mode + " · " + signers(s, rule)
               : c.type === "ECO"
                 ? "Default ECO approval"
                 : "Engineering intake"}
@@ -209,6 +230,11 @@ export function RouteSummary({ c }) {
           · {money(cost)} routing impact{rule && " · " + rule.days + " days"}
           {c.due && !draft && " · due " + c.due}
         </p>
+      )}
+      {rule?.mode === "Staged" && <FlowStrip s={s} steps={rule.steps} type={c.type} approvals={draft ? [] : c.approvals} />}
+      {rule?.mode === "Staged" && c.urgent && <p className="note quiet">Fast-track does not shorten a workflow. Quality signs before release here.</p>}
+      {c.routing && canEdit(user) && ["In Review", "Approved"].includes(c.status) && (
+        <Button variant="outline" className="ghost" onClick={() => askConfirm({ title: "Recall change to Draft?", body: "This clears the signatures and reopens the parts for editing. Someone whose part of the change stays the same does not need to sign again.", confirmLabel: "Clear signatures", tone: "danger", onConfirm: () => run("operation", { kind: "recall", id: c.id }, "Back to Draft.") })}>Recall for edits</Button>
       )}
       {draft && canEdit(user) && (
         <details>

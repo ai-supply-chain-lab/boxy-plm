@@ -1,6 +1,12 @@
+import { hideTrace } from "./traceability.js";
 // Role permissions. One matrix decides what each role may see and do.
 // redact() is the single enforcement point for reading: the team server and the
 // API run every response through it, and the standalone demo renders from it.
+import { hideNoticeMoney } from "./partsData.js";
+
+import { redactDrafts } from "./changeAgent.js";
+
+import { redactPlants } from "./plantAccess.js";
 
 export const ROLES = [
   "Engineer",
@@ -210,6 +216,7 @@ export function redact(s, user) {
     );
     out.snapshots = (s.snapshots || []).map((x) => ({ ...x, spend: null }));
   }
+  if (costs !== "full" && s.partsData) out.changes = hideNoticeMoney(out.changes || s.changes);
   if (hiddenItems.length) {
     const revs = new Set(
       s.revisions
@@ -236,11 +243,19 @@ export function redact(s, user) {
     );
     out.changes = (out.changes || s.changes).map((c) =>
       c.affected?.some((a) => hiddenItems.includes(a.itemId))
-        ? { ...c, exportPacket: undefined, readback: undefined }
+        ? {
+            ...c,
+            exportPacket: undefined,
+            readback: undefined,
+            receipt: c.receipt && { ...c.receipt, steps: undefined },
+            transferHistory: c.transferHistory?.map((r) => ({ ...r, steps: undefined })),
+          }
         : c,
     );
     out.hiddenRevs = revs;
+    hideTrace(out, hiddenItems);
   }
+  if (hiddenItems.length || costs === "none") redactPlants(out, s, hiddenItems, costs);
   // The activity log repeats old and new values, so it gets the same filter.
   const secret = new Set([
     "erpCosts",
@@ -267,9 +282,10 @@ export function redact(s, user) {
       const delta = (e.delta || []).filter(
         (d) =>
           !(costs !== "full" && secret.has(d.table)) &&
-          !(costs !== "full" && d.field === "sources") &&
+          !(costs !== "full" && ["sources", "notice"].includes(d.field)) &&
           !(costs === "none" && money.has(d.field)) &&
           !(costs === "none" && ["ltb", "snapshots"].includes(d.table)) &&
+          !(revs && ["mboms", "deviations"].includes(d.table)) &&
           !(revs && d.table === "revisions" && revs.has(d.id)) &&
           !(
             revs &&
@@ -292,6 +308,7 @@ export function redact(s, user) {
     out.files = (out.files || s.files).filter(
       (f) => f.ownerType !== "supplier",
     );
+  if (s.agentDrafts) out.agentDrafts = redactDrafts(s.agentDrafts, costs, hiddenItems);
   out.hidden = { costs, items: hiddenItems };
   return out;
 }
@@ -375,19 +392,31 @@ export function accessOps(s, u, { kind, fields: f = {} }, fail, log) {
     const email = String(f.email || "")
       .trim()
       .toLowerCase();
-    const role = ROLES.includes(f.role) ? f.role : null;
+    const extra = (s.departments || []).map((d) => d.name);
+    const role = [...ROLES, ...extra].includes(f.role) ? f.role : null;
     if (!f.name?.trim() || !role) fail("Enter a name and choose a role.");
     if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))
       fail("Enter a full email address, or leave it empty.");
     const old = f.id && s.users.find((x) => x.id === f.id);
     if (f.id && !old) fail("Person not found.");
+    if (old?.scim)
+      fail(old.name + " is managed by your company directory. Make the change there.");
+    // Shared hosting signs people in by the id their company directory gives them.
+    const externalId =
+      f.externalId === undefined ? old?.externalId : String(f.externalId).trim().slice(0, 256);
+    if (
+      externalId &&
+      s.users.some((x) => x.id !== f.id && !x.scim?.deleted && (x.scim?.externalId || x.externalId) === externalId)
+    )
+      fail("Another person already has this directory id.");
     if (
       email &&
       s.users.some((x) => x.id !== f.id && x.email?.toLowerCase() === email)
     )
       fail("Another person already uses " + email + ".");
-    const approver = ["Engineering", "Supply Chain", "Quality"].includes(role);
+    const approver = ["Engineering", "Supply Chain", "Quality", ...extra].includes(role);
     const row = {
+      ...(externalId === undefined ? {} : { externalId }),
       name: f.name.trim(),
       email,
       role: approver ? "Approver" : role,

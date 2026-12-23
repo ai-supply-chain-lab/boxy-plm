@@ -40,7 +40,7 @@ export default function NewChange({ type }) {
       </PageIntro>
       {user.role === 'Viewer' && <div className="note">Viewers cannot raise changes. Switch user in the top bar.</div>}
       <form className="card form" onSubmit={submit}>
-        <Field label="Title"><Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={type === 'ECO' ? 'e.g. Replace EOL oscillator on h150a' : 'e.g. Oscillator 360-00801 going end of life'} required /></Field>
+        <Field label="Title"><Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={type === 'ECO' ? 'e.g. Replace EOL oscillator on H4' : 'e.g. Oscillator 360-00801 going end of life'} required /></Field>
         <div className="three">
           <Field label="Reason"><Select value={reason} onChange={setReason} options={REASONS} /></Field>
           <Field label="Priority"><Select value={priority} onChange={setPriority} options={PRIORITIES} /></Field>

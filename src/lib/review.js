@@ -4,6 +4,7 @@ import {
   whereUsed,
   sourcingFlags,
   supplyPosition,
+  byBuild,
   isPurchased,
   bomOf,
 } from "./rules.js";
@@ -100,10 +101,12 @@ export function runout(s, c, start = today()) {
     };
   const limits = [];
   for (const x of retiring) {
-    const st = s.stock?.[x.id] || {};
-    let free = (st.onHand || 0) - x.reserve;
-    for (const d of x.old.timeline) {
-      if (d.date) free += d.received;
+    if (x.made) continue;
+    let free = (x.old.onHand || 0) - x.reserve;
+    const receipts = x.old.confirmed.slice().sort((a, b) => a.date.localeCompare(b.date));
+    // Walk the finished builds. A receipt helps a build only if it lands before the part is needed.
+    for (const d of byBuild(x.old)) {
+      while (receipts.length && receipts[0].date <= d.needBy) free += receipts.shift().qty;
       if (!d.need) continue;
       if (free < d.need) {
         limits.push({

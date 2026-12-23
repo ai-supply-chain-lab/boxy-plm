@@ -7,6 +7,7 @@ import {
   itemById,
   isPurchased,
   amlOf,
+  todayIso,
   bomOf,
   packet,
   supplyPosition,
@@ -63,7 +64,8 @@ export function scopeOf(s, c, role) {
   const lines = s.bomLines
     .filter((l) => ids.has(l.parentRevId))
     .map((l) => [l.parentRevId, l.childItemId, l.qty, l.refDes]);
-  const base = [c.type, c.affected];
+  const base = [c.type, c.affected, ...(c.sourceEdits?.length ? [c.sourceEdits] : [])];
+  if (Object.keys(c.custom || {}).length) base.push(c.custom);
   const parts = {
     Engineering: [revs.map((r) => [r.id, r.description, r.lifecycle, r.attrs, r.cost, r.uom]), lines],
     "Supply Chain": [lines, c.effectiveDate, c.disposition, c.financeInputs || {}, revs.map((r) => [r.id, r.cost, r.lifecycle])],
@@ -126,6 +128,9 @@ export function raiseRequisition(s, u, { item, qty, reason, needBy = "", note = 
   });
   return row;
 }
+
+/** When an order placed today should arrive, from the lead time of the source the plan uses. */
+export const expectedArrival = (s, item) => addDays(todayIso(), 7 * (supplyPosition(s, item).lead || 0));
 
 // ---------- deadlines ----------
 
@@ -250,7 +255,7 @@ export function preflight(s, c) {
       const child = itemById(s, l.part),
         rev = child && currentRev(s, l.part);
       if (!child) errors.push(it.id + " uses " + l.part + ", which does not exist.");
-      else if (rev?.status !== "Released")
+      else if (!["Released", "Superseded"].includes(rev?.status))
         errors.push(it.id + " uses " + l.part + ", which has never been released. The ERP will not know it.");
       else if (rev.lifecycle === "Obsolete" && it.lifecycle === "Production")
         warnings.push(it.id + " is in production but uses obsolete part " + l.part + ".");
@@ -334,12 +339,24 @@ export function followOps(s, u, { kind, id, fields: f = {} }, fail, log, handler
       const r = (s.requisitions || []).find((x) => x.id === id) || fail("Purchase request not found.");
       if (!PR_STATES.includes(f.status)) fail("Choose a status.");
       if (f.status === "Ordered" && !f.po?.trim()) fail("Enter the purchase order number from the ERP.");
+      if (f.arrival && (!validDate(f.arrival) || f.arrival < todayIso())) fail("The expected arrival must be a real date, today or later.");
       Object.assign(r, { status: f.status, po: f.po?.trim() || r.po, closedBy: u.name, closedAt: new Date().toISOString() });
-      log(s, u, "Purchase request " + f.status.toLowerCase(), r.id, r.item + (r.po ? " · " + r.po : ""));
+      delete r.arrival;
+      delete r.confirmedAt;
+      // From here the order counts as supply until the next on-order update for the part.
+      if (f.status === "Ordered") r.arrival = f.arrival || expectedArrival(s, r.item);
+      log(s, u, "Purchase request " + f.status.toLowerCase(), r.id, r.item + (r.po ? " · " + r.po : "") + (r.arrival ? " · expected " + r.arrival : ""));
       return;
     }
     const qty = Number(f.qty);
     if (!isPurchased(s, f.item) || !Number.isInteger(qty) || qty <= 0) fail("Choose a bought part and a whole quantity above zero.");
+    const plan = supplyPosition(s, f.item);
+    if (plan.blocked) fail(plan.blocked + ". Choose an alternate source or part first.");
+    if (plan.onTheWay && qty > plan.buy)
+      fail(
+        plan.onTheWay.toLocaleString() + " units are already ordered and on the way. " +
+          (plan.buy ? "The plan needs " + plan.buy.toLocaleString() + " more." : "Expedite that order instead of buying again."),
+      );
     const row = raiseRequisition(s, u, { item: f.item, qty, reason: f.reason || "Shortage", needBy: f.needBy, note: f.note || "" });
     log(s, u, "Purchase request raised", row.id, row.item + " × " + row.qty + " · need by " + (row.needBy || "not set"));
     return row.id;
@@ -387,7 +404,8 @@ export function stampDeadlines(s, c) {
   c.financeDue = c.due;
 }
 export function afterRelease(s, c, u) {
-  if (!c.urgent) return;
+  // a configured workflow keeps the Quality step even on a fast-track change
+  if (!c.urgent || c.approvals.some((a) => a.role === "Quality" && a.decision === "Approved")) return;
   const q = s.users.find((x) => x.approvalRole === "Quality" && !x.disabled);
   s.seq.misc += 1;
   (s.records ??= []).unshift({

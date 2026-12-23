@@ -14,17 +14,17 @@ describe("Dated supply", () => {
     const { state } = feed(
       buildSeed(),
       "deliveries",
-      id + ",A,100,2027-05-03\n" + id + ",B,2000,2027-05-18",
+      id + ",A,100,2027-01-11\n" + id + ",B,2000,2027-01-26",
     );
     const p = supplyPosition(state, id);
-    expect(p.firstGap).toBe("2027-05-03");
+    expect(p.firstGap).toBe("2027-01-11"); // 3 May build, less 16 weeks of assembly
     expect(p.net).toBe(1040);
     expect(p.buy).toBe(1100);
     expect(p.expedite).toBe(1040);
     expect(p.purchasesAfterRush).toBe(0);
     expect(p.moves[0].line).toBe("B");
     expect(p.surplus).toBe(520);
-    expect(p.orderBy).toBe("2026-12-14");
+    expect(p.orderBy).toBe("2026-08-24");
   });
   it("reserves stock, handles same-day receipts first and consolidates builds", () => {
     const d = "2027-01-12";
@@ -185,19 +185,19 @@ it("expedites later receipts first so a second gap is also covered", () => {
   s.stock[id] = {
     onHand: 300,
     deliveries: [
-      { date: "2027-05-06", qty: 300, line: "A" },
-      { date: "2027-06-26", qty: 1400, line: "B" },
+      { date: "2027-01-14", qty: 300, line: "A" },
+      { date: "2027-04-20", qty: 1400, line: "B" },
     ],
   };
   const p = supplyPosition(s, id);
-  expect(p.moves).toEqual([{ line: "B", qty: 1280, date: "2027-06-26" }]);
+  expect(p.moves).toEqual([{ line: "B", qty: 1280, date: "2027-04-20" }]);
   const demand = p.byProduct;
   const changed = {
     onHand: 300,
     deliveries: [
-      { date: "2027-05-06", qty: 300 },
+      { date: "2027-01-14", qty: 300 },
       { date: p.firstGap, qty: p.expedite },
-      { date: "2027-06-26", qty: 1400 - p.expedite },
+      { date: "2027-04-20", qty: 1400 - p.expedite },
     ],
   };
   expect(schedule(changed, demand, 20).net).toBe(0);

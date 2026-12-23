@@ -3,11 +3,14 @@
 import { impact, today } from "./controls.js";
 import { changeById, rolledCost, dated } from "./rules.js";
 import { validDate } from "./exchange.js";
+import { assessSites, bySite } from "./plantplan.js";
 
 const round = (n) => Math.round(n * 100) / 100;
 
 // Stock on the shelf that no remaining demand will use.
-const idleOnHand = (p) => Math.max(0, p.onHand - p.gross - p.reserve);
+// Stock that a change scraps is lost whatever later demand says.
+const idleOnHand = (p) =>
+  Math.max(p.scrapped || 0, p.onHand - p.gross - p.reserve, 0);
 // Open orders that no remaining demand will use, after the shelf stock is counted.
 const idleOnOrder = (p) =>
   Math.max(0, p.onHand + p.onOrder - p.gross - p.reserve) - idleOnHand(p);
@@ -30,10 +33,12 @@ export function fingerprint(s, c) {
       c.effectiveDate,
       c.disposition,
       c.financeInputs || {},
+      ...(c.sites || c.dispositions ? [c.sites || [], c.dispositions || []] : []),
       revs.map((r) => [r.id, r.cost, r.lifecycle]),
       s.bomLines
         .filter((l) => ids.has(l.parentRevId))
         .map((l) => [l.parentRevId, l.childItemId, l.qty]),
+      ...(c.sourceEdits?.length ? [c.sourceEdits] : []),
     ]),
   );
 }
@@ -56,6 +61,7 @@ export function costView(s, date) {
 export function assess(s, id, cutover) {
   const c = changeById(s, id);
   if (!c || c.type !== "ECO") return null;
+  if (!cutover && bySite(s, c)) return assessSites(s, id);
   const date = validDate(cutover)
     ? cutover
     : validDate(c.effectiveDate)
@@ -69,6 +75,7 @@ export function assess(s, id, cutover) {
     return {
       id: x.id,
       description: x.description,
+      made: !!x.made,
       price: x.price,
       demandBefore: x.old.gross,
       demandAfter: x.gross,
@@ -77,6 +84,7 @@ export function assess(s, id, cutover) {
       stranded: round(stranded),
       committed: round(committed),
       scrap: scrapAll ? round(stranded) : 0,
+      scrapQty: x.scrapped || 0,
       newBuy: round(Math.max(0, x.amount - x.old.amount)),
       avoided: round(Math.max(0, x.old.amount - x.amount)),
     };

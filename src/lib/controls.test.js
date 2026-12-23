@@ -105,7 +105,7 @@ it("keeps scenario calculations local and validates purchase dates", () => {
   const x = inventory(s).find((r) => r.id === "320-00310");
   expect(x.buy).toBe(1600);
   expect(inventory(s, 100, "", 1).find((r) => r.id === x.id).deadline).toBe(
-    "2026-12-07",
+    "2026-08-17", // 20 week supplier lead, before 16 weeks of card and server assembly
   );
   expect(inventory(s, 0).reduce((n, x) => n + x.buy, 0)).toBe(0);
   expect(inventory(s, 200).find((r) => r.id === x.id).gross).toBe(3760);

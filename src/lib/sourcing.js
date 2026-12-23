@@ -228,17 +228,18 @@ export function ltbPlan(s, itemId, input = {}) {
       yieldQty = Math.ceil(((p.gross + tail + serviceQty) * loss) / 100);
     return { tail, serviceQty, yieldQty, need: p.gross + tail + serviceQty + yieldQty };
   };
-  const floor = total(low).need + p.reserve;
+  const floor = total(low).need + p.reserve,
+    onOrder = p.onOrder - p.unconfirmed; // orders nobody has dated cannot cover a final buy
   const scenarios = [
     ["Conservative", low],
     ["Baseline", 1],
     ["Aggressive", high],
   ].map(([name, mult]) => {
     const t = total(mult);
-    const net = Math.max(0, t.need + p.reserve - p.onHand - p.onOrder);
+    const net = Math.max(0, t.need + p.reserve - p.onHand - onOrder);
     const buy = net > 0 ? Math.ceil(Math.max(net, p.moq) / p.pack) * p.pack : 0;
     // what is left over if you buy this much and demand comes in at the conservative level
-    const excess = Math.max(0, p.onHand + p.onOrder + buy - floor);
+    const excess = Math.max(0, p.onHand + onOrder + buy - floor);
     return {
       name,
       mult,
@@ -246,7 +247,7 @@ export function ltbPlan(s, itemId, input = {}) {
       ...t,
       safety: p.reserve,
       onHand: p.onHand,
-      onOrder: p.onOrder,
+      onOrder,
       net,
       buy,
       cash: round(buy * price),
@@ -349,7 +350,7 @@ export function alternates(s, itemId, weights = weightsOf(s)) {
   for (const link of s.alternates || []) {
     if (link.itemId !== itemId || !itemById(s, link.altItemId)) continue;
     const p = supplyPosition(s, link.altItemId),
-      free = Math.max(0, p.onHand + p.onOrder - p.gross - p.reserve),
+      free = Math.max(0, p.onHand + p.onOrder - p.unconfirmed - p.gross - p.reserve),
       quoted = amlOf(s, link.altItemId)
         .map((a) => quoteStock(s, link.altItemId, a.part.mpn))
         .filter((x) => x != null);

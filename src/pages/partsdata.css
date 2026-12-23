@@ -1,0 +1,7 @@
+/* Parts data pages. Everything else reuses the edge and lab styles. */
+.partfacts { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 8px 0 12px; }
+.partfacts dt { color: var(--muted); font-size: 12px; }
+.partfacts dd { margin: 0; font-size: 13px; }
+.noticebox details { margin: 10px 0; }
+.noticebox summary { cursor: pointer; }
+.edge code { overflow-wrap: anywhere; }

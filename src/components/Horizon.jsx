@@ -225,7 +225,7 @@ export function Horizon() {
         <p>
           One build day per month. Balances start with workspace on-hand, shared
           across the selected plant's products. Dated receipts through build day
-          cover demand. Later receipts carry forward. Undated POs are excluded.
+          cover demand. Later receipts carry forward. Undated and overdue POs are excluded.
           Order dates use supplier lead time in calendar weeks. Net need
           includes the reserve, then MOQ and pack rounding are applied. No
           demand means no replenishment. Exposure assumes suggested receipts
@@ -508,7 +508,7 @@ export function Horizon() {
                 Minimum {chosen.terms.moq || 1} · Multiple{" "}
                 {chosen.terms.pack || 1} · Lead{" "}
                 {chosen.terms.leadTimeWeeks ?? "unknown"} weeks ·{" "}
-                {chosen.undated} undated units excluded
+                {chosen.undated} undated or overdue units excluded
               </p>
               <div className="hz-scroll" tabIndex={0}>
                 <table aria-label="Projected stock">

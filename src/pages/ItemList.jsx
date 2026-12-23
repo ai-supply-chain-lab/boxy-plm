@@ -6,7 +6,7 @@ import { useStore } from "../lib/store.jsx";
 import {
   ItemLink,
   Lifecycle,
-  Status,
+  RevStatus,
   Flags,
   CopyCsv,
   Link,
@@ -19,6 +19,7 @@ import {
   LIFECYCLES,
   currentRev,
   pendingRev,
+  scheduledRev,
   sourcingFlags,
   money,
 } from "../lib/rules.js";
@@ -36,13 +37,13 @@ const columns = [
     header: () => <Term k="Rev">Rev</Term>,
     accessorFn: (x) => x.r.rev,
     size: 120,
-    cell: ({ row: { original: { r, p } } }) => (
+    cell: ({ row: { original: { r, p, scheduled } } }) => (
       <>
         {r.rev}
-        {r.status !== "Released" && (
+        {(r.status !== "Released" || scheduled) && (
           <>
             {" "}
-            <Status value={r.status} />
+            <RevStatus rev={r} />
           </>
         )}
         {p && r.status === "Released" && (
@@ -131,6 +132,7 @@ export default function ItemList() {
         i,
         r: currentRev(s, i.id),
         p: pendingRev(s, i.id),
+        scheduled: !!scheduledRev(s, i.id),
         f: sourcingFlags(s, i.id),
       }))
       .filter(

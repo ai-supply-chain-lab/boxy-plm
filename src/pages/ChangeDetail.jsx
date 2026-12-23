@@ -1,3 +1,6 @@
+import { ChangeCustomFields } from "../components/CustomFields.jsx";
+import { fieldProblems } from "../lib/fields.js";
+import { RouteSentence } from "./Flow.jsx";
 import { readySteps, eligible } from "../lib/flow.js";
 import { Button } from "../components/kit/button";
 import { ChangeTools } from "./Workspace.jsx";
@@ -6,6 +9,7 @@ import { TitleBlock, RevBubble, Unbroken, ReleaseStamp } from "../components/Tit
 import { UnsavedGuard } from "../components/UnsavedGuard.jsx";
 import { DataTable } from "../components/DataTable.jsx";
 import { ImpactCard, EscalationNote } from "../components/ImpactCard.jsx";
+import { AgentOrigin } from "./ChangeAgent.jsx";
 import { ComplianceGate, gapCount } from "../components/ComplianceGate.jsx";
 import { complianceGate } from "../lib/readiness.js";
 import { useStore } from "../lib/store.jsx";
@@ -27,10 +31,14 @@ import {
   NotFound,
 } from "../components/ui.jsx";
 import { Redlines } from "./ItemDetail.jsx";
+import { SourceEdits } from "../components/SourceEdits.jsx";
 import {
   changeById,
   currentRev,
   releaseProblems,
+  releaseWarnings,
+  dutyConflict,
+  todayIso,
   diffBom,
   diffAttrs,
   whereUsed,
@@ -49,7 +57,7 @@ const STEP_HELP = {
   Draft: "Author writes it and picks the items",
   "In Review": "Assigned reviewers sign",
   Approved: "Ready to go live",
-  Released: "New revisions in use",
+  Released: "New revisions locked and dated",
   Submitted: "Waiting for an engineer",
   "In Work": "An ECO is doing the change",
   Closed: "Finished",
@@ -57,6 +65,9 @@ const STEP_HELP = {
 
 import { Impact as PurchaseImpact } from "./ControlPage.jsx";
 import { FinanceGate, ChangeExtras } from "./Edge.jsx";
+import { NoticeBox } from "./PartsData.jsx";
+import { siteProblems } from "../lib/plants.js";
+import { PlantCutover } from "../components/PlantCutover.jsx";
 import { missingUses, runout } from "../lib/review.js";
 import { can, canSignImpact } from "../lib/access.js";
 import { assess, financeState } from "../lib/finance.js";
@@ -99,16 +110,17 @@ export default function ChangeDetail({ id }) {
     isEco && ["Draft", "In Review", "Approved"].includes(c.status)
       ? [
           ...releaseProblems(s, c),
+          ...(draft ? fieldProblems(s, c) : []),
+          ...siteProblems(s, c),
           ...outstanding(s, c.id).map(
             (r) => r.id + " · " + r.title + " · pending release gate",
           ),
         ]
       : [];
+  const warnings =
+    isEco && ["Draft", "In Review", "Approved"].includes(c.status) ? releaseWarnings(s, c) : [];
   const pendRev = (itemId) =>
-    s.revisions.find(
-      (r) =>
-        r.itemId === itemId && r.ecoId === c.id && r.status !== "Superseded",
-    );
+    s.revisions.find((r) => r.itemId === itemId && r.ecoId === c.id);
   const fromRevObj = (a) =>
     a.fromRev
       ? s.revisions.find((r) => r.itemId === a.itemId && r.rev === a.fromRev)
@@ -306,6 +318,8 @@ export default function ChangeDetail({ id }) {
         )}
       </nav>
       {c.status === "In Review" && <EscalationNote id={c.id} />}
+      {c.notice && <NoticeBox c={c} />}
+      <AgentOrigin c={c} />
       {!isEco && c.affected.length > 0 && <ImpactCard c={c} />}
       {isEco && ["Draft", "In Review", "Approved"].includes(c.status) && (
         <PurchaseImpact key={c.id + String(c.effectiveDate)} change={c} />
@@ -316,6 +330,7 @@ export default function ChangeDetail({ id }) {
           <ComplianceGate c={c} />
         </div>
       )}
+      <PlantCutover c={c} />
       {isEco && c.status !== "Cancelled" && (
         <div id="eco-money" tabIndex={-1}>
           <FinanceGate key={"fin" + c.id + String(c.effectiveDate)} c={c} />
@@ -433,6 +448,7 @@ export default function ChangeDetail({ id }) {
           ) : (
             <Empty>No affected items yet.</Empty>
           )}
+          {isEco && <SourceEdits c={c} />}
         </section>
 
         {isEco && c.affected.length > 0 && (
@@ -512,6 +528,16 @@ export default function ChangeDetail({ id }) {
                     All lifecycle and completeness rules pass.
                   </p>
                 )}
+                {warnings.length > 0 && (
+                  <div className="review-note">
+                    <b>Worth a look. These do not block release.</b>
+                    <ul className="problems">
+                      {warnings.map((w) => (
+                        <li key={w}>{w}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
               </>
             )}
           </section>
@@ -584,6 +610,7 @@ export default function ChangeDetail({ id }) {
               </label>
             )}
           </div>
+          <ChangeCustomFields c={c} editable={edit} />
           {isEco && draft && <Cutover c={c} edit={edit} save={save} />}
           <label className="field">
             <span>Description</span>
@@ -873,7 +900,7 @@ function ChangeNextStep({ c, problems }) {
           ) : null
         }
       >
-        Engineering, Supply Chain and Quality will each be asked to approve.
+        <RouteSentence c={c} />{" "}
         Once submitted, the ECO is locked while they review.
         {gaps > 0 && (
           <p>
@@ -1005,7 +1032,9 @@ function ChangeNextStep({ c, problems }) {
                   const ok = run(
                     "releaseChange",
                     { changeId: c.id },
-                    `${c.id} released. New revisions are live.`,
+                    c.effectiveDate > todayIso()
+                      ? `${c.id} released. Builds switch on ${shortDate(c.effectiveDate + "T12:00:00")}.`
+                      : `${c.id} released. New revisions are in use.`,
                   );
                   if (!ok) justReleased = null;
                 },
@@ -1016,9 +1045,10 @@ function ChangeNextStep({ c, problems }) {
           </Button>
         }
       >
-        Every affected part moves to its new revision in the record at the same
-        moment. Orders and builds switch on the effective date,{" "}
-        {shortDate(c.effectiveDate + "T12:00:00")}.
+        Every affected part gets its new revision released and locked at the same
+        moment. The current revisions stay in use until the effective date,{" "}
+        {shortDate(c.effectiveDate + "T12:00:00")}. Builds from that day on use the
+        new ones.
         <UnchangedNote ids={unchangedParts(s, c)} />
       </NextStep>
     ) : (
@@ -1032,7 +1062,14 @@ function ChangeNextStep({ c, problems }) {
     );
   return (
     <NextStep tone="done" title={`Released on ${shortDate(c.releasedAt)}`}>
-      {c.affected.map((a) => `${a.itemId} is now Rev ${a.toRev}`).join(", ")}.{" "}
+      {c.affected
+        .map((a) =>
+          c.effectiveDate > todayIso()
+            ? `${a.itemId} moves to Rev ${a.toRev} on ${shortDate(c.effectiveDate + "T12:00:00")}`
+            : `${a.itemId} is now Rev ${a.toRev}`,
+        )
+        .join(", ")}
+      .{" "}
       {c.linked.length ? `${c.linked.join(", ")} closed.` : ""}
       <p>
         <b>The record changed. Stock and open orders did not.</b>{" "}
@@ -1079,6 +1116,7 @@ function Approvals({ c }) {
   const [proof, sign] = useState("");
   const { s, user, run } = useStore();
   const [comment, setComment] = useState("");
+  const [reason, setReason] = useState("");
   const [ticks, setTicks] = useState([false, false, false]);
   const checks = [
     <>
@@ -1152,6 +1190,11 @@ function Approvals({ c }) {
               </div>
             </div>
             {a.comment && <p className="sig-note">"{a.comment}"</p>}
+            {a.override && (
+              <p className="sig-note">
+                <b>Emergency override.</b> {a.override.conflict} Reason given: "{a.override.reason}"
+              </p>
+            )}
             {mine && (
               <p className="sig-note sig-yours">Your signature is due here. Sign below.</p>
             )}
@@ -1177,6 +1220,7 @@ function Approvals({ c }) {
             : null;
         const gate = review && financeState(s, c, review);
         const combined = gate?.required && !gate.valid;
+        const conflict = dutyConflict(c, user, a.role);
         return (
           <section key={a.role} className="sig-act" aria-label={`Sign as ${a.role}`}>
             <h3 className="sig-act-h">Sign as {a.role}</h3>
@@ -1217,6 +1261,27 @@ function Approvals({ c }) {
                 </small>
               </fieldset>
             )}
+            {conflict && (
+              <div className="review-note">
+                <b>{conflict}</b>
+                {user.role === "Admin" ? (
+                  <label className="field">
+                    <span>
+                      In an emergency an Admin can continue. The reason stays with the signature and in
+                      the audit trail.
+                    </span>
+                    <input
+                      value={reason}
+                      onChange={(e) => setReason(e.target.value)}
+                      placeholder="Why nobody else can sign (at least 10 characters)"
+                      aria-label="Emergency override reason"
+                    />
+                  </label>
+                ) : (
+                  <p className="muted">You can still reject it with a reason.</p>
+                )}
+              </div>
+            )}
             {mine && (
               <div className="ap-act">
                 <input
@@ -1248,8 +1313,9 @@ function Approvals({ c }) {
                 <Button
                   className="go"
                   disabled={
-                    a.role === "Supply Chain" &&
-                    (!ticks.every(Boolean) || !comment.trim())
+                    (a.role === "Supply Chain" &&
+                      (!ticks.every(Boolean) || !comment.trim())) ||
+                    (!!conflict && (user.role !== "Admin" || reason.trim().length < 10))
                   }
                   onClick={() => {
                     if (
@@ -1260,6 +1326,7 @@ function Approvals({ c }) {
                           role: a.role,
                           decision: "Approved",
                           checklist: ticks,
+                          ...(conflict ? { override: reason } : {}),
                           ...(combined
                             ? {
                                 reviewedImpact: {
@@ -1309,7 +1376,7 @@ function Approvals({ c }) {
           </section>
         );
       })}
-      <UnsavedGuard dirty={!!proof || !!comment || ticks.some(Boolean)} what="this approval" />
+      <UnsavedGuard dirty={!!proof || !!comment || !!reason || ticks.some(Boolean)} what="this approval" />
     </>
   );
 }

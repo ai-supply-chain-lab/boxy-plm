@@ -7,14 +7,19 @@ import { mayApply } from "./src/lib/concurrency.js";
 import { visible, level as permissionLevel } from "./src/lib/access.js";
 let actionTail = Promise.resolve();
 import { scheduleMarket } from "./market.mjs";
+import { scheduleParts } from "./partsdata.mjs";
 import {
   deliverQueued,
   connectorEndpoint,
+  erpRequest,
+  failureOf,
   inventoryPreview,
   openPosPreview,
   scheduleERP,
 } from "./erp.mjs";
 import { controls } from "./stewardship.mjs";
+import { integrations } from "./integrations.mjs";
+import { onshapeRoute } from "./src/server/onshape.mjs";
 import { comparePacket } from "./src/lib/exchange.js";
 import http from "node:http";
 import { DatabaseSync } from "node:sqlite";
@@ -32,6 +37,8 @@ import {
   planAlerts,
 } from "./src/lib/followup.js";
 import { createHmac } from "node:crypto";
+import { renameDemoValues } from "./src/lib/storage.js";
+import { scimSettings, directoryEndpoint } from "./saas/tenant.mjs";
 process.umask(0o077);
 const port = Number(process.env.PORT || 4179),
   host = "127.0.0.1:" + port;
@@ -68,6 +75,11 @@ const fresh = !cloud && !db.prepare("SELECT 1 FROM workspace").get();
 const { read, save, verify, manage, auto } = cloud || controls(db, test);
 if (!cloud && !db.prepare("SELECT 1 FROM workspace").get())
   save(buildSeed(), "System", "Initial seed");
+// A team database created before the demo names changed is brought up to date once.
+if (!cloud && !fresh) {
+  const kept = read(), renamed = renameDemoValues(kept);
+  if (JSON.stringify(renamed) !== JSON.stringify(kept)) save({ ...renamed, serial: (kept.serial || 0) + 1 }, "System", "Demo names updated");
+}
 if (!cloud && (fresh || process.argv.includes("--rotate"))) {
   const accounts = [
     ...read().users,
@@ -199,6 +211,28 @@ function announce(state, entry) {
   for (const hook of state.webhooks || [])
     if (hook.events.includes(event)) deliver(hook, webhookBody(entry));
 }
+// One writer at a time: API writes and agent drafts wait in the same line as /action.
+async function takeTurn(work) {
+  const previous = actionTail;
+  let unlock;
+  actionTail = new Promise((done) => {
+    unlock = done;
+  });
+  await previous;
+  try {
+    return await work();
+  } finally {
+    unlock();
+  }
+}
+const connect = await integrations({
+  read,
+  save,
+  hash,
+  takeTurn,
+  announce,
+  broadcast: (event) => broadcast(event),
+});
 const sessions = new Map(),
   html = readFileSync("dist/index.html", "utf8");
 const escape = (x) =>
@@ -296,6 +330,7 @@ const digi = test
       }),
     }
   : scheduleMarket(read, save, process.env, onFeedSync);
+const partsLive = scheduleParts(read, save, test ? {} : process.env, onFeedSync);
 const erpLive = test
   ? {
       enabled: false,
@@ -331,6 +366,20 @@ const endpoints = {
 const automatic = !test && process.env.ERP_AUTO_RELEASE === "1";
 if (automatic && !connector)
   throw Error("Configure the ERP connector before enabling automatic release.");
+// Company directory provisioning, in shared hosting only. See saas/README.md.
+const directory = directoryEndpoint(scimSettings(), {
+  read,
+  save,
+  sessions,
+  blocked,
+  tooMany,
+  broadcast,
+  exclusive: (work) => {
+    const mine = actionTail.then(work);
+    actionTail = mine.catch(() => {});
+    return mine;
+  },
+});
 let draining = false;
 async function drain() {
   if (draining || !automatic) return;
@@ -354,12 +403,13 @@ async function drain() {
 if (automatic) setInterval(drain, 30000).unref();
 http
   .createServer(async (req, res) => {
-    const send = (obj, status = 200) => {
+    const send = (obj, status = 200, type) => {
       res.writeHead(status, {
         "Content-Type":
-          typeof obj === "string"
+          type ||
+          (typeof obj === "string"
             ? "text/html; charset=utf-8"
-            : "application/json",
+            : "application/json"),
         "Cache-Control": "no-store",
         "X-Frame-Options": "DENY",
         "X-Content-Type-Options": "nosniff",
@@ -371,6 +421,8 @@ http
       res.end();
     };
     try {
+      if (directory && /^\/scim\/v2(\/|\?|$)/.test(req.url))
+        return await directory(req, res);
       const bearer =
         /^\/(mcp$|api\/v1(\/|\?|$))/.test(req.url) &&
         req.headers.authorization?.match(/^Bearer (lat_[a-f0-9]{48})$/)?.[1];
@@ -430,8 +482,11 @@ http
           res.writeHead(202);
           return res.end();
         }
-        const out = api(state, actor, req.method, req.url);
-        return send(out.body, out.status);
+        const out =
+          req.method === "GET"
+            ? api(state, actor, "GET", req.url)
+            : await connect.write(req, bearer);
+        return send(out.body, out.status, out.type);
       }
       if (cloud && (await cloud.auth(req, res, sessions))) return;
       const url = req.url,
@@ -730,6 +785,7 @@ http
               live: {
                 erp: erpLive.status(),
                 digikey: digi.status(),
+                parts: partsLive.status(),
               },
             }) +
             "\n\n",
@@ -749,6 +805,7 @@ http
           live: {
             erp: erpLive.status(),
             digikey: digi.status(),
+            parts: partsLive.status(),
             clients: sseClients.size,
           },
         });
@@ -758,6 +815,7 @@ http
           serial: s.serial || 0,
           erp: erpLive.status(),
           digikey: digi.status(),
+          parts: partsLive.status(),
           erpOutbound: !!endpoints.erp,
           market: !!endpoints.market,
           clients: sseClients.size,
@@ -768,6 +826,7 @@ http
           state: redact(s, user),
           sso: !!cloud,
           iap: !!cloud?.iap,
+          directory: scimSettings()?.roles,
           sandbox: !!connector && process.env.ERP_MODE === "sandbox",
           automatic,
           erpConnector: !!connector,
@@ -778,10 +837,12 @@ http
           live: {
             erp: erpLive.status(),
             digikey: digi.status(),
+            parts: partsLive.status(),
           },
           erp: !!endpoints.erp,
           ai: !!endpoints.ai,
           market: !!endpoints.market,
+          agent: connect.agent,
         };
         return send(
           html.replace(
@@ -799,6 +860,13 @@ http
       )
         return send({ error: "Unknown request" }, 400);
       const p = JSON.parse(body);
+      if (url === "/agent/draft") {
+        const out = await connect.fromScreen(id, p);
+        return send(out.body, out.status);
+      }
+      // A draft that says "AI agent" may only come from the agent itself.
+      if (url === "/action" && p.payload?.kind === "agentPropose")
+        return send({ error: "Drafts are made by the agent on the server." }, 403);
       if (url === "/sessions") {
         if (cloud?.iap || user.role !== "Admin")
           return send({ error: "Admin only." }, 403);
@@ -893,14 +961,20 @@ http
         if ((source === "all" || source === "digikey") && digi.enabled) {
           out.digikey = await digi.refresh();
         }
+        if ((source === "all" || source === "parts") && partsLive.enabled)
+          out.parts = await partsLive.refresh();
         const latest = await read();
         latest.currentUserId = id;
         return send({
           results: out,
           serial: latest.serial || 0,
           state: redact(latest, user),
-          live: { erp: erpLive.status(), digikey: digi.status() },
+          live: { erp: erpLive.status(), digikey: digi.status(), parts: partsLive.status() },
         });
+      }
+      if (url === "/cad/onshape") {
+        const out = await onshapeRoute(s, user, p, process.env);
+        return send(out.body, out.status);
       }
       if (url === "/admin") {
         if (cloud)
@@ -1068,7 +1142,7 @@ http
           c.affected.some((a) => !visible(s, user, a.itemId))
         )
           return send({ error: "Release access required." }, 403);
-        const response = await fetch(connector, {
+        const response = await erpRequest(process.env)(connector, {
           method: "POST",
           redirect: "error",
           signal: AbortSignal.timeout(15000),
@@ -1077,7 +1151,13 @@ http
             Authorization: "Bearer " + process.env.ERP_TOKEN,
           },
           body: JSON.stringify(
-            translate({ action: "readback", order: c.id }, process.env),
+            translate(
+              {
+                action: "readback",
+                order: c.id,
+              },
+              process.env,
+            ),
           ),
         });
         if (!response.ok)
@@ -1158,7 +1238,7 @@ http
         return send({ error: "A transfer is already pending." }, 409);
       if (name === "erp") pending.add(c.id);
       try {
-        const response = await fetch(endpoint, {
+        const response = await (name === "erp" ? erpRequest(process.env) : fetch)(endpoint, {
           method: "POST",
           redirect: "error",
           signal: AbortSignal.timeout(15000),
@@ -1175,7 +1255,10 @@ http
             name === "erp" ? translate(data, process.env) : data,
           ),
         });
-        if (!response.ok) throw Error("HTTP " + response.status);
+        if (!response.ok)
+          throw Object.assign(Error("HTTP " + response.status), {
+            why: name === "erp" ? await failureOf(response) : null,
+          });
         const rawReply = await response.json();
         const reply =
           name === "erp" ? translate(rawReply, process.env, true) : rawReply;
@@ -1192,6 +1275,7 @@ http
               detail: ok
                 ? "All rows matched"
                 : differences.slice(0, 10).join(" · "),
+              steps: reply.done,
             },
           });
           if (!saved.error) {
@@ -1235,7 +1319,9 @@ http
           fields: {
             status: "Gateway failed",
             detail:
+              e.why?.message ||
               "Delivery unconfirmed. Check ERP before retrying with the same order ID.",
+            steps: e.why?.steps,
           },
         });
         if (!result.error) {
@@ -1250,7 +1336,7 @@ http
         }
         return send(
           {
-            error: "Delivery unconfirmed. Check ERP before retrying.",
+            error: e.why?.message || "Delivery unconfirmed. Check ERP before retrying.",
             ...(result.state ? { state: redact(result.state, user) } : {}),
           },
           502,

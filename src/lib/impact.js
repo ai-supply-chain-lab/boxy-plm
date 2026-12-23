@@ -6,6 +6,7 @@ import {
   isPurchased,
   sourcingFlags,
   itemById,
+  rolledCost,
 } from "./rules.js";
 
 /**
@@ -16,7 +17,7 @@ export function ecrImpact(s, c) {
   const rows = (c.affected || []).map((a) => {
     const item = itemById(s, a.itemId);
     const rev = currentRev(s, a.itemId);
-    const cost = Number(rev?.cost) || 0;
+    const cost = isPurchased(s, a.itemId) ? Number(rev?.cost) || 0 : rolledCost(s, a.itemId);
     const stock = s.stock?.[a.itemId] || {};
     const tops = topAssembliesUsing(s, a.itemId);
     const units = (s.buildPlan || [])

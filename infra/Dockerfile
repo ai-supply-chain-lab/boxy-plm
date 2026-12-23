@@ -18,9 +18,10 @@ ENV NODE_ENV=production \
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
-COPY team.mjs hosted.mjs stewardship.mjs recovery.mjs market.mjs erp.mjs ./
+COPY team.mjs hosted.mjs stewardship.mjs recovery.mjs market.mjs partsdata.mjs erp.mjs integrations.mjs agent.mjs ./
 COPY src ./src
 COPY --from=builder /app/dist ./dist
+COPY saas ./saas
 # never run as root
 USER node
 EXPOSE 8080

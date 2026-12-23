@@ -162,7 +162,7 @@ it("isolates delayed-receipt scenarios from the saved plan", () => {
       net: 0,
       onHand: 0,
       byProduct: [{ need: 10, date: "2026-12-10" }],
-      timeline: [{ received: 10, date: "2026-12-10" }],
+      confirmed: [{ qty: 10, date: "2026-12-10" }],
     },
   ];
   expect(stress(rows, 0, 0)).toEqual([]);

@@ -21,7 +21,9 @@ import {
   lastTimeBuy,
   isPurchased,
   shortDate,
+  byBuild,
 } from "../lib/rules.js";
+import { PlanGaps, ChaseList } from "../components/SupplyNotes.jsx";
 
 const n = (v) => v.toLocaleString();
 const columns = [
@@ -29,10 +31,10 @@ const columns = [
   { id: "desc", header: "Description", size: 220, accessorFn: (x) => x.r.description },
   { id: "gross", header: () => <Term k="Gross requirement">Gross req.</Term>, size: 95, meta: { num: true }, accessorFn: (x) => x.p.gross, cell: ({ getValue }) => n(getValue()) },
   { id: "hand", header: () => <Term k="On hand">On hand</Term>, size: 90, meta: { num: true }, accessorFn: (x) => x.p.onHand, cell: ({ getValue }) => n(getValue()) },
-  { id: "order", header: () => <Term k="On order">On order</Term>, size: 90, meta: { num: true }, accessorFn: (x) => x.p.onOrder, cell: ({ getValue }) => n(getValue()) },
+  { id: "order", header: () => <Term k="On order">On order</Term>, size: 90, meta: { num: true }, accessorFn: (x) => x.p.onOrder, cell: ({ getValue, row: { original: { p } } }) => p.unconfirmed ? <span title={n(p.unconfirmed) + " have no confirmed arrival and are not counted"}>{n(getValue())} <small className="muted">{p.unconfirmed === p.onOrder ? "not confirmed" : n(p.unconfirmed) + " not confirmed"}</small></span> : n(getValue()) },
   { id: "net", header: () => <Term k="Net shortage">Net shortage</Term>, size: 110, meta: { num: true }, accessorFn: (x) => x.p.net, cell: ({ getValue }) => getValue() ? <b className="short">{n(getValue())}</b> : <span className="muted">covered</span> },
   { id: "moq", header: () => <Term k="MOQ">MOQ</Term>, size: 80, meta: { num: true }, accessorFn: (x) => x.p.moq, cell: ({ getValue }) => n(getValue()) },
-  { id: "buy", header: "Suggested buy", size: 115, meta: { num: true }, accessorFn: (x) => x.p.buy, cell: ({ getValue }) => getValue() ? <b>{n(getValue())}</b> : "" },
+  { id: "buy", header: "Suggested buy", size: 115, meta: { num: true }, accessorFn: (x) => x.p.buy, cell: ({ getValue, row: { original: { p } } }) => p.blocked ? <span className="short" title={p.blocked}>No source for {n(p.uncovered)}</span> : getValue() ? <b>{n(getValue())}</b> : "" },
   { id: "lead", header: "Lead time", size: 90, meta: { num: true }, accessorFn: (x) => x.p.lead, cell: ({ getValue }) => getValue() + " wk" },
   {
     id: "deadline", header: "Deadline", size: 190,
@@ -74,15 +76,22 @@ function CoverageGrid({ s, rows }) {
   const dates = [...new Set((s.buildPlan || []).map((b) => b.date))].sort();
   const builds = (d) => s.buildPlan.filter((b) => b.date === d);
   const data = rows.map((x) => {
+    // columns are finished builds; the part itself is needed earlier, while assemblies are built
+    const groups = byBuild(x.p);
+    let last = x.p.onHand;
     const cells = dates.map((d) => {
-      const upto = x.p.timeline.filter((t) => t.date <= d);
-      const at = upto[upto.length - 1];
-      const need = x.p.timeline.filter((t) => t.date === d).reduce((a, t) => a + t.need, 0);
-      const balance = at ? at.balance : x.p.onHand;
-      const isShort = balance < 0 || (need > 0 && balance < (x.p.reserve || 0));
-      const orderBy = new Date(Date.parse(d + "T12:00:00") - x.p.lead * 7 * 864e5)
-        .toLocaleDateString("sv-SE");
-      return { d, need, balance, isShort, isLate: isShort && orderBy < now, orderBy };
+      const g = groups.find((r) => r.date === d);
+      if (g?.need) last = g.balance;
+      const isShort = !!g?.need && g.short;
+      return {
+        d,
+        need: g?.need || 0,
+        balance: last,
+        isShort,
+        isLate: isShort && !!g.orderBy && g.orderBy < now,
+        orderBy: g?.orderBy || "",
+        needBy: g?.needBy || "",
+      };
     });
     return { ...x, cells };
   });
@@ -103,14 +112,16 @@ function CoverageGrid({ s, rows }) {
       const c = row.original.cells[k];
       const tone = c.isLate ? "late" : c.isShort ? "short" : c.need ? "covered" : "idle";
       const what = c.isLate
-        ? `Short, order date ${shortDate(c.orderBy)} has passed`
+        ? `Short, order date ${shortDate(c.orderBy + "T12:00:00")} has passed`
         : c.isShort
-          ? `Short, order by ${shortDate(c.orderBy)}`
+          ? c.orderBy
+            ? `Short, order by ${shortDate(c.orderBy + "T12:00:00")}`
+            : "Short, lead time unknown"
           : c.need
             ? "Covered"
             : "No demand on this date";
       return (
-        <span className={"sp-cell sp-" + tone} title={`Needs ${c.need.toLocaleString()}. ${what}.`}>
+        <span className={"sp-cell sp-" + tone} title={`Needs ${c.need.toLocaleString()}${c.needBy ? " by " + shortDate(c.needBy + "T12:00:00") : ""}. ${what}.`}>
           <span className="sr">{what}. Projected stock </span>
           {c.balance < 0 ? "−" + Math.abs(c.balance).toLocaleString() : c.balance.toLocaleString()}
           {c.need > 0 && <small>needs {c.need.toLocaleString()}</small>}
@@ -128,7 +139,7 @@ function CoverageGrid({ s, rows }) {
     <section className="sp-grid" aria-labelledby="sp-grid-title">
       <div className="sp-grid-head">
         <h2 id="sp-grid-title">
-          Coverage by build <span className="h-sub">projected stock after each build date, receipts included</span>
+          Coverage by build <span className="h-sub">projected stock once each build has its parts, confirmed receipts included</span>
         </h2>
         <ul className="sp-legend" aria-label="Legend">
           <li><i className="sp-sw sp-covered" aria-hidden="true" />Covered</li>
@@ -223,6 +234,7 @@ export default function SupplyPlan() {
       "Gross requirement",
       "On hand",
       "On order",
+      "Not confirmed",
       "Net shortage",
       "MOQ",
       "Suggested buy",
@@ -235,6 +247,7 @@ export default function SupplyPlan() {
       p.gross,
       p.onHand,
       p.onOrder,
+      p.unconfirmed,
       p.net,
       p.moq,
       p.buy,
@@ -294,12 +307,19 @@ export default function SupplyPlan() {
           <Term k="On hand">on hand</Term> and{" "}
           <Term k="On order">on order</Term> to get the{" "}
           <Term k="Net shortage">net shortage</Term>. Apply the supplier minimum
-          and round up to the pack multiple. Receipts arriving after a build
-          cannot cover that build.
+          and round up to the pack multiple. A receipt that arrives after the
+          part is needed cannot cover that build.
         </p>
         <p>
-          Each build uses the released BOM effective on its date. Undated
-          receipts count as available. A change order that is not released yet
+          <b>When a part is needed.</b> A server built on 3 May needs its cards
+          before that day, and the cards need their parts before that. The plan
+          steps back one build time at each level. Assemblies already in stock
+          are used first, so they lower the need for the parts inside them.
+        </p>
+        <p>
+          Each build uses the released BOM effective on its date. An open order
+          with no date, or a date that has passed, does not count as cover. It
+          is listed under Orders to confirm. A change order that is not released yet
           does not move these numbers.
         </p>
       </PageIntro>
@@ -331,6 +351,7 @@ export default function SupplyPlan() {
           ]}
         />
       </div>
+      <PlanGaps s={s} />
       <CoverageGrid s={s} rows={shown} />
       <section className="sp-section" aria-labelledby="sp-parts-title">
         <h2 id="sp-parts-title">
@@ -345,6 +366,7 @@ export default function SupplyPlan() {
           empty="Nothing is short. Every bought part is covered by stock and open orders."
         />
       </section>
+      <ChaseList rows={rows} />
     </>}
     </>
   );

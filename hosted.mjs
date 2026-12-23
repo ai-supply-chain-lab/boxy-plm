@@ -238,7 +238,12 @@ export function identity(claims, map, acr) {
 }
 export async function hosted(env = process.env, storage, transport) {
   if (env.BOXY_AUTH === "iap") return iapMode(env, storage);
-  storage ??= postgres(pool());
+  if (!storage) {
+    const db = pool();
+    // An idle connection the database closes is replaced, not a reason to stop.
+    db.on("error", (e) => console.error("Database connection lost:", e.message));
+    storage = postgres(db);
+  }
   const origin = new URL(env.PUBLIC_ORIGIN);
   const issuer = new URL(env.OIDC_ISSUER);
   if (
@@ -249,10 +254,13 @@ export async function hosted(env = process.env, storage, transport) {
     !env.OIDC_CLIENT_ID
   )
     throw Error("Check HTTPS and SSO configuration");
-  const mapping = JSON.parse(env.OIDC_SUBJECTS);
+  // Shared hosting finds people by directory id instead of a fixed list.
+  const tenant = env.BOXY_TENANT ? await import("./saas/tenant.mjs") : null;
+  const mapping = tenant ? {} : JSON.parse(env.OIDC_SUBJECTS);
   if (
-    !Object.keys(mapping).length ||
-    new Set(Object.values(mapping)).size !== Object.keys(mapping).length
+    !tenant &&
+    (!Object.keys(mapping).length ||
+    new Set(Object.values(mapping)).size !== Object.keys(mapping).length)
   )
     throw Error("Use one identity per account");
   const state = await storage.read();
@@ -307,7 +315,7 @@ export async function hosted(env = process.env, storage, transport) {
         requests.set(id, { state, nonce, verifier, expires: now + 300000 });
         const target = oidc.buildAuthorizationUrl(client, {
           redirect_uri: callback,
-          scope: "openid",
+          scope: env.OIDC_CLAIM === "oid" ? "openid profile" : "openid",
           state,
           nonce,
           code_challenge: await oidc.calculatePKCECodeChallenge(verifier),
@@ -332,7 +340,10 @@ export async function hosted(env = process.env, storage, transport) {
         idTokenExpected: true,
       });
       const claims = result.claims(),
-        user = identity(claims, mapping, env.OIDC_MFA_ACR);
+        user = tenant
+          ? tenant.tenantIdentity(claims, await storage.read(), env, res)
+          : identity(claims, mapping, env.OIDC_MFA_ACR);
+      if (!user) return true; // refused, with a page that says why
       const token = key();
       sessions.set(token, {
         id: user,

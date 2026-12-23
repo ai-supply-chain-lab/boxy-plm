@@ -53,7 +53,7 @@ This update makes a design change show its supply and money consequences before 
 
 **Workspace → Audit trail.** Search every change with its before and after value by record, person and date. Export the result and the approval history, including financial sign-offs, as CSV.
 
-**Workspace → API & integrations.** A read-only REST API under /api/v1 covers items, BOMs, where-used, revisions, suppliers, inventory, changes, financial impact, price history, alternates and last-time buy. An MCP endpoint at /mcp gives AI assistants seven tools over the same data. Both need team mode and an access token. An Admin creates a token that acts with one person's permissions. The token is shown once and only its SHA-256 fingerprint is stored. Example: `curl -H "Authorization: Bearer lat_..." http://127.0.0.1:4179/api/v1/inventory?short=1`. For Claude Code: `claude mcp add --transport http boxy http://127.0.0.1:4179/mcp --header "Authorization: Bearer lat_..."`. Webhooks post a short JSON message on submitted, decided and released changes, financial sign-off, item, supply and record updates. Set BOXY_WEBHOOK_SECRET on the server to sign deliveries with HMAC SHA-256 in X-Boxy-Signature. Use https addresses. Plain http is accepted for this computer only. The integration monitor lists connection status, import and transfer history, and webhook deliveries with retry. Delivery history is kept in memory and clears when the server stops. The MCP endpoint was tested with a scripted client, not with a live assistant.
+**Workspace → API & integrations.** A REST API under /api/v1 reads items, BOMs, where-used, revisions, suppliers, inventory, changes, financial impact, price history, alternates and last-time buy. An MCP endpoint at /mcp gives AI assistants ten tools over the same data. Both need team mode and an access token. An Admin creates a token that acts with one person's permissions. The token is shown once and only its SHA-256 fingerprint is stored. Example: `curl -H "Authorization: Bearer lat_..." http://127.0.0.1:4179/api/v1/inventory?short=1`. For Claude Code: `claude mcp add --transport http boxy http://127.0.0.1:4179/mcp --header "Authorization: Bearer lat_..."`. Webhooks post a short JSON message on submitted, decided and released changes, financial sign-off, item, supply and record updates. Set BOXY_WEBHOOK_SECRET on the server to sign deliveries with HMAC SHA-256 in X-Boxy-Signature. Use https addresses. Plain http is accepted for this computer only. The integration monitor lists connection status, import and transfer history, and webhook deliveries with retry. Delivery history is kept in memory and clears when the server stops. The MCP endpoint was tested with a scripted client, not with a live assistant.
 
 **Ask Boxy.** Five cross-module questions are answered from the record, each with the rows used and a note on how it was worked out: ECOs above a dollar amount of exposed inventory, components that threaten next quarter's production, the effect of a longer supplier lead time, approved alternates that lower spending, and how much to buy before a part becomes obsolete. Answers are rule-based. No AI model is involved.
 
@@ -86,6 +86,19 @@ Overview now opens with an invitation: **Start the 5-minute story**. A bar at th
 - Minimise it to a pill, or leave it with the cross. Progress is kept. Start it again from the Training hub.
 - In team mode the bar names the person a step needs and does not switch accounts.
 - The story reuses the worked example on the Training hub. The lessons are unchanged.
+
+## Planning and release rules, December 22
+
+These rules came out of a logic review. `src/lib/phase1.test.js` holds one test per case, plus a three-level example worked by hand.
+
+- **Every BOM level is planned.** Subassembly stock is used first. What is left is built, and its parts are asked for one build lead time earlier. The arithmetic is in `src/lib/mrp.js`, and the supply plan, the 18-month view and the ECO impact all use it.
+- **Finished products are not netted.** The build plan already says how many are still to build.
+- **A release can wait for its date.** The new revision is locked at once, and the previous one stays in use for builds before the effective date. Where-used, planning and later ECOs follow the date.
+- **An assembly cannot release with a part that was never released**, unless both are on the same ECO. If a level cannot be exploded, the Supply plan says so instead of hiding the demand.
+- **Approved manufacturers on a released part change through an ECO.** Supplier prices, lead times and manufacturer status stay open.
+- **An ordered purchase request counts as on order** until the ERP reports that part.
+- **The source is chosen by rule:** the planner's pick, then the primary manufacturer, then price, then lead time. A part nobody can sell shows as an exception, not as a buy.
+- **Nobody approves their own change or signs twice.** An Admin can continue in an emergency by giving a reason, which stays with the signature.
 
 ## Validation fixes, December 13
 
@@ -209,6 +222,7 @@ To test restoration, copy the program into a separate folder and copy a verified
 All integrations default to off. These are optional HTTPS gateway contracts. An organization must supply and validate the endpoints, mappings, credentials and data-sharing permissions. No account-specific ERP connector, market subscription or AI model is bundled. Do not connect the fictional seed to production. Use an isolated sandbox.
 
 - ERP_GATEWAY and ERP_TOKEN receive a POST for a released ECO on manual send. The Idempotency-Key is the order number. Implement deduplication at the gateway. Return an items array matching all controlled item and line fields in the exported payload. The pilot compares returned rows to its package. Use an actual ERP read-back to establish reconciliation. Delivery failures are recorded. Verify ERP state before manually retrying. Use CSV for inbound inventory and PO schedules.
+- PARTS_DATA_GATEWAY and PARTS_DATA_TOKEN connect a parts data provider for supplier notices, tariff codes, origin, PFAS, SVHC and carbon. See PARTS-DATA.md.
 - MARKET_GATEWAY and MARKET_TOKEN receive a parts array of MPNs on Refresh offers. Return an offers array with mpn, source, available, price, lifecycle and asOf. Quotes display separately from approved source data.
 - AI_GATEWAY and AI_TOKEN receive question and context on explicit summary requests. Return an answer string. Offline Ask Boxy is a rule-based lookup. Connected summaries require human verification.
 
@@ -216,7 +230,7 @@ All integrations default to off. These are optional HTTPS gateway contracts. An 
 
 This is a local evaluation build with local accounts. Keep it on loopback with fictional data. It does not provide public hosting, corporate identity management, validated electronic signatures, externally anchored logs, offsite backups, encryption at rest, large-file storage, supplier tenant administration, native parametric CAD editing or full factory execution. Notifications are in-app. Compliance results depend on manually entered evidence. Do not treat them as certification.
 
-The sample builds are May and June 2027. Initial parts use an aggregated open quantity until a detailed PO schedule is imported. Undated orders count as available. Seed pack multiples equal seed minimums as a demo assumption. Scenarios assume one-for-one substitution and consider dated replacement supply. They exclude taxes, freight and qualification costs beyond entered redesign cost. No purchase orders are placed. Earlier records can be incomplete before the first available revision. Configurations resolves BOMs by date, while the main explorer shows current definitions. Source snapshots are recorded on new releases. Historical vendor pricing prior to the pilot is unavailable.
+The sample builds are May and June 2027. Initial parts use an aggregated open quantity until a detailed PO schedule is imported. An open order with no date, or a date that has passed, does not count as cover and is listed under Orders to confirm. Seed pack multiples equal seed minimums as a demo assumption. Scenarios assume one-for-one substitution and consider dated replacement supply. They exclude taxes, freight and qualification costs beyond entered redesign cost. No purchase orders are placed. Earlier records can be incomplete before the first available revision. Configurations resolves BOMs by date, while the main explorer shows current definitions. Source snapshots are recorded on new releases. Historical vendor pricing prior to the pilot is unavailable.
 
 ## Development and verification
 
@@ -238,6 +252,10 @@ See [Team workflows](WORKFLOWS.md) for CAPA closure requirements, release contro
 ## Manufacturing demonstration
 
 Choose Open manufacturing demo on Overview in the offline app. See [the walkthrough](MANUFACTURING.md) for sample purchasing, quality, supplier, compliance, release and CAD exercises.
+
+## Write API, planning feed and change agent
+
+See [API-AGENT.md](API-AGENT.md) for tokens that may write, the feed for planning systems and the agent that drafts an ECR from a supplier notice.
 
 ## License
 

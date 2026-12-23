@@ -14,6 +14,10 @@ import Companies from "./pages/Companies.jsx";
 import Guide from "./pages/Guide.jsx";
 import Learn from "./pages/Learn.jsx";
 import SupplyPlan from "./pages/SupplyPlan.jsx";
+import Fields from "./pages/Fields.jsx";
+import Workflows from "./pages/Workflows.jsx";
+import { PlantsPage, MbomPage, DeviationsPage } from "./pages/Plants.jsx";
+import { CutoverPage } from "./boxy/Cutover.jsx";
 
 function useHash() {
   const read = () => window.location.hash.slice(1) || "desk";
@@ -48,6 +52,11 @@ function route(h) {
     return { nav: "bom", el: <BomExplorer id={h.slice(4)} /> };
   if (h.startsWith("change-"))
     return { nav: "changes", el: <ChangeDetail id={h.slice(7)} /> };
+  const [page, arg] = h.split("/");
+  if (page === "plants") return { nav: page, el: <PlantsPage arg={arg} /> };
+  if (page === "cutover") return { nav: page, el: <CutoverPage key={arg || ""} arg={arg} /> };
+  if (page === "mbom") return { nav: page, el: <MbomPage arg={arg} /> };
+  if (page === "deviations") return { nav: page, el: <DeviationsPage arg={arg} /> };
   if (["controls", "exposure"].includes(h)) return { nav: h, el: null };
   switch (h) {
     case "items":
@@ -68,6 +77,10 @@ function route(h) {
       return { nav: "guide", el: <Guide /> };
     case "supply":
       return { nav: "supply", el: <SupplyPlan /> };
+    case "fields":
+      return { nav: "fields", el: <Fields /> };
+    case "workflows":
+      return { nav: "workflows", el: <Workflows /> };
     case "learn":
       return { nav: "learn", el: <Learn /> };
     default:

@@ -1,6 +1,8 @@
+import { addTraceSamples } from './traceSamples.js';
 import { flatBom } from '../lib/rules.js';
 import { seedHistory } from '../lib/sourcing.js';
 import { addStarterRecords } from './starterRecords.js';
+import { addPlantsDemo } from './plantsDemo.js';
 
 // Demo data for Boxy PLM.
 // Product families (Halcyon, Ember) are fictional.
@@ -19,13 +21,13 @@ export const users = [
 
 // [number, category, description, rev, lifecycle, unitCost, uom, leadTimeWeeks, attrs]
 const rawItems = [
-  ['100-00010', 'Top assembly', '4-card AI workstation, Halcyon', 'A', 'Prototype', 420, 'ea', 6, { cards: '4 x h150a', use: 'Developer workstation' }],
-  ['100-00011', 'Top assembly', '4-card AI workstation, Ember', 'C', 'Production', 380, 'ea', 6, { cards: '4 x e300', use: 'Developer workstation' }],
-  ['200-00021', 'Card assembly', 'Halcyon h150a PCIe card, 32 GB GDDR6, active cooling', 'C', 'Production', 85, 'ea', 10, { memory: '32 GB GDDR6', cooling: 'Active blower', network: '4 x QSFP-DD 800G', formFactor: 'PCIe dual slot' }],
-  ['200-00022', 'Card assembly', 'Halcyon h100a PCIe card, 28 GB GDDR6', 'B', 'Production', 80, 'ea', 10, { memory: '28 GB GDDR6', cooling: 'Active blower', network: 'None', formFactor: 'PCIe dual slot' }],
-  ['200-00023', 'Card assembly', 'Halcyon h150b PCIe card, 32 GB GDDR6, passive cooling', 'A', 'Prototype', 85, 'ea', 10, { memory: '32 GB GDDR6', cooling: 'Passive', network: '4 x QSFP-DD 800G', formFactor: 'PCIe dual slot' }],
-  ['200-00031', 'Card assembly', 'Ember e300 PCIe card, 2 ASICs, 24 GB GDDR6', 'D', 'Production', 75, 'ea', 10, { memory: '24 GB GDDR6', cooling: 'Active blower', network: '2 x QSFP-DD', formFactor: 'PCIe dual slot' }],
-  ['200-00030', 'Card assembly', 'Ember e150 PCIe card, 1 ASIC, 12 GB GDDR6', 'C', 'Not for New Design', 70, 'ea', 10, { memory: '12 GB GDDR6', cooling: 'Active blower', network: '1 x QSFP-DD', formFactor: 'PCIe dual slot' }],
+  ['100-00010', 'Top assembly', '4-card AI workstation, Halcyon', 'A', 'Prototype', 420, 'ea', 6, { cards: '4 x H4', use: 'Developer workstation' }],
+  ['100-00011', 'Top assembly', '4-card AI workstation, Ember', 'C', 'Production', 380, 'ea', 6, { cards: '4 x E2', use: 'Developer workstation' }],
+  ['200-00021', 'Card assembly', 'Halcyon H4 PCIe card, 32 GB GDDR6, active cooling', 'C', 'Production', 85, 'ea', 10, { memory: '32 GB GDDR6', cooling: 'Active blower', network: '4 x QSFP-DD 800G', formFactor: 'PCIe dual slot' }],
+  ['200-00022', 'Card assembly', 'Halcyon H2 PCIe card, 28 GB GDDR6', 'B', 'Production', 80, 'ea', 10, { memory: '28 GB GDDR6', cooling: 'Active blower', network: 'None', formFactor: 'PCIe dual slot' }],
+  ['200-00023', 'Card assembly', 'Halcyon H4P PCIe card, 32 GB GDDR6, passive cooling', 'A', 'Prototype', 85, 'ea', 10, { memory: '32 GB GDDR6', cooling: 'Passive', network: '4 x QSFP-DD 800G', formFactor: 'PCIe dual slot' }],
+  ['200-00031', 'Card assembly', 'Ember E2 PCIe card, 2 ASICs, 24 GB GDDR6', 'D', 'Production', 75, 'ea', 10, { memory: '24 GB GDDR6', cooling: 'Active blower', network: '2 x QSFP-DD', formFactor: 'PCIe dual slot' }],
+  ['200-00030', 'Card assembly', 'Ember E1 PCIe card, 1 ASIC, 12 GB GDDR6', 'C', 'Not for New Design', 70, 'ea', 10, { memory: '12 GB GDDR6', cooling: 'Active blower', network: '1 x QSFP-DD', formFactor: 'PCIe dual slot' }],
   ['300-00101', 'ASIC', 'Halcyon ASIC, packaged', 'B', 'Production', 1450, 'ea', 26, { process: '6 nm class', package: 'FCBGA', tdp: '300 W' }],
   ['300-00090', 'ASIC', 'Ember ASIC, packaged', 'C', 'Production', 980, 'ea', 24, { process: '12 nm class', package: 'FCBGA', tdp: '160 W' }],
   ['310-00201', 'Memory', 'GDDR6 SDRAM 16 Gb, x16, 16 Gbps', 'A', 'Production', 14.5, 'ea', 16, { density: '16 Gb', interface: 'GDDR6 x16', speed: '16 Gbps' }],
@@ -42,10 +44,10 @@ const rawItems = [
   ['360-00801', 'Timing', 'Oscillator 156.25 MHz LVDS', 'A', 'Production', 1.9, 'ea', 12, { frequency: '156.25 MHz', output: 'LVDS' }],
   ['370-00901', 'Flash', 'SPI NOR flash 512 Mb', 'A', 'Production', 2.4, 'ea', 12, { density: '512 Mb', interface: 'Quad SPI' }],
   ['380-00950', 'Microcontroller', 'Board management MCU, Arm Cortex-M', 'A', 'Production', 3.1, 'ea', 16, { core: 'Cortex-M', flash: '1 MB' }],
-  ['410-00012', 'PCB', 'Card PCB, 14-layer, h150 family', 'C', 'Production', 62, 'ea', 6, { layers: '14', finish: 'ENIG' }],
-  ['410-00013', 'PCB', 'Card PCB, 14-layer, h100a', 'B', 'Production', 58, 'ea', 6, { layers: '14', finish: 'ENIG' }],
-  ['410-00020', 'PCB', 'Card PCB, 16-layer, e300', 'D', 'Production', 66, 'ea', 6, { layers: '16', finish: 'ENIG' }],
-  ['410-00021', 'PCB', 'Card PCB, 12-layer, e150', 'C', 'Not for New Design', 49, 'ea', 6, { layers: '12', finish: 'ENIG' }],
+  ['410-00012', 'PCB', 'Card PCB, 14-layer, H4 family', 'C', 'Production', 62, 'ea', 6, { layers: '14', finish: 'ENIG' }],
+  ['410-00013', 'PCB', 'Card PCB, 14-layer, H2', 'B', 'Production', 58, 'ea', 6, { layers: '14', finish: 'ENIG' }],
+  ['410-00020', 'PCB', 'Card PCB, 16-layer, E2', 'D', 'Production', 66, 'ea', 6, { layers: '16', finish: 'ENIG' }],
+  ['410-00021', 'PCB', 'Card PCB, 12-layer, E1', 'C', 'Not for New Design', 49, 'ea', 6, { layers: '12', finish: 'ENIG' }],
   ['510-00077', 'Mechanical', 'Heatsink and blower assembly, Halcyon', 'B', 'Production', 38, 'ea', 8, { fan: 'Blower 75 mm', material: 'Copper base, aluminium fins' }],
   ['510-00078', 'Mechanical', 'Passive heatsink, Halcyon', 'A', 'Prototype', 31, 'ea', 8, { material: 'Copper vapour chamber' }],
   ['510-00076', 'Mechanical', 'Heatsink and blower assembly, Ember, gen 1', 'A', 'Obsolete', 34, 'ea', 8, { fan: 'Blower 70 mm' }],
@@ -58,7 +60,7 @@ const rawItems = [
   ['700-00500', 'Chassis', 'Workstation chassis kit, host board, cabling', 'A', 'Prototype', 1850, 'ea', 8, { form: 'Tower' }],
   ['700-00501', 'Chassis', 'Workstation chassis kit, Ember gen', 'B', 'Production', 1700, 'ea', 8, { form: 'Tower' }],
   ['700-00510', 'Chassis', 'Power supply 1600 W, 80 Plus Titanium', 'A', 'Production', 310, 'ea', 10, { output: '1600 W' }],
-  ['800-00001', 'Document', 'Assembly drawing, h150 card family', 'C', 'Production', 0, 'ea', 0, { format: 'PDF' }],
+  ['800-00001', 'Document', 'Assembly drawing, H4 card family', 'C', 'Production', 0, 'ea', 0, { format: 'PDF' }],
   ['800-00002', 'Document', 'Card functional test specification', 'B', 'Production', 0, 'ea', 0, { format: 'PDF' }],
 ];
 
@@ -101,8 +103,8 @@ export const suppliers = [
 
 // [itemNumber, mfrId, mpn, mfrLifecycle, preference, rohs, [[supplierId, unitPrice, leadWeeks, moq]]]
 const sourcing = [
-  ['300-00101', 'm1', 'NBP-BH-FCBGA-B', 'Active', 'Primary', 'Compliant', [['s1', 1450, 26, 100]]],
-  ['300-00090', 'm1', 'NBP-WH-FCBGA-C', 'Active', 'Primary', 'Compliant', [['s1', 980, 24, 100]]],
+  ['300-00101', 'm1', 'NBP-HC-FCBGA-B', 'Active', 'Primary', 'Compliant', [['s1', 1450, 26, 100]]],
+  ['300-00090', 'm1', 'NBP-EM-FCBGA-C', 'Active', 'Primary', 'Compliant', [['s1', 980, 24, 100]]],
   ['310-00201', 'm2', 'SG6-16G-X16-160', 'Active', 'Primary', 'Compliant', [['s1', 14.2, 16, 1000], ['s3', 14.9, 12, 250]]],
   ['310-00201', 'm3', 'MG6-16GB-16-A', 'Active', 'Alternate', 'Compliant', [['s2', 15.1, 10, 100], ['s4', 14.7, 14, 500]]],
   ['320-00310', 'm4', 'CVP-8812Q', 'EOL', 'Primary', 'Compliant', [['s5', 6.2, 20, 100]]],
@@ -120,24 +122,24 @@ const sourcing = [
   ['360-00801', 'm12', 'BLT-OSC156-LV', 'Active', 'Primary', 'Compliant', [['s5', 1.9, 12, 100]]],
   ['370-00901', 'm3', 'MT-QSPI-512M', 'Active', 'Primary', 'Compliant', [['s2', 2.4, 12, 100]]],
   ['380-00950', 'm13', 'MMS-CM-1M', 'Active', 'Primary', 'Compliant', [['s4', 3.1, 16, 250]]],
-  ['410-00012', 'm10', 'KC-14L-H150-C', 'Active', 'Primary', 'Compliant', [['s1', 62, 6, 50]]],
-  ['410-00013', 'm10', 'KC-14L-H100-B', 'Active', 'Primary', 'Compliant', [['s1', 58, 6, 50]]],
-  ['410-00020', 'm10', 'KC-16L-E300-D', 'Active', 'Primary', 'Compliant', [['s1', 66, 6, 50]]],
-  ['410-00021', 'm10', 'KC-12L-E150-C', 'NRND', 'Primary', 'Compliant', [['s1', 49, 6, 50]]],
-  ['510-00077', 'm11', 'AT-BH-BLW75', 'Active', 'Primary', 'Compliant', [['s1', 38, 8, 100]]],
-  ['510-00078', 'm11', 'AT-BH-VC-PAS', 'Active', 'Primary', 'Compliant', [['s1', 31, 8, 100]]],
-  ['510-00076', 'm11', 'AT-WH-BLW70', 'EOL', 'Primary', 'Compliant', [['s1', 34, 8, 100]]],
-  ['510-00079', 'm11', 'AT-WH-BLW75', 'Active', 'Primary', 'Compliant', [['s1', 33, 8, 100]]],
+  ['410-00012', 'm10', 'KC-14L-H4-C', 'Active', 'Primary', 'Compliant', [['s1', 62, 6, 50]]],
+  ['410-00013', 'm10', 'KC-14L-H2-B', 'Active', 'Primary', 'Compliant', [['s1', 58, 6, 50]]],
+  ['410-00020', 'm10', 'KC-16L-E2-D', 'Active', 'Primary', 'Compliant', [['s1', 66, 6, 50]]],
+  ['410-00021', 'm10', 'KC-12L-E1-C', 'NRND', 'Primary', 'Compliant', [['s1', 49, 6, 50]]],
+  ['510-00077', 'm11', 'AT-HC-BLW75', 'Active', 'Primary', 'Compliant', [['s1', 38, 8, 100]]],
+  ['510-00078', 'm11', 'AT-HC-VC-PAS', 'Active', 'Primary', 'Compliant', [['s1', 31, 8, 100]]],
+  ['510-00076', 'm11', 'AT-EM-BLW70', 'EOL', 'Primary', 'Compliant', [['s1', 34, 8, 100]]],
+  ['510-00079', 'm11', 'AT-EM-BLW75', 'Active', 'Primary', 'Compliant', [['s1', 33, 8, 100]]],
   ['510-00080', 'm11', 'AT-BRKT-FH', 'Active', 'Primary', 'Compliant', [['s1', 1.2, 6, 500]]],
   ['510-00090', 'm11', 'AT-TPAD-6W', 'Active', 'Primary', 'Compliant', [['s1', 2.2, 6, 500]]],
   ['510-00100', 'm11', 'AT-M25X6-TX', 'Active', 'Primary', 'Compliant', [['s3', 0.02, 4, 5000], ['s2', 0.025, 2, 1000]]],
-  ['700-00500', 'm14', 'IVE-TWR-BH-KIT', 'Active', 'Primary', 'Compliant', [['s1', 1850, 8, 5]]],
-  ['700-00501', 'm14', 'IVE-TWR-WH-KIT', 'Active', 'Primary', 'Compliant', [['s1', 1700, 8, 5]]],
+  ['700-00500', 'm14', 'IVE-TWR-HC-KIT', 'Active', 'Primary', 'Compliant', [['s1', 1850, 8, 5]]],
+  ['700-00501', 'm14', 'IVE-TWR-EM-KIT', 'Active', 'Primary', 'Compliant', [['s1', 1700, 8, 5]]],
   ['700-00510', 'm5', 'HPD-PSU1600T', 'Active', 'Primary', 'Compliant', [['s4', 310, 10, 10]]],
 ];
 
 // Last-time-buy deadlines announced by the manufacturer (invented).
-const LTB = { 'CVP-8812Q': '2027-06-08', 'AT-WH-BLW70': '2026-03-31' };
+const LTB = { 'CVP-8812Q': '2027-06-08', 'AT-EM-BLW70': '2026-03-31' };
 
 // Units still to build of each product we sell (invented build plan).
 const buildPlan = [
@@ -189,7 +191,7 @@ export function buildSeed() {
       const lines = boms[number] || [];
       for (const [child, qty, refDes] of lines) {
         let c = child;
-        // e300 Rev C used the gen 1 blower, swapped by ECO-0005
+        // E2 Rev C used the gen 1 blower, swapped by ECO-0005
         if (number === '200-00031' && letter === 'C' && child === '510-00079') c = '510-00076';
         bomLines.push({ id: `l${lineSeq++}`, parentRevId: r.id, childItemId: c, qty, refDes, find: 0 });
       }
@@ -212,12 +214,12 @@ export function buildSeed() {
 
   const cur = (n) => revisions.filter((r) => r.itemId === n).at(-1);
   const addFile = (n, name, size, type) => files.push({ id: `f${files.length + 1}`, ownerType: 'revision', ownerId: cur(n).id, name, size, type, addedAt: T0, addedBy: 'Priya Raman' });
-  addFile('200-00021', 'h150a_schematic_revC.pdf', 4_812_000, 'application/pdf');
-  addFile('200-00021', 'h150a_gerbers_revC.zip', 18_400_000, 'application/zip');
+  addFile('200-00021', 'h4_schematic_revC.pdf', 4_812_000, 'application/pdf');
+  addFile('200-00021', 'h4_gerbers_revC.zip', 18_400_000, 'application/zip');
   addFile('320-00310', 'CVP-8812Q_EOL_notice.pdf', 212_000, 'application/pdf');
   addFile('320-00315', 'CVP-8820Q_datasheet.pdf', 1_540_000, 'application/pdf');
   addFile('300-00101', 'halcyon_package_outline.pdf', 980_000, 'application/pdf');
-  addFile('800-00001', 'h150_assembly_drawing_revC.pdf', 2_210_000, 'application/pdf');
+  addFile('800-00001', 'h4_assembly_drawing_revC.pdf', 2_210_000, 'application/pdf');
 
   const fwRevF = revisions.find((r) => r.itemId === '600-00004' && r.rev === 'F');
   const fwRevG = { ...fwRevF, id: `r${revSeq++}`, rev: 'G', status: 'Pending', ecoId: 'ECO-0006', releasedAt: null, releasedBy: null, description: 'Ember card firmware image', attrs: { ...fwRevF.attrs, change: 'Fan curve update for gen 2 blower' } };
@@ -225,7 +227,7 @@ export function buildSeed() {
 
   const changes = [
     {
-      id: 'ECO-0005', type: 'ECO', title: 'Replace gen 1 blower on e300 card', reason: 'Quality', priority: 'Medium', status: 'Released',
+      id: 'ECO-0005', type: 'ECO', title: 'Replace gen 1 blower on E2 card', reason: 'Quality', priority: 'Medium', status: 'Released',
       description: 'Gen 1 blower showed early bearing wear in field returns. Swap to gen 2 ball-bearing blower 510-00079.',
       disposition: 'Use up existing stock', effectiveDate: '2026-06-01', createdBy: 'Priya Raman', createdAt: '2026-05-04T14:00:00.000Z',
       linked: [], affected: [{ itemId: '200-00031', fromRev: 'C', toRev: 'D' }],
@@ -308,6 +310,8 @@ export function buildSeed() {
     ],
   };
   addStarterRecords(state);
+  addTraceSamples(state);
+  addPlantsDemo(state);
   return state;
 }
 

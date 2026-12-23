@@ -9,6 +9,7 @@ import {
   toCsv,
   canEdit,
   APPROVAL_ROUTE,
+  REV_SCHEMES,
 } from "../lib/rules.js";
 import { today, inventory, status, types } from "../lib/controls.js";
 import { ArrowUpRight, Download, Plus, CheckCircle2 } from "lucide-react";
@@ -590,6 +591,33 @@ function Governance() {
             <Button>Save routing</Button>
           </form>
         )}
+      </section>
+      <section className="pane">
+        <h2>Revision letters</h2>
+        <p>
+          Some companies skip letters that are easy to misread as numbers. This applies to the next
+          revision of every part. Existing letters do not change.
+        </p>
+        <label>
+          Letters to use
+          <select
+            value={s.revisionScheme || "all"}
+            disabled={user.role !== "Admin"}
+            onChange={(e) =>
+              run(
+                "operation",
+                { kind: "revisionScheme", fields: { scheme: e.target.value } },
+                "Revision letters updated.",
+              )
+            }
+          >
+            {Object.entries(REV_SCHEMES).map(([k, v]) => (
+              <option key={k} value={k}>
+                {v.label}
+              </option>
+            ))}
+          </select>
+        </label>
       </section>
       <section className="pane">
         <h2>Document checkout</h2>

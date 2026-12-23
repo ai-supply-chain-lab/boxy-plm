@@ -1,6 +1,17 @@
 import { translate, fieldMap } from "./src/lib/erpMapping.js";
-import { headers, validateFeed } from "./src/lib/exchange.js";
+import { headers, validateFeed, confirmPlaced } from "./src/lib/exchange.js";
 import { apply } from "./src/lib/actions.js";
+/** How to reach the ERP: through the configured gateway. */
+export function erpRequest(env) {
+  return (...args) => fetch(...args);
+}
+/** Why the ERP refused, when it says so. Null for a gateway that gives no reason. */
+export async function failureOf(response) {
+  const { failure } = await response.json?.().catch(() => ({})) || {};
+  return failure?.message
+    ? { kind: failure.kind, message: String(failure.message).slice(0, 1000), steps: failure.done || [] }
+    : null;
+}
 export function connectorEndpoint(env) {
   fieldMap(env);
   if (!env.ERP_CONNECTOR_URL) return null;
@@ -17,12 +28,13 @@ export function connectorEndpoint(env) {
     throw Error("Check ERP mode, HTTPS connector and token");
   return url.href;
 }
-export async function inventoryPreview(s, env, request = fetch) {
+export async function inventoryPreview(s, env, request = erpRequest(env)) {
   const endpoint = connectorEndpoint(env);
   if (!endpoint) throw Error("ERP connector disabled");
   const parts = Object.keys(s.stock);
   if (!parts.length || parts.length > 3000) throw Error("Check inventory size");
-  const items = [];
+  const items = [],
+    notes = [];
   for (let i = 0; i < parts.length; i += 100) {
     const batch = parts.slice(i, i + 100);
     const r = await request(endpoint, {
@@ -36,10 +48,9 @@ export async function inventoryPreview(s, env, request = fetch) {
       body: JSON.stringify({ action: "inventory", parts: batch }),
     });
     if (!r.ok) throw Error("ERP unavailable");
-    const { rows } = translate(await r.json(), env, true);
+    const { rows, notes: said } = translate(await r.json(), env, true);
     if (
       !Array.isArray(rows) ||
-      !rows.length ||
       rows.some(
         (x) =>
           !batch.includes(x.part) ||
@@ -53,7 +64,9 @@ export async function inventoryPreview(s, env, request = fetch) {
     if (new Set(rows.map((x) => x.part)).size !== rows.length)
       throw Error("Duplicate inventory part");
     items.push(...rows);
+    if (Array.isArray(said)) notes.push(...said.map(String));
   }
+  if (!items.length) throw Error("Invalid inventory response");
   const text = [
     headers.stock,
     ...items.map((x) =>
@@ -67,16 +80,22 @@ export async function inventoryPreview(s, env, request = fetch) {
     costs: items
       .filter((x) => x.averageCost != null)
       .map((x) => ({ id: x.part, cost: x.averageCost })),
+    leads: items
+      .filter((x) => Number.isFinite(x.leadDays) && x.leadDays >= 0)
+      .map((x) => ({ id: x.part, days: x.leadDays })),
+    notes,
     missing: parts.filter((id) => !items.some((x) => x.part === id)),
     syncedAt: new Date().toISOString(),
   };
 }
-export async function openPosPreview(s, env, request = fetch) {
+export async function openPosPreview(s, env, request = erpRequest(env)) {
   const endpoint = connectorEndpoint(env);
   if (!endpoint) throw Error("ERP connector disabled");
   const parts = Object.keys(s.stock);
   if (!parts.length || parts.length > 3000) throw Error("Check inventory size");
-  const rows = [];
+  const rows = [],
+    undated = [],
+    notes = [];
   for (let i = 0; i < parts.length; i += 100) {
     const batch = parts.slice(i, i + 100);
     const r = await request(endpoint, {
@@ -107,6 +126,8 @@ export async function openPosPreview(s, env, request = fetch) {
     )
       throw Error("Expected a complete ERP open PO snapshot");
     rows.push(...data.rows);
+    if (Array.isArray(data.undated)) undated.push(...data.undated);
+    if (Array.isArray(data.notes)) notes.push(...data.notes.map(String));
   }
   const text = rows.length
     ? [
@@ -118,7 +139,7 @@ export async function openPosPreview(s, env, request = fetch) {
     const preview = validateFeed(s, "deliveries", text);
     if (preview.errors.length) throw Error(preview.errors[0]);
   }
-  return { text, count: rows.length, syncedAt: new Date().toISOString() };
+  return { text, count: rows.length, undated, notes, syncedAt: new Date().toISOString() };
 }
 export function scheduleERP(read, save, env, onSync) {
   const enabled = !!connectorEndpoint(env),
@@ -170,21 +191,37 @@ export function scheduleERP(read, save, env, onSync) {
         return res.state;
       };
       next = runService(next, "stock", inv.text);
-      let poCount = null;
+      let poCount = null,
+        orders = null;
       if (env.ERP_SYNC_PO === "1") {
         if (inv.missing.length)
           throw Error(
-            "Map all inventory parts before replacing open purchase orders",
+            "Map all inventory parts before replacing open purchase orders. Not in the ERP: " +
+              inv.missing.slice(0, 5).join(", ") +
+              (inv.missing.length > 5 ? " and more" : ""),
           );
-        const pos = await openPosPreview(current, env);
+        const pos = (orders = await openPosPreview(current, env));
         for (const st of Object.values(next.stock))
           Object.assign(st, { onOrder: 0, deliveries: [], eta: "" });
+        // the ERP list is complete, so it replaces every order waiting to be confirmed
+        for (const r of next.requisitions || []) confirmPlaced(next, r.item);
         if (pos.text) next = runService(next, "deliveries", pos.text);
+        // Orders without a date cannot cover a build, but they belong on the list to confirm.
+        for (const x of pos.undated || []) {
+          const st = next.stock[x.part];
+          if (!st || !(x.quantity > 0)) continue;
+          st.deliveries = [...(st.deliveries || []), { date: "", qty: x.quantity, line: x.poLine }];
+          st.onOrder = (st.onOrder || 0) + x.quantity;
+        }
         poCount = pos.count;
       }
       next.erpCosts = Object.fromEntries(
         inv.costs.map((x) => [x.id, { cost: x.cost, at: inv.syncedAt }]),
       );
+      if (inv.leads.length)
+        next.erpLeads = Object.fromEntries(
+          inv.leads.map((x) => [x.id, { days: x.days, at: inv.syncedAt }]),
+        );
       next.serial = (current.serial || 0) + 1;
       next.audit[0].detail +=
         " · " +
@@ -237,7 +274,7 @@ export async function deliverQueued({
   env,
   pending,
   notify,
-  request = fetch,
+  request = erpRequest(env),
   wait = (ms) => new Promise((done) => setTimeout(done, ms)),
 }) {
   if (env.ERP_AUTO_RELEASE !== "1") return;
@@ -272,7 +309,8 @@ export async function deliverQueued({
   pending.add(c.id);
   try {
     let detail = errors.join(" · "),
-      ok = false;
+      ok = false,
+      steps = [];
     if (!errors.length) {
       try {
         for (let attempt = 0; attempt < 3; attempt++) {
@@ -291,11 +329,16 @@ export async function deliverQueued({
             await wait(1000 * 2 ** attempt);
             continue;
           }
-          if (!response.ok) throw Error();
-          const differences = comparePacket(
-            payload,
-            translate(await response.json(), env, true),
-          );
+          if (!response.ok) {
+            const why = await failureOf(response);
+            if (!why) throw Error();
+            detail = why.message;
+            steps = why.steps;
+            break;
+          }
+          const reply = translate(await response.json(), env, true);
+          steps = reply.done || [];
+          const differences = comparePacket(payload, reply);
           ok = !differences.length;
           detail = ok
             ? "All rows matched"
@@ -313,7 +356,13 @@ export async function deliverQueued({
     delete order.erpQueue;
     const at = new Date().toISOString(),
       status = ok ? "Gateway matched" : "Gateway failed";
-    order.receipt = { at, by: "ERP service", status, detail };
+    order.receipt = {
+      at,
+      by: "ERP service",
+      status,
+      detail,
+      ...(steps.length ? { steps } : {}),
+    };
     latest.serial = (latest.serial || 0) + 1;
     latest.audit.unshift({
       id: "erp-" + latest.serial,

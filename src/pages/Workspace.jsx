@@ -8,13 +8,15 @@ import { Button } from "../components/kit/button";
 import { ageDays, calendarDays as days } from "../lib/calendar.js";
 import { UnsavedGuard } from "../components/UnsavedGuard.jsx";
 import { declarations } from "../lib/flow.js";
-import { RouteSummary, Insights, QualityFields } from "./Flow.jsx";
+import { RouteSummary, followsWorkflow, Insights, QualityFields } from "./Flow.jsx";
 import { waiting, ask, localTime } from "../lib/work.js";
 import { insight, INSIGHT_EXAMPLES } from "../lib/insight.js";
 import { InsightAnswer, Preflight } from "./Edge.jsx";
 import { QuoteRequests } from "./ControlPage.jsx";
 
 import { Planner } from "./Planner.jsx";
+import { ReleaseSummary } from "./ReleaseSummary.jsx";
+import { BoxyHome } from "../boxy/Home.jsx";
 import { Mesh, Markup } from "./Drawing.jsx";
 import { headers, validateFeed, comparePacket } from "../lib/exchange.js";
 import { useState, useRef, useEffect, useMemo } from "react";
@@ -205,6 +207,11 @@ function positions(s) {
         b.cost - a.cost,
     );
 }
+function DeskHome() {
+  const { s } = useStore();
+  const all = useMemo(() => positions(s), [s]);
+  return <BoxyHome all={all} board={<Board />} />;
+}
 function Board({ reports }) {
   const { s } = useStore();
   const all = positions(s);
@@ -276,7 +283,7 @@ function Scenario({ arg }) {
     };
   const x = supplyPosition(basis, id),
     late = x.byProduct
-      .filter((b) => b.date >= cut)
+      .filter((b) => b.buildDate >= cut)
       .reduce((a, b) => a + b.need, 0),
     unit = offer?.unitPrice ?? currentRev(s, id).cost;
   const first = supplyPosition(
@@ -509,7 +516,7 @@ function Scenario({ arg }) {
             "Buy needed to date",
           ]}
           rows={x.timeline.map((t) => [
-            t.date || "Assumed available",
+            t.date,
             t.orders.join(", ") || "—",
             fmt(t.received),
             fmt(t.need),
@@ -567,18 +574,31 @@ function Scenario({ arg }) {
             </Button>
           </div>
         )}
+        {x.unconfirmed > 0 && (
+          <p className="note">
+            {fmt(x.unconfirmed)} units on order have no confirmed arrival, so this projection leaves
+            them out.
+          </p>
+        )}
+        {x.blocked && (
+          <p className="note bad">
+            {fmt(x.uncovered)} units have no approved source. {x.blocked}.
+          </p>
+        )}
         <h3>Demand by build</h3>
         <Grid
           heads={[
             "Product",
             "Build date",
+            "Needed by",
             "Units",
             "Per unit",
             "Required",
-            "Balance after date",
+            "Balance after need",
           ]}
           rows={x.byProduct.map((b) => [
             <Part id={b.item.id} />,
+            b.buildDate,
             b.date,
             b.builds,
             b.per,
@@ -646,7 +666,7 @@ function Scenario({ arg }) {
               const transfer = x.byProduct.filter(
                 (t) =>
                   label === "Full redesign" ||
-                  (label === "Staged replacement" && t.date >= cut),
+                  (label === "Staged replacement" && t.buildDate >= cut),
               );
               const extra =
                 supplyPosition(basis, alt, transfer).buy - other.buy;
@@ -1679,7 +1699,7 @@ export function ChangeTools({ c }) {
     <section className="card wide">
       <h2>Review package</h2>
       <RouteSummary c={c} />
-      {c.type === "ECO" && !c.routing && (
+      {c.type === "ECO" && !c.routing && !followsWorkflow(s, c) && (
         <>
           <p>
             First review · {c.first || "Parallel"} · Due{" "}
@@ -1931,6 +1951,7 @@ function ERP() {
               <p>
                 Effective {c.effectiveDate} · {c.disposition}
               </p>
+              <ReleaseSummary p={p} receipt={c.receipt} />
               <ReceiptReview c={c} />
               {!!c.transferHistory?.length && (
                 <details>
@@ -2299,7 +2320,7 @@ export function Workspace({ page, arg }) {
   return {
     calendar: <Calendar />,
     exchange: <Exchange arg={arg} />,
-    desk: <Board />,
+    desk: <DeskHome />,
     reports: <Board reports />,
     scenario: <Scenario arg={arg} />,
     files: <Documents />,

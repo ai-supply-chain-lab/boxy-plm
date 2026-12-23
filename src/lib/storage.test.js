@@ -121,3 +121,29 @@ describe("migrateLegacyKeys", () => {
     expect(migrateLegacyKeys(null)).toBe(0);
   });
 });
+
+import { renameDemoValues } from "./storage.js";
+import { readFileSync, readdirSync } from "node:fs";
+
+describe("demo names", () => {
+  // Old names are put together here so that they do not appear in the source.
+  const was = (...parts) => parts.join("");
+  it("updates old part numbers in saved data, also inside longer text and keys", () => {
+    const old = was("NBP-", "B", "H-FCBGA-B");
+    const saved = { mpn: old, note: "AML entry added " + old + ".", facts: { [old]: 1 }, key: "S|STATUS|" + old };
+    expect(renameDemoValues(saved)).toEqual({ mpn: "NBP-HC-FCBGA-B", note: "AML entry added NBP-HC-FCBGA-B.", facts: { "NBP-HC-FCBGA-B": 1 }, key: "S|STATUS|NBP-HC-FCBGA-B" });
+    expect(renameDemoValues({ d: was("Card PCB, 14-layer, h", "150 family") })).toEqual({ d: "Card PCB, 14-layer, H4 family" });
+  });
+  it("leaves current demo data and other people's text alone", () => {
+    const s = JSON.parse(JSON.stringify(buildSeed()));
+    expect(renameDemoValues(s)).toEqual(s);
+    const mine = { note: "Ship to WH-3, bay BH-2" };
+    expect(renameDemoValues(mine)).toEqual(mine);
+  });
+  it("has no old card or chip codes anywhere in the demo data", () => {
+    const code = new RegExp(was("(^|[^a-z0-9])([hnpe](75|1", "00|150|3", "00)[a-z]?|bh|wh)([^a-z0-9]|$)"), "i");
+    const dir = new URL("../data/", import.meta.url).pathname;
+    for (const f of readdirSync(dir).filter((x) => x.endsWith(".js") && x !== "pdf.js"))
+      readFileSync(dir + f, "utf8").split("\n").forEach((line, i) => expect(code.test(line), f + ":" + (i + 1) + " " + line.slice(0, 120)).toBe(false));
+  });
+});

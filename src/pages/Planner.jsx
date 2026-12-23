@@ -363,6 +363,8 @@ function Inspect({ rows, id, select }) {
               ["Gross demand", fmt(x.gross)],
               ["On hand", fmt(x.onHand)],
               ["On order", fmt(x.onOrder)],
+              ...(x.unconfirmed ? [["Of which not confirmed", fmt(x.unconfirmed)]] : []),
+              ...(x.blocked ? [["No approved source for", fmt(x.uncovered)]] : []),
               ["Safety stock", fmt(x.reserve)],
               ["Peak shortage", fmt(x.net)],
               ["Minimum / pack", fmt(x.moq) + " / " + fmt(x.pack)],
@@ -382,10 +384,10 @@ function Inspect({ rows, id, select }) {
             </p>
           )}
           <h3>Demand by build</h3>
-          {x.byProduct.map((b) => (
-            <a key={b.item.id} className="buildrow" href={"#bom-" + b.item.id}>
+          {x.byProduct.map((b, i) => (
+            <a key={b.item.id + i} className="buildrow" href={"#bom-" + b.item.id}>
               <span>{b.item.id}</span>
-              {date(b.date, true)}
+              {date(b.buildDate, true)}
               <b>{fmt(b.need)} units</b>
             </a>
           ))}

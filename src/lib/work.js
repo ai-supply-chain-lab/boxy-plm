@@ -1,7 +1,9 @@
 import { eligible, readySteps } from "./flow.js";
+import { noticeWork } from "./partsData.js";
 import { deadlines, planWatch, policyOf } from "./followup.js";
 import { financeState } from "./finance.js";
 import { status } from "./controls.js";
+import { splitReceipts } from "./exchange.js";
 import {
   canEdit,
   currentRev,
@@ -86,6 +88,7 @@ export function waiting(s, user, day = new Date().toLocaleDateString("sv-SE")) {
           text: x.id + " · Effectiveness review due " + x.checkDue,
         });
     }
+  if (supply) list.push(...noticeWork(s));
   if (supply) {
     for (const m of s.mfrParts.filter(
       (x) =>
@@ -121,6 +124,18 @@ export function waiting(s, user, day = new Date().toLocaleDateString("sv-SE")) {
         id: "orders",
         page: "calendar",
         text: count + " order deadlines within 30 days or overdue",
+      });
+  }
+  if (supply) {
+    // an order nobody has dated is not counted as cover, so somebody has to ask the supplier
+    const late = s.items
+      .filter(({ id }) => splitReceipts(s.stock?.[id], day).unconfirmed.length)
+      .map(({ id }) => id);
+    if (late.length)
+      list.push({
+        id: "chase",
+        page: "supply",
+        text: late.length + " part" + (late.length > 1 ? "s have" : " has") + " open orders with no date or a date that has passed · confirm the arrival",
       });
   }
   // follow-through: money sign-offs and purchase requests for the planner, escalations for the Admin

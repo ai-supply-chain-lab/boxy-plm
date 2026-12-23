@@ -81,7 +81,7 @@ To carry a local team workspace to the cloud instead of starting from the demo d
 - The Terraform state holds the database password. Keep the state in a private bucket (see the commented `backend "gcs"` block in `versions.tf`).
 - Approvals rely on IAP for identity. To make approvers sign in again before signing, set a re-authentication policy on the IAP resource. Boxy does not enforce that itself in this mode.
 - Supplier sign-in with access codes is a local team mode feature and is not available here.
-- This is one company's workspace. Serving several companies would need each one's data kept separate.
+- This is one company's workspace. To serve several companies from one installation, see `saas/README.md`.
 
 ## Tear down a test
 

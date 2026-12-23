@@ -73,6 +73,7 @@ import {
   LogOut,
 } from "lucide-react";
 import { ControlPage } from "./pages/ControlPage.jsx";
+import { FirstParts, needsParts } from "./components/FirstParts.jsx";
 import { EdgePage, EDGE_PAGES } from "./pages/Edge.jsx";
 import {
   ActionDialog,
@@ -87,6 +88,7 @@ const pageGroups = [
     "Planning",
     ["desk", "Overview", LayoutDashboard],
     ["supply", "Supply plan", Boxes],
+    ["plants", "Plants", Factory],
     ["calendar", "Order calendar", CalendarDays],
     ["scenario", "What-if analysis", Waypoints],
     ["exchange", "Supply imports", FileUp],
@@ -101,16 +103,23 @@ const pageGroups = [
     ["items", "Part library", Package],
     ["bom", "BOM explorer", Network],
     ["changes", "Changes", GitPullRequest],
+    ["agent", "Draft with AI", Sparkles],
+    ["mbom", "Plant BOMs", Factory],
     ["config", "Configurations", SlidersHorizontal],
     ["files", "Documents", Files],
     ["bulk", "Bulk edit", Table2],
     ["import", "Import parts", FileUp],
+    ["cad", "CAD import", FileUp],
   ],
   [
     "Operations",
     ["companies", "Suppliers", Building2],
     ["portal", "Supplier desk", MessagesSquare],
+    ["partsdata", "Parts data & notices", Hourglass],
+    ["materials", "PFAS, SCIP & carbon", ClipboardCheck],
     ["quality", "Quality & CAPA", ShieldCheck],
+    ["trace", "Traceability", Waypoints],
+    ["deviations", "Deviations", ShieldAlert],
     ["compliance", "Compliance", ClipboardCheck],
     ["factory", "Manufacturing", Factory],
     ["erp", "ERP", ArrowRightLeft],
@@ -118,6 +127,8 @@ const pageGroups = [
   [
     "Workspace",
     ["controls", "Release gates", ShieldAlert],
+    ["workflows", "Approval workflows", GitPullRequest],
+    ["fields", "Custom fields", SlidersHorizontal],
     ["audit", "Activity & backup", History],
     ["due", "Deadlines & requests", AlarmClock],
     ["trail", "Audit trail", ScrollText],
@@ -160,6 +171,8 @@ const groups = [
 const families = {
   supply: [
     ["supply", "Supply plan"],
+    ["plants", "Plants"],
+    ["cutover", "Plant cutover"],
     ["calendar", "Order calendar"],
     ["exchange", "Supply imports"],
     ["prices", "Price history"],
@@ -177,15 +190,33 @@ const families = {
   ],
   bom: [
     ["bom", "BOM tree"],
+    ["mbom", "Plant BOMs"],
     ["config", "Configurations"],
+    ["cad", "CAD import"],
+  ],
+  quality: [
+    ["quality", "Quality & CAPA"],
+    ["trace", "Traceability"],
+    ["deviations", "Deviations"],
+  ],
+  changes: [
+    ["changes", "Changes"],
+    ["agent", "Draft with AI"],
   ],
   companies: [
     ["companies", "Suppliers"],
     ["portal", "Supplier desk"],
+    ["partsdata", "Parts data & notices"],
+  ],
+  compliance: [
+    ["compliance", "Certificates"],
+    ["materials", "PFAS, SCIP & carbon"],
   ],
   controls: [
     ["controls", "Release gates"],
     ["due", "Deadlines & requests"],
+    ["workflows", "Approval workflows"],
+    ["fields", "Custom fields"],
   ],
   audit: [
     ["audit", "Activity & backup"],
@@ -1012,7 +1043,9 @@ export function Shell({ h, nav, el }) {
               <a href="#access">Permissions</a>.
             </div>
           )}
-          {edge ? (
+          {needsParts(s, key) ? (
+            <FirstParts page={key} />
+          ) : edge ? (
             <EdgePage page={key} arg={arg} />
           ) : ["controls", "exposure"].includes(key) ? (
             <ControlPage page={key} />

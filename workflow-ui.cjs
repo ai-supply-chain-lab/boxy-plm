@@ -45,7 +45,7 @@ const { chromium } = require("playwright"),
     await p.getByText("Differences only").click();
     await goto("compliance");
     await p.getByLabel("Part or assembly").first().selectOption("700-00500");
-    await p.getByText("IVE-TWR-BH-KIT", { exact: true }).first().waitFor();
+    await p.getByText("IVE-TWR-HC-KIT", { exact: true }).first().waitFor();
     assert.deepEqual(errors, []);
     console.log(
       "PASS approval rule, report drill-down, revision compare, kit supplier declarations",

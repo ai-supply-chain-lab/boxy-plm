@@ -13,7 +13,7 @@ Open Supply plan → 18-month forecast → Try cutover demo. The demo uses sampl
 
 Each month uses one build day, including when existing dated builds are grouped by month. Changes after that day apply on the next build. A proposed replacement is a 1-for-1 simulation across the selected BOMs. Review pending changes separately. Purchased kits remain intact.
 
-Opening stock starts at current workspace on-hand. Use a matching inventory snapshot and check overdue receipts before relying on future or historical starts. Dated receipts through build day count toward that build. Later receipts carry forward. Undated receipts are excluded. Stock is shared across products and is not plant-specific.
+Opening stock starts at current workspace on-hand. Use a matching inventory snapshot and check overdue receipts before relying on future or historical starts. Dated receipts through build day count toward that build. Later receipts carry forward. Undated and overdue receipts are excluded. Subassembly stock is used first, and parts count from the day the assembly above them starts, so the order-by date is earlier than the build day less the supplier lead time. Stock is shared across products and is not plant-specific.
 
 For months with demand, net need is demand plus safety stock less opening stock and eligible receipts, floored at zero. A minimum or pack multiple can increase the suggested receipt. For example, a need of 1,850 with a 100-unit multiple gives 1,900 and carries the extra 50 forward. Order dates subtract calendar weeks and may already have passed.
 

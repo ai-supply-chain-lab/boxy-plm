@@ -1,3 +1,4 @@
+import { compareExtras, isReference } from "./erpPacket.js";
 export const headers = {
   stock: "part,on_hand,safety_stock",
   deliveries: "part,po_line,quantity,arrival",
@@ -29,6 +30,9 @@ export function columns(row, separator = ",") {
   if (quote) throw Error("Unclosed quote");
   return [...out, field.trim()];
 }
+// Assemblies are stocked too, so their counts and open work orders can be loaded.
+const stocked = (s, id) =>
+  /assembly$/i.test(s.items.find((x) => x.id === id)?.category || "");
 export function validateFeed(s, type, text) {
   const errors = [],
     rows = [],
@@ -85,9 +89,9 @@ export function validateFeed(s, type, text) {
         throw Error("Check column count and blank fields");
       if (
         !parts.has(id) ||
-        (!s.stock[id] && !s.aml.some((t) => t.itemId === id))
+        (!s.stock[id] && !s.aml.some((t) => t.itemId === id) && !stocked(s, id))
       )
-        throw Error("Unknown purchased part " + id);
+        throw Error("Unknown stocked part " + id);
       let key = id,
         row;
       if (type === "stock") row = { id, onHand: number(a), safety: number(b) };
@@ -185,6 +189,12 @@ export function validateFeed(s, type, text) {
   }
   return { rows, errors };
 }
+/** An on-order update from the ERP or a planner replaces the orders Boxy was holding in its place. */
+export function confirmPlaced(s, itemId) {
+  for (const r of s.requisitions || [])
+    if (r.item === itemId && r.status === "Ordered" && r.arrival && !r.confirmedAt)
+      r.confirmedAt = new Date().toISOString();
+}
 export function importFeed(s, u, f, fail, log) {
   if (u.role !== "Admin" && u.approvalRole !== "Supply Chain")
     fail("Supply Chain or Admin required.");
@@ -249,6 +259,7 @@ export function importFeed(s, u, f, fail, log) {
         st.onOrder = st.deliveries.reduce((t, x) => t + x.qty, 0);
         st.eta = "";
       }
+      if (f.type === "deliveries") confirmPlaced(s, id);
     }
   }
   const info = {
@@ -260,12 +271,30 @@ export function importFeed(s, u, f, fail, log) {
   (s.imports ??= []).unshift(info);
   log(s, u, "Imported " + f.type, f.type, rows.length + " validated rows");
 }
-export function schedule(stock, demands, lead) {
-  const receipts =
-    stock.deliveries ??
-    (stock.onOrder
-      ? [{ date: stock.eta || "", qty: stock.onOrder, line: "Open order" }]
-      : []);
+/** Every open receipt on a stock record, whether it came as PO lines or as one on-order figure. */
+export const openReceipts = (stock) =>
+  stock?.deliveries ??
+  (stock?.onOrder
+    ? [{ date: stock.eta || "", qty: stock.onOrder, line: "Open order" }]
+    : []);
+const localToday = () => new Date().toLocaleDateString("sv-SE");
+/**
+ * Split open receipts into the ones a plan can rely on and the ones it cannot. An order with no
+ * date, or a date already past, has no arrival anyone has promised.
+ */
+export function splitReceipts(stock, day = localToday()) {
+  const confirmed = [],
+    unconfirmed = [];
+  for (const r of openReceipts(stock)) {
+    if (!(r.qty > 0)) continue;
+    const why = !validDate(r.date || "") ? "No arrival date" : r.date < day ? "Overdue" : "";
+    if (why) unconfirmed.push({ ...r, why });
+    else confirmed.push(r);
+  }
+  return { confirmed, unconfirmed };
+}
+export function schedule(stock, demands, lead, day = localToday()) {
+  const { confirmed: receipts, unconfirmed } = splitReceipts(stock, day);
   const reserve = stock.safety || 0;
   const daily = new Map();
   function entry(date) {
@@ -311,7 +340,11 @@ export function schedule(stock, demands, lead) {
     firstShort,
     coverGap,
     reserve,
-    onOrder: receipts.reduce((a, b) => a + b.qty, 0),
+    onOrder: [...receipts, ...unconfirmed].reduce((a, b) => a + b.qty, 0),
+    // open orders left out of the balance until someone confirms when they arrive
+    unconfirmed: unconfirmed.reduce((a, b) => a + b.qty, 0),
+    chase: unconfirmed,
+    confirmed: receipts,
     balance,
   };
 }
@@ -371,11 +404,14 @@ export function comparePacket(expected, actual) {
     const lines = index(r.lines, "part", item.id);
     for (const line of item.lines) {
       const y = lines.get(line.part);
+      // an ERP that says so may skip quantity 0 reference lines and designators
+      if (!y && r.referencesNotStored && isReference(line)) continue;
       if (!y) errors.push(item.id + " missing " + line.part);
-      else compare(line, y, ["qty", "ref"], item.id + " / " + line.part);
+      else compare(line, y, r.refsNotStored ? ["qty"] : ["qty", "ref"], item.id + " / " + line.part);
       lines.delete(line.part);
     }
     for (const k of lines.keys()) errors.push(item.id + " unexpected " + k);
+    errors.push(...compareExtras(item, r));
   }
   for (const k of items.keys()) errors.push("Unexpected " + k);
   return errors;

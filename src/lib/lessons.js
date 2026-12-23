@@ -210,7 +210,7 @@ export function buildLessons(s) {
           ),
           answer: "200-00031",
           right:
-            "The Ember e300. It is in Production and nobody asked to fix it.",
+            "The Ember E2. It is in Production and nobody asked to fix it.",
           hint: "List the cards on the Where-used tab, then cross off the ones on the ECR.",
           worked:
             "Where-used shows 200-00021, 200-00022, 200-00030 and 200-00031. The ECR has the first two. 200-00030 is Not for New Design; 200-00031 is Production.",
@@ -226,7 +226,7 @@ export function buildLessons(s) {
             "How many 320-00310 controllers are in one Ember workstation (100-00011)?",
           answer: vrmPerWs,
           right:
-            "Two per e300 card, four cards. Every one of them depends on a part that is going away.",
+            "Two per E2 card, four cards. Every one of them depends on a part that is going away.",
           hint: "Use Flattened totals on 100-00011.",
           worked: `2 per card x 4 cards = ${vrmPerWs}.`,
         },
@@ -394,10 +394,10 @@ export function buildLessons(s) {
           ],
           answer: "b",
           right:
-            "A Production product may not contain an Obsolete part. The e300 still does, so the old controller has to stay buyable for now.",
+            "A Production product may not contain an Obsolete part. The E2 still does, so the old controller has to stay buyable for now.",
           hint: "Read the red message in the next-step box when you try it.",
           worked:
-            "The e300 card 200-00031 is not on this ECO and still uses 320-00310.",
+            "The E2 card 200-00031 is not on this ECO and still uses 320-00310.",
         },
       ],
     },
@@ -407,7 +407,7 @@ export function buildLessons(s) {
       minutes: 8,
       objective:
         "Size a last-time buy and raise the request the first one missed.",
-      why: "The first ECO fixes two cards. The Ember e300 still uses the old controller. Until it is redesigned, you have to cover it from one final order, placed before the manufacturer's deadline. Do lesson 4 first: releasing that fix changes how many you need.",
+      why: "The first ECO fixes two cards. The Ember E2 still uses the old controller. Until it is redesigned, you have to cover it from one final order, placed before the manufacturer's deadline. Do lesson 4 first: releasing that fix changes how many you need.",
       tasks: [
         {
           id: "l5a",

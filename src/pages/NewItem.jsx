@@ -6,6 +6,7 @@ import { Field, Select, go , PageIntro, Term } from '../components/ui.jsx';
 import { CATEGORIES, categoryOf, nextNumber, canEdit } from '../lib/rules.js';
 import { UnsavedGuard } from '../components/UnsavedGuard.jsx';
 import { similarItems } from '../lib/followup.js';
+import { ItemCustomFields } from '../components/CustomFields.jsx';
 
 export default function NewItem() {
   const { s, user, run } = useStore();
@@ -25,7 +26,7 @@ export default function NewItem() {
   const submit = (e) => {
     e.preventDefault();
     setSaved(true);
-    const clean = Object.fromEntries(fields.map((f) => [f, attrs[f] || '']));
+    const clean = { ...attrs, ...Object.fromEntries(fields.map((f) => [f, attrs[f] || ''])) };
     const num = run('createItem', { category, description, cost, uom, leadTimeWeeks: lead, attrs: clean, allowDuplicate: allow });
     if (num) { go(`item-${num}`); } else setSaved(false);
   };
@@ -54,6 +55,7 @@ export default function NewItem() {
         </div>
         <div className="three">
           {fields.map((f) => <Field key={f} label={f}><Input value={attrs[f] || ''} onChange={(e) => setAttrs({ ...attrs, [f]: e.target.value })} /></Field>)}
+          <ItemCustomFields category={category} attrs={attrs} editable live onChange={setAttrs} />
         </div>
         <div className="actions"><Button type="submit" disabled={!canEdit(user)}>Create item at Rev A</Button><Button variant="outline" type="button" className="ghost" onClick={() => go('items')}>Cancel</Button></div>
       </form>

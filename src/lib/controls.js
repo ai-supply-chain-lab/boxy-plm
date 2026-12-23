@@ -9,6 +9,7 @@ import {
   isPurchased,
   lastTimeBuy,
   sourcingFlags,
+  rolledCost,
 } from "./rules.js";
 export const today = () => new Date().toLocaleDateString("sv-SE");
 export const types = ["Requirement", "Training", "FMEA", "Milestone", "Review"];
@@ -262,6 +263,31 @@ export function control(s, u, { kind, id, fields: f = {} }, fail, log) {
   log(s, u, kind, id, f.note || f.title || "");
   return id;
 }
+/**
+ * Assemblies held in stock, in the same shape as inventory(). They are built, not bought, so the
+ * buy is always zero. Their value is the rolled-up cost of what went into them.
+ */
+export function assemblies(s) {
+  const memo = new Map();
+  return s.items
+    .filter((i) => !isPurchased(s, i.id) && (s.stock?.[i.id]?.onHand || s.stock?.[i.id]?.onOrder))
+    .map(({ id }) => {
+      const x = supplyPosition(s, id),
+        price = rolledCost(s, id, null, memo);
+      return {
+        ...x,
+        id,
+        made: true,
+        description: currentRev(s, id)?.description,
+        supplier: "Built in house",
+        price,
+        buy: 0,
+        amount: 0,
+        excess: Math.max(0, x.balance - x.reserve) * price,
+        risk: "",
+      };
+    });
+}
 export function inventory(s, scale = 100, blocked = "", delay = 0) {
   const plan = {
     ...s,
@@ -281,6 +307,7 @@ export function inventory(s, scale = 100, blocked = "", delay = 0) {
         ? supplyPosition(
             {
               ...plan,
+              requisitions: (plan.requisitions || []).filter((r) => r.item !== id),
               stock: {
                 ...plan.stock,
                 [id]: { ...st, onOrder: 0, deliveries: [] },
@@ -321,9 +348,13 @@ export function impact(s, id, cutover) {
         ? { ...r, status: "Released", effective: cutover }
         : r,
     ),
+    // the plan reads the disposition from released changes, so show it this one as released
+    changes: s.changes.map((c) =>
+      c.id === id ? { ...c, status: "Released", effectiveDate: cutover, simulated: true } : c,
+    ),
   };
-  const orig = new Map(inventory(s).map((r) => [r.id, r]));
-  return inventory(next)
+  const orig = new Map([...inventory(s), ...assemblies(s)].map((r) => [r.id, r]));
+  return [...inventory(next), ...assemblies(next)]
     .map((x) => {
       const old = orig.get(x.id);
       return {
@@ -334,6 +365,10 @@ export function impact(s, id, cutover) {
       };
     })
     .filter(
-      (x) => x.gross !== x.old.gross || x.buy !== x.old.buy || x.extra !== 0,
+      (x) =>
+        x.gross !== x.old.gross ||
+        x.buy !== x.old.buy ||
+        x.extra !== 0 ||
+        x.scrapped !== x.old.scrapped,
     );
 }

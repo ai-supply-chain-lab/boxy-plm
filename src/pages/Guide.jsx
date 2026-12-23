@@ -29,7 +29,7 @@ const terms = [
   [
     "BOM",
     "Bill of materials: the recipe. Which child items, and how many, go into a parent.",
-    <Link to="bom-200-00021">h150a card BOM</Link>,
+    <Link to="bom-200-00021">H4 card BOM</Link>,
   ],
   [
     "Multi-level BOM",
