@@ -9,8 +9,10 @@ import {
   toCsv,
   canEdit,
   APPROVAL_ROUTE,
+  REV_SCHEMES,
 } from "../lib/rules.js";
 import { today, inventory, status, types } from "../lib/controls.js";
+import { STOCK_SERVICE_HEADER } from "../lib/exchange.js";
 import { ArrowUpRight, Download, Plus, CheckCircle2 } from "lucide-react";
 import "./controls.css";
 function csv(name, header, rows) {
@@ -427,7 +429,7 @@ function Governance() {
               )
             }
           >
-            <Download size={15} />
+            <Download size={16} />
             Traceability CSV
           </Button>
           <Button
@@ -592,6 +594,33 @@ function Governance() {
         )}
       </section>
       <section className="pane">
+        <h2>Revision letters</h2>
+        <p>
+          Some companies skip letters that are easy to misread as numbers. This applies to the next
+          revision of every part. Existing letters do not change.
+        </p>
+        <label>
+          Letters to use
+          <select
+            value={s.revisionScheme || "all"}
+            disabled={user.role !== "Admin"}
+            onChange={(e) =>
+              run(
+                "operation",
+                { kind: "revisionScheme", fields: { scheme: e.target.value } },
+                "Revision letters updated.",
+              )
+            }
+          >
+            {Object.entries(REV_SCHEMES).map(([k, v]) => (
+              <option key={k} value={k}>
+                {v.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </section>
+      <section className="pane">
         <h2>Document checkout</h2>
         <p>
           Reserve uploaded revision files during review. Check them in before
@@ -704,11 +733,11 @@ function Inventory() {
   function save() {
     const rows = dirty.map((id) => {
       const x = data.find((r) => r.id === id);
-      return [id, x.onHand, x.reserve];
+      return [id, x.onHand, x.safety, x.service];
     });
     askConfirm({
       title: "Apply edited inventory levels?",
-      body: `Update on-hand and safety stock for ${rows.length} edited parts (including filtered-out rows). Scenario volume, delay, and excluded-source assumptions remain local.`,
+      body: `Update on-hand, safety stock and service reserve for ${rows.length} edited parts (including filtered-out rows). Scenario volume, delay, and excluded-source assumptions remain local.`,
       confirmLabel: "Apply " + rows.length + " edits",
       onConfirm: () => {
         if (
@@ -718,7 +747,7 @@ function Inventory() {
               kind: "feed",
               fields: {
                 type: "stock",
-                text: toCsv([["part", "on_hand", "safety_stock"], ...rows]),
+                text: toCsv([STOCK_SERVICE_HEADER.split(","), ...rows]),
               },
             },
             "Inventory updated.",
@@ -774,7 +803,8 @@ function Inventory() {
                   "Supplier",
                   "Demand",
                   "Stock",
-                  "Reserve",
+                  "Safety stock",
+                  "Service reserve",
                   "Open orders",
                   "Peak gap",
                   "Buy",
@@ -791,7 +821,8 @@ function Inventory() {
                   x.supplier,
                   x.gross,
                   x.onHand,
-                  x.reserve,
+                  x.safety,
+                  x.service,
                   x.onOrder,
                   x.net,
                   x.buy,
@@ -903,6 +934,7 @@ function Inventory() {
                   "Supplier",
                   "On hand",
                   "Safety",
+                  "Service",
                   "Demand",
                   "Open PO",
                   "Gap",
@@ -932,7 +964,7 @@ function Inventory() {
                     {x.supplier}
                     {x.hit && " · excluded"}
                   </td>
-                  {["onHand", "safety"].map((k) => (
+                  {["onHand", "safety", "service"].map((k) => (
                     <td key={k}>
                       <Input
                         aria-label={x.id + " " + k}
@@ -942,7 +974,7 @@ function Inventory() {
                         disabled={!allowed}
                         value={
                           draft[x.id]?.[k] ??
-                          (k === "safety" ? x.reserve : x.onHand) ??
+                          x[k] ??
                           0
                         }
                         onChange={(e) =>

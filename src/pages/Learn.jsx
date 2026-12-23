@@ -73,7 +73,7 @@ export default function Learn() {
           return (
             <li key={l.id} className={`lesson ${isOpen ? 'open' : ''} ${complete ? 'complete' : ''}`}>
               <Button className="lesson-head" onClick={() => setOpen(isOpen ? null : l.id)} aria-expanded={isOpen}>
-                <span className="lesson-num">{complete ? <Icon name="check" size={18} /> : i + 1}</span>
+                <span className="lesson-num">{complete ? <Icon name="check" size={16} /> : i + 1}</span>
                 <span className="lesson-title"><b>{l.title}</b><small>{l.objective}</small></span>
                 <span className="lesson-meta">{st.done} of {st.total} · {l.minutes} min</span>
                 <Icon name={isOpen ? 'down' : 'right'} />
@@ -86,12 +86,12 @@ export default function Learn() {
                       const done = stats.isDone(t);
                       return (
                         <li key={t.id} className={`task ${done ? 'done' : t === nextTask ? 'next' : ''}`}>
-                          <span className="task-dot" aria-hidden="true">{done ? <Icon name="check" size={14} /> : ''}</span>
+                          <span className="task-dot" aria-hidden="true">{done ? <Icon name="check" size={16} /> : ''}</span>
                           <div>
                             <p className="task-prompt">{t.prompt}</p>
                             <p className="task-go">
                               {t.who && <span className="who-chip">{t.who}</span>}
-                              {t.go && <Link to={t.go.to}>{t.go.label} <Icon name="arrow" size={14} /></Link>}
+                              {t.go && <Link to={t.go.to}>{t.go.label} <Icon name="arrow" size={16} /></Link>}
                               {t.type === 'state' && <span className="muted">{done ? 'Done. The app checked it.' : 'Ticks by itself when you have done it in the app.'}</span>}
                             </p>
                             {t.type !== 'state' && <Question task={t} solved={done} onSolve={() => solve(t.id)} />}

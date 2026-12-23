@@ -1,0 +1,4 @@
+.rs-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.rs-steps li { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 8px; align-items: start; }
+.rs-steps svg { margin-top: 3px; color: var(--link); }
+.rs-summary { margin: 0 0 8px; padding-left: 18px; }

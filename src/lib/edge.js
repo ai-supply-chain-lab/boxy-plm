@@ -5,6 +5,7 @@ import { financeOps } from "./finance.js";
 import { priceOp, ltbOp, alternateOps } from "./sourcing.js";
 import { bulkOps } from "./bulk.js";
 import { connectOps } from "./api.js";
+import { agentOps, AGENT_KINDS } from "./changeAgent.js";
 
 export const EDGE_KINDS = [
   "financeSign",
@@ -21,6 +22,7 @@ export const EDGE_KINDS = [
   "bulkUndo",
   "apiToken",
   "webhook",
+  ...AGENT_KINDS,
 ];
 
 export function edgeOps(s, u, p, fail, log, handlers) {
@@ -49,6 +51,10 @@ export function edgeOps(s, u, p, fail, log, handlers) {
     case "apiToken":
     case "webhook":
       return connectOps(s, u, p, fail, log, may);
+    case "agentPropose":
+    case "agentAccept":
+    case "agentDiscard":
+      return agentOps(s, u, p, fail, log, handlers);
     default:
       fail("Unknown operation.");
   }

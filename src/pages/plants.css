@@ -1,0 +1,12 @@
+/* Plants, plant BOMs and deviations. Tokens only. */
+.pl-form { margin: 12px 0; align-items: end; }
+.pl-manage { margin-top: 28px; padding-top: 16px; border-top: 1px solid var(--rule); }
+.pl-manage > summary { cursor: pointer; font-weight: 600; min-height: 32px; }
+.pl-facts { margin: 16px 0; }
+.pl-facts > div { display: grid; grid-template-columns: 150px 1fr; gap: 12px; padding: 9px 0; border-top: 1px solid var(--hair); }
+.pl-facts dt { color: var(--muted); }
+.pl-facts dd { margin: 0; min-width: 0; }
+.pl-signs { list-style: none; margin: 8px 0; padding: 0; }
+.pl-signs li { padding: 8px 0; border-top: 1px solid var(--hair); }
+@media (max-width: 560px) { .pl-facts > div { grid-template-columns: 1fr; gap: 2px; } }
+.studio .pl-pick[aria-pressed="true"] { background: var(--highlight); border-color: var(--link); color: var(--link); }

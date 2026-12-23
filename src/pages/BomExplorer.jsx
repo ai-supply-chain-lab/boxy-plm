@@ -5,14 +5,21 @@ const AssemblyMap = lazy(() =>
   import("../components/AssemblyMap.jsx").then((m) => ({ default: m.AssemblyMap })),
 );
 import { Button } from "../components/kit/button";
-import { Workflow } from "lucide-react";
+import { TitleBlock, RevBubble } from "../components/TitleBlock.jsx";
+import {
+  Workflow,
+  X,
+  Info,
+  ChevronRight,
+  ChevronDown,
+  Network,
+} from "lucide-react";
 import { useMemo, useState } from "react";
 import { useStore } from "../lib/store.jsx";
 import {
   ItemLink,
   Lifecycle,
   Flags,
-  Icon,
   CopyCsv,
   Select,
   go,
@@ -29,12 +36,64 @@ import {
   lineWarning,
   sourcingFlags,
   money,
+  whereUsed,
+  amlOf,
+  isPurchased,
 } from "../lib/rules.js";
+
+/** Open a part's page on its Where-used tab. */
+const openWhereUsed = (id) => {
+  sessionStorage.setItem("plm-item-tab", "where");
+  go(`item-${id}`);
+};
+
+/**
+ * Adds trace geometry to each visible row, in place, from the rows as drawn:
+ * rails[k] is true when the vertical trace in slot k continues past this row,
+ * last is true when no later sibling follows, open when its children are drawn below.
+ */
+function traceRows(rows) {
+  const open = [];
+  for (let i = rows.length - 1; i >= 0; i--) {
+    const d = rows[i].n.depth;
+    rows[i].rails = Array.from({ length: d }, (_, k) => !!open[k + 1]);
+    rows[i].last = !open[d];
+    rows[i].open = i + 1 < rows.length && rows[i + 1].n.depth > d;
+    open[d] = true;
+    open.length = d + 1;
+  }
+}
+
+/** The trace drawing in the first cell: rails, elbow, via and the row's own pad. */
+function Trace({ row }) {
+  const d = row.n.depth;
+  return (
+    <span className="bt-trace" aria-hidden="true">
+      {row.rails.map((on, k) =>
+        on && k < d - 1 ? (
+          <i key={k} className="bt-rail" style={{ "--k": k }} />
+        ) : null,
+      )}
+      {d > 0 && (
+        <>
+          <i
+            className={"bt-rail bt-elbow" + (row.last ? " last" : "")}
+            style={{ "--k": d - 1 }}
+          />
+          <i className="bt-arm" style={{ "--k": d - 1 }} />
+          <i className="bt-via" style={{ "--k": d - 1 }} />
+        </>
+      )}
+      {row.open && <i className="bt-rail bt-drop" style={{ "--k": d }} />}
+    </span>
+  );
+}
 
 export default function BomExplorer({ id }) {
   const { s } = useStore();
   const [view, setView] = useState("tree");
   const [collapsed, setCollapsed] = useState(() => new Set());
+  const [selectedPath, setSelectedPath] = useState(null);
   const assemblies = s.items.filter((i) =>
     s.bomLines.some((l) => currentRev(s, i.id)?.id === l.parentRevId),
   );
@@ -57,9 +116,13 @@ export default function BomExplorer({ id }) {
   const rows = [];
   let issues = 0;
   let hits = 0;
+  let lineCount = 0;
+  let deepest = 0;
   const walk = (n, parentRev, path) => {
     const start = rows.length;
     if (lineWarning(parentRev, n.rev)?.level === "error") issues++;
+    if (n.depth > 0) lineCount++;
+    deepest = Math.max(deepest, n.depth);
     const hit = matches(n);
     if (hit) hits++;
     rows.push({ n, parentRev, path, hit });
@@ -68,6 +131,7 @@ export default function BomExplorer({ id }) {
     if (view === "tree" && !q && collapsed.has(path)) rows.length = start + 1;
   };
   walk(tree, null, "0");
+  traceRows(rows);
 
   const toggle = (p) =>
     setCollapsed((prev) => {
@@ -83,6 +147,10 @@ export default function BomExplorer({ id }) {
   collect(tree, "0");
 
   const total = rolledCost(s, item.id, null, memo);
+  const unitOf = (n) => rolledCost(s, n.item.id, null, memo);
+  const topRev = currentRev(s, item.id);
+  const topFlags = sourcingFlags(s, item.id);
+  const shownLines = rows.filter((r) => r.n.depth > 0).length;
 
   const csvTree = [
     [
@@ -106,8 +174,8 @@ export default function BomExplorer({ id }) {
       n.qty,
       n.extQty,
       n.line?.refDes || "",
-      rolledCost(s, n.item.id, null, memo).toFixed(3),
-      (rolledCost(s, n.item.id, null, memo) * n.extQty).toFixed(2),
+      unitOf(n).toFixed(3),
+      (unitOf(n) * n.extQty).toFixed(2),
     ]),
   ];
   const csvFlat = [
@@ -129,61 +197,184 @@ export default function BomExplorer({ id }) {
     ]),
   ];
 
+  // Column ids double as the names in the Columns menu and the cells' data-l.
   const treeColumns = [
     {
-      id: "part",
-      header: "Part number",
-      size: 200,
-      cell: ({ row: { original: { n, path } } }) => {
+      id: "Part number",
+      header: () => (
+        <span className="bt-head">
+          <span className="bt-head-lvl">Lvl</span>
+          Part number
+        </span>
+      ),
+      size: 250,
+      meta: { sticky: true },
+      cell: ({ row: { original } }) => {
+        const { n, path } = original;
         const has = n.children.length > 0;
+        const isShut = collapsed.has(path);
         return (
-          <span
-            className="tree"
-            style={{ "--indent": n.depth, paddingLeft: n.depth * 18 }}
-          >
-            {has && !q ? (
-              <Button
-                className="tw"
-                onClick={() => toggle(path)}
-                aria-label={collapsed.has(path) ? "Expand" : "Collapse"}
-                aria-expanded={!collapsed.has(path)}
-              >
-                <Icon name={collapsed.has(path) ? "right" : "down"} size={14} />
-              </Button>
-            ) : (
-              <span className="tw-sp" />
-            )}
+          <span className="bt-cell" style={{ "--d": n.depth }}>
+            <span className="bt-lvl">
+              <span className="sr">Level </span>
+              {n.depth}
+            </span>
+            <Trace row={original} />
+            <span className="bt-mark">
+              {has && !q ? (
+                <button
+                  type="button"
+                  className="bt-tog"
+                  onClick={() => toggle(path)}
+                  aria-label={`${isShut ? "Expand" : "Collapse"} ${n.item.number}`}
+                  aria-expanded={!isShut}
+                >
+                  {isShut ? (
+                    <ChevronRight size={16} aria-hidden="true" />
+                  ) : (
+                    <ChevronDown size={16} aria-hidden="true" />
+                  )}
+                </button>
+              ) : (
+                <span className={"bt-pad" + (has ? " asm" : "")} />
+              )}
+            </span>
             <ItemLink id={n.item.id} />
           </span>
         );
       },
     },
-    { id: "desc", header: "Description", size: 240, cell: ({ row }) => row.original.n.rev?.description },
-    { id: "rev", header: "Rev", size: 60, cell: ({ row }) => row.original.n.rev?.rev },
-    { id: "lc", header: "Lifecycle", size: 120, cell: ({ row }) => <Lifecycle value={row.original.n.rev?.lifecycle} /> },
-    { id: "qty", header: "Qty", size: 70, meta: { num: true }, cell: ({ row: { original: { n } } }) => (n.depth ? n.qty : "") },
-    { id: "ext", header: () => <Term k="Ext qty">Ext qty</Term>, size: 90, meta: { num: true }, cell: ({ row: { original: { n } } }) => (n.depth ? n.extQty.toLocaleString() : "") },
-    { id: "ref", header: () => <Term k="Ref des">Ref des</Term>, size: 110, cell: ({ row }) => <span className="muted">{row.original.n.line?.refDes}</span> },
-    { id: "unit", header: "Unit cost", size: 100, meta: { num: true }, cell: ({ row: { original: { n } } }) => money(rolledCost(s, n.item.id, null, memo)) },
-    { id: "extc", header: "Ext cost", size: 100, meta: { num: true }, cell: ({ row: { original: { n } } }) => money(rolledCost(s, n.item.id, null, memo) * n.extQty) },
     {
-      id: "flags",
-      header: "Flags",
-      size: 170,
+      id: "Description",
+      size: 230,
+      meta: { truncate: true },
+      accessorFn: (r) => r.n.rev?.description || "",
+      header: () => <span className="bh" data-col="desc">Description</span>,
+      cell: ({ getValue }) => getValue(),
+    },
+    {
+      id: "Rev",
+      size: 64,
+      header: () => <span className="bh" data-col="rev">Rev</span>,
+      cell: ({ row }) => (
+        <span className="bt-rev">{row.original.n.rev?.rev}</span>
+      ),
+    },
+    {
+      id: "Lifecycle",
+      size: 120,
+      header: () => <span className="bh" data-col="lc">Lifecycle</span>,
+      cell: ({ row }) => <Lifecycle value={row.original.n.rev?.lifecycle} />,
+    },
+    {
+      id: "Qty",
+      size: 70,
+      meta: { num: true },
+      header: () => <span className="bh" data-col="qty">Qty</span>,
+      cell: ({ row: { original: { n } } }) => (n.depth ? n.qty : ""),
+    },
+    {
+      id: "Ext qty",
+      size: 86,
+      meta: { num: true },
+      header: () => (
+        <span className="bh" data-col="extq">
+          <Term k="Ext qty">Ext qty</Term>
+        </span>
+      ),
+      cell: ({ row: { original: { n } } }) =>
+        n.depth ? n.extQty.toLocaleString() : "",
+    },
+    {
+      id: "Ref des",
+      size: 100,
+      header: () => (
+        <span className="bh" data-col="ref">
+          <Term k="Ref des">Ref des</Term>
+        </span>
+      ),
+      cell: ({ row }) => (
+        <span className="bt-ref">{row.original.n.line?.refDes}</span>
+      ),
+    },
+    {
+      id: "Unit cost",
+      size: 100,
+      meta: { num: true },
+      header: () => <span className="bh" data-col="unit">Unit cost</span>,
+      cell: ({ row: { original: { n } } }) => money(unitOf(n)),
+    },
+    {
+      id: "Ext cost",
+      size: 108,
+      meta: { num: true },
+      header: () => <span className="bh" data-col="extc">Ext cost</span>,
+      cell: ({ row: { original: { n } } }) => (
+        <b className="bt-ext">{money(unitOf(n) * n.extQty)}</b>
+      ),
+    },
+    {
+      id: "Flags",
+      size: 160,
+      header: () => <span className="bh" data-col="flags">Flags</span>,
       cell: ({ row: { original: { n, parentRev } } }) => {
         const w = lineWarning(parentRev, n.rev);
+        const flags = sourcingFlags(s, n.item.id).filter(
+          (f) => f.level === "error" || f.level === "warn",
+        );
         return (
-          <>
-            {w && <span className={`flag ${w.level}`}>{w.text}</span>}{" "}
-            <Flags flags={sourcingFlags(s, n.item.id).filter((f) => f.level === "error")} />
-          </>
+          <span className="bt-flags">
+            {w && (
+              <span className={`flag ${w.level}`} title={w.text}>
+                {w.level === "error"
+                  ? `${n.rev?.lifecycle} in Production`
+                  : "NFND in Production"}
+              </span>
+            )}
+            <Flags flags={flags} />
+          </span>
         );
       },
     },
+    {
+      id: "Actions",
+      size: 92,
+      enableResizing: false,
+      header: () => (
+        <span className="bh" data-col="act">
+          <span className="sr">Row actions</span>
+        </span>
+      ),
+      cell: ({ row: { original: { n, path } } }) => (
+        <span className="bt-acts">
+          <button
+            type="button"
+            className="bt-act"
+            title={`Inspect ${n.item.number}`}
+            aria-label={`Inspect ${n.item.number}`}
+            aria-pressed={selectedPath === path}
+            onClick={() =>
+              setSelectedPath((prev) => (prev === path ? null : path))
+            }
+          >
+            <Info size={16} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="bt-act"
+            title={`Where used: ${n.item.number}`}
+            aria-label={`Where used: ${n.item.number}`}
+            onClick={() => openWhereUsed(n.item.id)}
+          >
+            <Network size={16} aria-hidden="true" />
+          </button>
+        </span>
+      ),
+    },
   ];
   const flatColumns = [
-    { id: "part", header: "Part number", size: 130, accessorFn: (r) => r.item.number, cell: ({ row }) => <ItemLink id={row.original.item.id} /> },
-    { id: "desc", header: "Description", size: 260, accessorFn: (r) => r.rev.description },
+    { id: "part", header: "Part number", size: 140, meta: { sticky: true }, accessorFn: (r) => r.item.number, cell: ({ row }) => <ItemLink id={row.original.item.id} /> },
+    { id: "desc", header: "Description", size: 260, meta: { truncate: true }, accessorFn: (r) => r.rev.description },
     { id: "rev", header: "Rev", size: 70, accessorFn: (r) => r.rev.rev },
     { id: "lc", header: "Lifecycle", size: 120, accessorFn: (r) => r.rev.lifecycle, cell: ({ getValue }) => <Lifecycle value={getValue()} /> },
     { id: "qty", header: "Total qty", size: 100, meta: { num: true }, accessorFn: (r) => r.qty, cell: ({ getValue }) => getValue().toLocaleString() },
@@ -192,27 +383,72 @@ export default function BomExplorer({ id }) {
     { id: "flags", header: "Flags", size: 190, enableSorting: false, accessorFn: () => 0, cell: ({ row }) => <Flags flags={sourcingFlags(s, row.original.item.id)} /> },
   ];
 
+  const flatTotal = flat.reduce((sum, r) => sum + r.rev.cost * r.qty, 0);
+  // One footer cell per column (no spans), so hiding a column on a phone keeps the total aligned.
+  const footerCells = (cols, first, label, sum) =>
+    cols.map((c, i) => {
+      const key = c.id;
+      if (i === 0)
+        return (
+          <td key={key} data-l={key} className="dt-sticky bt-total-lines">
+            {first}
+          </td>
+        );
+      if (key === "Ext cost" || key === "extc")
+        return (
+          <td key={key} data-l={key} className="num bt-total-sum">
+            <span className="bt-total-k">Total ext cost</span>
+            {money(sum)}
+          </td>
+        );
+      if (i === 1)
+        return (
+          <td key={key} data-l={key} className="bt-total-label">
+            {label}
+          </td>
+        );
+      return <td key={key} data-l={key} />;
+    });
+  const treeFooter = (
+    <tr className="bt-total">
+      {footerCells(
+        treeColumns,
+        <>
+          {q ? `${shownLines} of ${lineCount} lines` : `${lineCount} lines`}
+          <small>
+            {leaves.length} unique parts, {deepest}{" "}
+            {deepest === 1 ? "level" : "levels"}
+          </small>
+        </>,
+        <>
+          <Term k="Rolled-up cost">Rolled-up cost</Term> for one {item.number}
+        </>,
+        total,
+      )}
+    </tr>
+  );
+  const flatFooter = (
+    <tr className="bt-total">
+      {footerCells(
+        flatColumns,
+        `${flat.length} parts`,
+        q ? "Matching parts only" : "Gross requirement for one unit",
+        flatTotal,
+      )}
+    </tr>
+  );
+
+  const selectedRow = view === "tree" ? rows.find((r) => r.path === selectedPath) || null : null;
+  const selectedUnit = selectedRow ? unitOf(selectedRow.n) : 0;
+  const selectedFlags = selectedRow ? sourcingFlags(s, selectedRow.n.item.id) : [];
+  const selectedSources = selectedRow ? amlOf(s, selectedRow.n.item.id).length : 0;
+  const selectedParents = selectedRow ? whereUsed(s, selectedRow.n.item.id).length : 0;
+
   return (
     <>
-      <div className="page-head">
-        <div>
-          <h1>BOM explorer</h1>
-          <p className="muted">
-            {currentRev(s, item.id).description}, Rev{" "}
-            {currentRev(s, item.id).rev}.{" "}
-            <Term k="Rolled-up cost">Rolled-up cost</Term> <b>{money(total)}</b>
-            {issues ? (
-              <>
-                ,{" "}
-                <span className="flag error">{issues} lifecycle problems</span>
-              </>
-            ) : (
-              ""
-            )}
-            .
-          </p>
-        </div>
-        <div className="actions">
+      <div className="bom-head">
+        <p className="bom-eyebrow">BOM explorer</p>
+        <div className="bom-pick">
           <Select
             label="Choose assembly"
             value={item.id}
@@ -224,6 +460,67 @@ export default function BomExplorer({ id }) {
           />
         </div>
       </div>
+      <TitleBlock
+        label="Top assembly title block"
+        revLabel={<Term k="Rev">Rev</Term>}
+        rev={<RevBubble letter={topRev?.rev} />}
+        cells={[
+          {
+            key: "d",
+            label: "Top assembly",
+            kind: "big",
+            children: <h1>{topRev?.description}</h1>,
+          },
+          {
+            key: "pn",
+            label: "Part number",
+            kind: "code",
+            children: (
+              <Link to={`item-${item.id}`} className="pn-big">
+                {item.number}
+              </Link>
+            ),
+          },
+          {
+            key: "lc",
+            label: <Term k="Lifecycle">Lifecycle</Term>,
+            children: (
+              <span className="tb-chips">
+                <Lifecycle value={topRev?.lifecycle} />
+                <Flags flags={topFlags} />
+              </span>
+            ),
+          },
+          { key: "cat", label: "Category", children: item.category },
+          { key: "own", label: "Owner", children: item.owner || "Not set" },
+        ]}
+        bar={
+          <dl className="bom-figs">
+            <div>
+              <dt>
+                <Term k="Rolled-up cost">Rolled-up cost</Term>
+              </dt>
+              <dd>{money(total)}</dd>
+            </div>
+            <div>
+              <dt>BOM lines</dt>
+              <dd>{lineCount}</dd>
+            </div>
+            <div>
+              <dt>Unique parts</dt>
+              <dd>{leaves.length}</dd>
+            </div>
+            <div>
+              <dt>Levels</dt>
+              <dd>{deepest}</dd>
+            </div>
+            <div className={issues ? "is-late" : ""}>
+              <dt>Lifecycle problems</dt>
+              <dd>{issues || "None"}</dd>
+            </div>
+          </dl>
+        }
+      />
       <PageIntro
         id="bom"
         purpose={
@@ -311,7 +608,7 @@ export default function BomExplorer({ id }) {
           <span>
             {view !== "flat" ? hits : flat.length} matches
             {view !== "flat" && hits > 0
-              ? " · Parent assemblies shown for context"
+              ? ". Parent assemblies shown for context"
               : ""}
           </span>
           <Button variant="ghost" className="plain" onClick={() => search("")}>
@@ -331,30 +628,110 @@ export default function BomExplorer({ id }) {
           <AssemblyMap key={item.id + ":" + q} rows={rows} query={q} />
         </Suspense>
       ) : (
-        <div role="region" aria-label="Bill of materials">
-          {view === "tree" ? (
-            <DataTable
-              viewKey="bom-tree"
-              label="Indented BOM"
-              sortable={false}
-              data={rows}
-              getRowId={(r) => r.path}
-              rowProps={(r) => ({
-                "data-hit": !!q && r.hit,
-                className: `lv${Math.min(r.n.depth, 3)}`,
-              })}
-              columns={treeColumns}
-              empty="No parts match. Clear the search to see the whole BOM."
-            />
-          ) : (
-            <DataTable
-              viewKey="bom-flat"
-              label="Flattened BOM totals"
-              data={flat}
-              getRowId={(r) => r.item.id}
-              columns={flatColumns}
-              empty="No parts match."
-            />
+        <div
+          role="region"
+          aria-label="Bill of materials"
+          className={"bom-layout" + (selectedRow ? " has-inspector" : "")}
+        >
+          <div className="bom-main">
+            {view === "tree" ? (
+              <DataTable
+                viewKey="bom-tree"
+                label="Indented BOM"
+                sortable={false}
+                data={rows}
+                getRowId={(r) => r.path}
+                footer={rows.length ? treeFooter : null}
+                rowProps={(r) => {
+                  const hasErr =
+                    lineWarning(r.parentRev, r.n.rev)?.level === "error" ||
+                    sourcingFlags(s, r.n.item.id).some((f) => f.level === "error");
+                  return {
+                    "data-hit": !!q && r.hit,
+                    "aria-selected": selectedPath === r.path,
+                    className: [
+                      `lv${Math.min(r.n.depth, 3)}`,
+                      "bt-row",
+                      r.n.children.length ? "bt-asm" : "",
+                      hasErr ? "row-critical" : "",
+                      selectedPath === r.path ? "bom-selected" : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" "),
+                    onClick: (e) => {
+                      if (!e.target.closest("a,button"))
+                        setSelectedPath((prev) => (prev === r.path ? null : r.path));
+                    },
+                  };
+                }}
+                columns={treeColumns}
+                empty="No matching parts. Clear the search to see the whole BOM."
+              />
+            ) : (
+              <DataTable
+                viewKey="bom-flat"
+                label="Flattened BOM totals"
+                data={flat}
+                getRowId={(r) => r.item.id}
+                footer={flat.length ? flatFooter : null}
+                columns={flatColumns}
+                empty="No matching parts. Clear the search to see every part."
+              />
+            )}
+          </div>
+          {selectedRow && (
+            <aside className="bom-inspector" aria-label="Selected component details">
+              <div className="bom-inspector-head">
+                <div>
+                  <h3>{selectedRow.n.item.number}</h3>
+                  <small className="muted">
+                    Rev {selectedRow.n.rev?.rev || "none"}, level {selectedRow.n.depth}
+                  </small>
+                </div>
+                <Button
+                  variant="ghost"
+                  className="plain small"
+                  aria-label="Close inspector"
+                  onClick={() => setSelectedPath(null)}
+                >
+                  <X size={16} />
+                </Button>
+              </div>
+              <p className="bom-inspector-desc">
+                {selectedRow.n.rev?.description}
+              </p>
+              <div className="flags">
+                <Lifecycle value={selectedRow.n.rev?.lifecycle} />
+                <Flags flags={selectedFlags} />
+              </div>
+              <dl>
+                <dt>Qty per assembly</dt>
+                <dd>{selectedRow.n.depth ? selectedRow.n.qty : "Top"}</dd>
+                <dt>Extended qty</dt>
+                <dd>{selectedRow.n.depth ? selectedRow.n.extQty.toLocaleString() : "1"}</dd>
+                <dt>Unit cost</dt>
+                <dd>{money(selectedUnit)}</dd>
+                <dt>Extended cost</dt>
+                <dd>{money(selectedUnit * selectedRow.n.extQty)}</dd>
+                <dt>Approved sources</dt>
+                <dd>{selectedSources}</dd>
+                <dt>Where used</dt>
+                <dd>{selectedParents} assemblies</dd>
+              </dl>
+              <div className="bom-inspector-links">
+                <Link to={`item-${selectedRow.n.item.id}`} className="btn ghost small btnlike">
+                  Open part
+                </Link>
+                {isPurchased(s, selectedRow.n.item.id) && (
+                  <a href={`#scenario/${selectedRow.n.item.id}`} className="btn ghost small btnlike">
+                    What-if
+                  </a>
+                )}
+                <Link to="new-eco" className="btn small btnlike">
+                  New ECO
+                </Link>
+              </div>
+            </aside>
           )}
         </div>
       )}

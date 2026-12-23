@@ -1,0 +1,112 @@
+/* CAD import and Traceability. Uses the tokens from tokens.css. */
+.match-list {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+}
+.match-list li {
+  display: grid;
+  grid-template-columns: minmax(200px, 1fr) minmax(0, 2fr);
+  gap: 8px 20px;
+  padding: 14px 0;
+  border-top: 1px solid var(--hair);
+}
+.match-list p {
+  margin: 0;
+}
+.ticks {
+  border: 0;
+  padding: 0;
+  margin: 18px 0 14px;
+  min-width: 0;
+}
+.ticks legend {
+  font-weight: 600;
+  padding: 0;
+}
+.ticks p {
+  margin: 4px 0 8px;
+}
+.main label.tick {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+  font-size: 14px;
+  font-weight: 400;
+}
+.main label.tick input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+}
+.main .inline > label.grow {
+  display: grid;
+  gap: 5px;
+  flex: 1 1 320px;
+}
+.main form.inline {
+  align-items: end;
+}
+.trace-nav {
+  display: flex;
+  gap: 2px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 16px;
+}
+.trace-nav a {
+  flex: none;
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 14px;
+  color: var(--muted);
+  font-weight: 600;
+  text-decoration: none;
+  border-bottom: 3px solid transparent;
+}
+.trace-nav a:hover {
+  color: var(--ink);
+}
+.trace-nav a[aria-current] {
+  color: var(--ink);
+  border-bottom-color: var(--link);
+}
+.trace-log {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.trace-log li {
+  padding: 8px 0;
+  border-top: 1px solid var(--hair);
+}
+.trace-depth {
+  color: var(--muted);
+}
+@media (max-width: 640px) {
+  .match-list li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .main label.tick,
+  .trace-nav a {
+    min-height: 44px;
+  }
+}
+.trace-more > summary {
+  display: list-item;
+  min-height: 36px;
+  padding: 8px 0;
+  color: var(--link);
+  font-weight: 600;
+  cursor: pointer;
+}
+@media (max-width: 640px) {
+  .trace-more > summary {
+    min-height: 44px;
+    padding: 12px 0;
+  }
+}

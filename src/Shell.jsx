@@ -14,6 +14,7 @@ import {
   CommandGroup,
 } from "./components/kit/command";
 import { Button } from "./components/kit/button";
+import { DropdownMenu } from "radix-ui";
 import { waiting } from "./lib/work.js";
 import { useState, useEffect, useRef } from "react";
 import { useStore } from "./lib/store.jsx";
@@ -67,10 +68,12 @@ import {
   FlaskConical,
   ShieldAlert,
   HelpCircle,
-  Radio,
   RefreshCw,
+  Check,
+  LogOut,
 } from "lucide-react";
 import { ControlPage } from "./pages/ControlPage.jsx";
+import { FirstParts, needsParts } from "./components/FirstParts.jsx";
 import { EdgePage, EDGE_PAGES } from "./pages/Edge.jsx";
 import {
   ActionDialog,
@@ -85,6 +88,7 @@ const pageGroups = [
     "Planning",
     ["desk", "Overview", LayoutDashboard],
     ["supply", "Supply plan", Boxes],
+    ["plants", "Plants", Factory],
     ["calendar", "Order calendar", CalendarDays],
     ["scenario", "What-if analysis", Waypoints],
     ["exchange", "Supply imports", FileUp],
@@ -99,16 +103,23 @@ const pageGroups = [
     ["items", "Part library", Package],
     ["bom", "BOM explorer", Network],
     ["changes", "Changes", GitPullRequest],
+    ["agent", "Draft with AI", Sparkles],
+    ["mbom", "Plant BOMs", Factory],
     ["config", "Configurations", SlidersHorizontal],
     ["files", "Documents", Files],
     ["bulk", "Bulk edit", Table2],
     ["import", "Import parts", FileUp],
+    ["cad", "CAD import", FileUp],
   ],
   [
     "Operations",
     ["companies", "Suppliers", Building2],
     ["portal", "Supplier desk", MessagesSquare],
+    ["partsdata", "Parts data & notices", Hourglass],
+    ["materials", "PFAS, SCIP & carbon", ClipboardCheck],
     ["quality", "Quality & CAPA", ShieldCheck],
+    ["trace", "Traceability", Waypoints],
+    ["deviations", "Deviations", ShieldAlert],
     ["compliance", "Compliance", ClipboardCheck],
     ["factory", "Manufacturing", Factory],
     ["erp", "ERP", ArrowRightLeft],
@@ -116,6 +127,8 @@ const pageGroups = [
   [
     "Workspace",
     ["controls", "Release gates", ShieldAlert],
+    ["workflows", "Approval workflows", GitPullRequest],
+    ["fields", "Custom fields", SlidersHorizontal],
     ["audit", "Activity & backup", History],
     ["due", "Deadlines & requests", AlarmClock],
     ["trail", "Audit trail", ScrollText],
@@ -158,6 +171,8 @@ const groups = [
 const families = {
   supply: [
     ["supply", "Supply plan"],
+    ["plants", "Plants"],
+    ["cutover", "Plant cutover"],
     ["calendar", "Order calendar"],
     ["exchange", "Supply imports"],
     ["prices", "Price history"],
@@ -175,15 +190,33 @@ const families = {
   ],
   bom: [
     ["bom", "BOM tree"],
+    ["mbom", "Plant BOMs"],
     ["config", "Configurations"],
+    ["cad", "CAD import"],
+  ],
+  quality: [
+    ["quality", "Quality & CAPA"],
+    ["trace", "Traceability"],
+    ["deviations", "Deviations"],
+  ],
+  changes: [
+    ["changes", "Changes"],
+    ["agent", "Draft with AI"],
   ],
   companies: [
     ["companies", "Suppliers"],
     ["portal", "Supplier desk"],
+    ["partsdata", "Parts data & notices"],
+  ],
+  compliance: [
+    ["compliance", "Certificates"],
+    ["materials", "PFAS, SCIP & carbon"],
   ],
   controls: [
     ["controls", "Release gates"],
     ["due", "Deadlines & requests"],
+    ["workflows", "Approval workflows"],
+    ["fields", "Custom fields"],
   ],
   audit: [
     ["audit", "Activity & backup"],
@@ -341,10 +374,10 @@ function QuickSearch({ close }) {
                       close();
                     }}
                   >
-                    <I size={17} />
+                    <I size={16} />
                     <span>{label}</span>
                     <small>{code}</small>
-                    <CornerDownLeft size={14} />
+                    <CornerDownLeft size={16} />
                   </CommandItem>
                 ))}
               </CommandGroup>
@@ -361,7 +394,7 @@ function QuickSearch({ close }) {
                   close();
                 }}
               >
-                Search all part attributes <ArrowRight size={13} />
+                Search all part attributes <ArrowRight size={16} />
               </a>
             )}
           </div>
@@ -387,7 +420,7 @@ function Navigation({ active, close, slim }) {
       href={"#" + id}
       aria-current={active === id ? "page" : undefined}
     >
-      <I size={17} />
+      <I size={16} />
       <span>{title}</span>
       {id === "changes" && count > 0 && <small>{count}</small>}
     </a>
@@ -411,7 +444,7 @@ function Navigation({ active, close, slim }) {
                 }}
               >
                 {name}
-                <ChevronDown size={13} />
+                <ChevronDown size={16} />
               </button>
               {!folded && links.map(nav)}
             </section>
@@ -490,10 +523,12 @@ function TopNavigation({ active, section }) {
           <button
             aria-expanded={expanded === name}
             data-current={section === name}
+            data-nav-domain={name.toLowerCase()}
             onClick={() => setExpanded(expanded === name ? "" : name)}
           >
+            <span className="nav-dot" aria-hidden="true" />
             {name}
-            <ChevronDown size={13} />
+            <ChevronDown size={16} />
           </button>
           {expanded === name && (
             <div className="navdrop">
@@ -504,7 +539,7 @@ function TopNavigation({ active, section }) {
                   onClick={() => setExpanded("")}
                   aria-current={active === id ? "page" : undefined}
                 >
-                  <I size={17} />
+                  <I size={16} />
                   {label}
                   {active === id && <i />}
                 </a>
@@ -517,7 +552,7 @@ function TopNavigation({ active, section }) {
   );
 }
 
-export function Shell({ h, nav, el, person }) {
+export function Shell({ h, nav, el }) {
   const {
     s,
     user,
@@ -534,6 +569,7 @@ export function Shell({ h, nav, el, person }) {
     pendingUpdate,
     pullLatest,
     triggerLiveSync,
+    run,
   } = useStore();
   const [root, arg] = h.split("/"),
     edge = Object.hasOwn(EDGE_PAGES, root),
@@ -545,27 +581,30 @@ export function Shell({ h, nav, el, person }) {
       ) || pageGroups.find((g) => g.slice(1).some((x) => x[0] === key)))?.[0] ||
       (helpPages.some((x) => x[0] === key) ? "Help" : "Workspace");
   const [dark, theme] = useState(localStorage.getItem("lp-tone") === "dark"),
-    [dense, compact] = useState(localStorage.getItem("lp-density") === "yes"),
+    // Compact rows are the default; only an explicit "no" keeps roomy rows.
+    [dense, compact] = useState(localStorage.getItem("lp-rows") !== "roomy"),
     [slim, fold] = useState(localStorage.getItem("lp-layout") !== "sidebar"),
     [search, find] = useState(false),
     [menu, open] = useState(false),
     [help, setHelp] = useState(false),
     [liveOpen, setLiveOpen] = useState(false);
   const liveRef = useRef(null);
+  const helpFromMenu = useRef(false);
   const familyRef = useRef(null);
-  useEffect(() => {
-    const nav = familyRef.current;
-    const on = nav?.querySelector('[aria-current="page"]');
-    if (!nav || !on) return;
-    nav.style.setProperty("--ind-x", on.offsetLeft + "px");
-    nav.style.setProperty("--ind-w", on.offsetWidth + "px");
-    // After the first placement, let later moves slide.
-    if (!nav.dataset.ready) requestAnimationFrame(() => (nav.dataset.ready = "1"));
-  }, [key, h]);
+  const domain =
+    key === "changes" || h.startsWith("change-") || h.startsWith("new-ec")
+      ? "changes"
+      : section === "Planning"
+        ? "planning"
+        : section === "Product"
+          ? "product"
+          : section === "Operations"
+            ? "operations"
+            : "workspace";
   useEffect(() => {
     document.documentElement.dataset.theme = dark ? "dark" : "light";
     localStorage.setItem("lp-tone", dark ? "dark" : "light");
-    localStorage.setItem("lp-density", dense ? "yes" : "no");
+    localStorage.setItem("lp-rows", dense ? "compact" : "roomy");
     localStorage.setItem("lp-layout", slim ? "top" : "sidebar");
   }, [dark, dense, slim]);
   useEffect(() => {
@@ -624,6 +663,21 @@ export function Shell({ h, nav, el, person }) {
       ?.scrollIntoView({ block: "nearest" });
   }, [h]);
   const alerts = waiting(s, user).length;
+  const sourceText =
+    syncState === "saving"
+      ? "Saving…"
+      : syncState === "conflict"
+        ? "Conflict"
+        : syncState === "offline"
+          ? "Reconnecting"
+          : window.team
+            ? "Live data"
+            : "Sandbox data";
+  const initials = user.name
+    .split(" ")
+    .map((x) => x[0])
+    .slice(0, 2)
+    .join("");
   const canSync = user.role === "Admin" || user.approvalRole === "Supply Chain";
   const fmtSync = (iso) =>
     iso
@@ -633,7 +687,10 @@ export function Shell({ h, nav, el, person }) {
         })
       : "Not synced yet";
   return (
-    <div className={"studio " + (dense ? "dense " : "") + (slim ? "slim" : "")}>
+    <div
+      className={"studio " + (dense ? "dense " : "") + (slim ? "slim" : "")}
+      data-domain={domain}
+    >
       <a
         className="skip"
         href="#main"
@@ -675,7 +732,7 @@ export function Shell({ h, nav, el, person }) {
             aria-pressed={!slim}
             onClick={() => fold(!slim)}
           >
-            <PanelLeft size={18} />
+            <PanelLeft size={16} />
           </button>
           <div className="mastbrand">
             <Logo />
@@ -685,7 +742,7 @@ export function Shell({ h, nav, el, person }) {
           ) : (
             <div className="breadcrumbs">
               <span>{section}</span>
-              <ChevronRight size={14} />
+              <ChevronRight size={16} />
               <b>{active?.[1]}</b>
             </div>
           )}
@@ -705,30 +762,21 @@ export function Shell({ h, nav, el, person }) {
               aria-label="Ask Boxy"
               title="Ask Boxy"
             >
-              <Sparkles size={15} />
+              <Sparkles size={16} />
               <span>Ask Boxy</span>
             </a>
           )}
           <div className="livewrap" ref={liveRef}>
             <button
               type="button"
-              className={"live-pill " + syncState}
+              className={"live-pill source-ind " + syncState + (window.team ? " team" : " sample")}
               aria-expanded={liveOpen}
-              aria-label={"Data status: " + (syncState === "saving" ? "Saving" : syncState === "conflict" ? "Conflict" : syncState === "offline" ? "Reconnecting" : window.team ? "Live" : "Sandbox")}
+              aria-label={"Data source: " + sourceText}
+              title={sourceText}
               onClick={() => setLiveOpen(!liveOpen)}
             >
-              <Radio size={13} aria-hidden="true" />
-              <span>
-                {syncState === "saving"
-                  ? "Saving…"
-                  : syncState === "conflict"
-                    ? "Conflict"
-                    : syncState === "offline"
-                      ? "Reconnecting"
-                      : window.team
-                        ? "Live"
-                        : "Sandbox"}
-              </span>
+              <i className="source-dot" aria-hidden="true" />
+              <span>{sourceText}</span>
             </button>
             {pendingUpdate && (
               <button
@@ -736,7 +784,7 @@ export function Shell({ h, nav, el, person }) {
                 className="live-pill warn"
                 onClick={() => pullLatest(false)}
               >
-                <RefreshCw size={12} aria-hidden="true" /> Updates available
+                <RefreshCw size={16} aria-hidden="true" /> Updates available
               </button>
             )}
             {liveOpen && (
@@ -801,106 +849,173 @@ export function Shell({ h, nav, el, person }) {
             )}
           </div>
           <div className="masttools">
-            <button
-              className="plain"
-              title="Help, lessons & shortcuts (?)"
-              aria-label="Help and shortcuts"
-              onClick={() => setHelp(true)}
-            >
-              <HelpCircle size={18} />
-            </button>
-            <button
-              className="plain"
-              title={dense ? "Comfortable rows" : "Compact rows"}
-              aria-label="Compact rows"
-              aria-pressed={dense}
-              onClick={() => compact(!dense)}
-            >
-              {dense ? <Rows4 size={17} /> : <Rows3 size={17} />}
-            </button>
-            <button
-              className="plain"
-              title={dark ? "Light mode" : "Dark mode"}
-              aria-label="Dark mode"
-              aria-pressed={dark}
-              onClick={() => theme(!dark)}
-            >
-              {dark ? <Sun size={18} /> : <Moon size={18} />}
-            </button>
             <a
               className="plain notify"
               href="#inbox"
               title={alerts + " waiting for action"}
-              aria-label="Notifications"
-              aria-description={alerts + " waiting for action"}
+              aria-label={
+                alerts > 0
+                  ? `Notifications, ${alerts} waiting for action`
+                  : "Notifications"
+              }
             >
-              <Bell size={18} />
+              <Bell size={16} aria-hidden="true" />
               {alerts > 0 && (
-                <strong
-                  style={{
-                    position: "absolute",
-                    top: -5,
-                    right: -7,
-                    background: "#ffd06b",
-                    color: "#19212b",
-                    padding: "1px 4px",
-                    borderRadius: 9,
-                    fontSize: 11,
-                  }}
-                >
-                  {alerts}
-                </strong>
+                <strong className="notify-count">{alerts}</strong>
               )}
             </a>
           </div>
-          <div
-            className="identity"
-            title={user.name + " · " + (user.approvalRole || user.role)}
-          >
-            <span className="face">
-              {user.name
-                .split(" ")
-                .map((x) => x[0])
-                .slice(0, 2)
-                .join("")}
-            </span>
-            <div>
-              <b>{user.name}</b>
-              <small>
-                {user.approvalRole || user.role} ·{" "}
-                {window.team ? "Team" : "Demo"}
-              </small>
-            </div>
-            <ChevronDown size={14} />
-            {window.team ? (
+          <DropdownMenu.Root modal={false}>
+            <DropdownMenu.Trigger asChild>
               <button
-                aria-label="Sign out"
-                onClick={() =>
-                  askConfirm({
-                    title: "Sign out of the team workspace?",
-                    body: "Your active session will end on this browser. Any saved changes remain in the team database.",
-                    confirmLabel: "Sign out",
-                    onConfirm: () =>
-                      fetch("/logout", { method: "POST" }).then(() =>
-                        location.reload(),
-                      ),
-                  })
-                }
+                type="button"
+                className="identity identity-trigger"
+                title={user.name + " · " + (user.approvalRole || user.role)}
               >
-                Sign out
+                <span className="face" aria-hidden="true">
+                  {initials}
+                </span>
+                <span className="identity-text">
+                  <b>{user.name}</b>{" "}
+                  <small>
+                    {user.approvalRole || user.role} ·{" "}
+                    {window.team ? "Team" : "Demo"}
+                  </small>
+                </span>
+                <span className="sr-only">, account and settings</span>
+                <ChevronDown size={16} aria-hidden="true" />
               </button>
-            ) : (
-              person
-            )}
-          </div>
+            </DropdownMenu.Trigger>
+            <DropdownMenu.Portal>
+              <DropdownMenu.Content
+                className="acct-menu"
+                align="end"
+                sideOffset={8}
+                collisionPadding={8}
+                onCloseAutoFocus={(e) => {
+                  // The help drawer takes focus itself; do not pull it back.
+                  if (helpFromMenu.current) {
+                    e.preventDefault();
+                    helpFromMenu.current = false;
+                  }
+                }}
+              >
+                <DropdownMenu.Label className="acct-who">
+                  <b>{user.name}</b>
+                  <small>
+                    {user.approvalRole || user.role} ·{" "}
+                    {window.team ? "Team workspace" : "Demo workspace"}
+                  </small>
+                </DropdownMenu.Label>
+                <DropdownMenu.Separator className="acct-sep" />
+                <DropdownMenu.Item
+                  className="acct-item"
+                  onSelect={() => {
+                    helpFromMenu.current = true;
+                    setHelp(true);
+                  }}
+                >
+                  <HelpCircle size={16} aria-hidden="true" />
+                  Help and shortcuts
+                  <kbd className="acct-kbd">?</kbd>
+                </DropdownMenu.Item>
+                <DropdownMenu.CheckboxItem
+                  className="acct-item"
+                  checked={dense}
+                  onCheckedChange={(v) => compact(v === true)}
+                  onSelect={(e) => e.preventDefault()}
+                >
+                  {dense ? (
+                    <Rows4 size={16} aria-hidden="true" />
+                  ) : (
+                    <Rows3 size={16} aria-hidden="true" />
+                  )}
+                  Compact rows
+                  <DropdownMenu.ItemIndicator className="acct-check">
+                    <Check size={16} aria-hidden="true" />
+                  </DropdownMenu.ItemIndicator>
+                </DropdownMenu.CheckboxItem>
+                <DropdownMenu.CheckboxItem
+                  className="acct-item"
+                  checked={dark}
+                  onCheckedChange={(v) => theme(v === true)}
+                  onSelect={(e) => e.preventDefault()}
+                >
+                  {dark ? (
+                    <Moon size={16} aria-hidden="true" />
+                  ) : (
+                    <Sun size={16} aria-hidden="true" />
+                  )}
+                  Dark mode
+                  <DropdownMenu.ItemIndicator className="acct-check">
+                    <Check size={16} aria-hidden="true" />
+                  </DropdownMenu.ItemIndicator>
+                </DropdownMenu.CheckboxItem>
+                <DropdownMenu.Separator className="acct-sep" />
+                {window.team ? (
+                  <DropdownMenu.Item
+                    className="acct-item"
+                    onSelect={() =>
+                      askConfirm({
+                        title: "Sign out of the team workspace?",
+                        body: "Your active session will end on this browser. Any saved changes remain in the team database.",
+                        confirmLabel: "Sign out",
+                        onConfirm: () =>
+                          fetch("/logout", { method: "POST" }).then(() =>
+                            location.reload(),
+                          ),
+                      })
+                    }
+                  >
+                    <LogOut size={16} aria-hidden="true" />
+                    Sign out
+                  </DropdownMenu.Item>
+                ) : (
+                  <DropdownMenu.Group>
+                    <DropdownMenu.Label className="acct-group">
+                      Acting as
+                    </DropdownMenu.Label>
+                    <DropdownMenu.RadioGroup
+                      value={user.id}
+                      onValueChange={(id) =>
+                        run(
+                          "setUser",
+                          { userId: id },
+                          `Now acting as ${s.users.find((u) => u.id === id)?.name}.`,
+                        )
+                      }
+                    >
+                      {s.users.map((u) => (
+                        <DropdownMenu.RadioItem
+                          key={u.id}
+                          value={u.id}
+                          className="acct-item acct-person"
+                        >
+                          <span>
+                            {u.name}
+                            <small>
+                              {u.role === "Approver" ? u.approvalRole : u.role}
+                            </small>
+                          </span>
+                          <DropdownMenu.ItemIndicator className="acct-check">
+                            <Check size={16} aria-hidden="true" />
+                          </DropdownMenu.ItemIndicator>
+                        </DropdownMenu.RadioItem>
+                      ))}
+                    </DropdownMenu.RadioGroup>
+                  </DropdownMenu.Group>
+                )}
+              </DropdownMenu.Content>
+            </DropdownMenu.Portal>
+          </DropdownMenu.Root>
         </header>
         <main className={"main view-" + key} id="main" tabIndex={-1}>
           {!["desk", "reports"].includes(key) && (
             <div className="trail">
               <a href="#desk">Overview</a>
-              <ChevronRight size={12} />
+              <ChevronRight size={16} />
               <span>{section}</span>
-              <ChevronRight size={12} />
+              <ChevronRight size={16} />
               <span>{active?.[1]}</span>
             </div>
           )}
@@ -928,7 +1043,9 @@ export function Shell({ h, nav, el, person }) {
               <a href="#access">Permissions</a>.
             </div>
           )}
-          {edge ? (
+          {needsParts(s, key) ? (
+            <FirstParts page={key} />
+          ) : edge ? (
             <EdgePage page={key} arg={arg} />
           ) : ["controls", "exposure"].includes(key) ? (
             <ControlPage page={key} />

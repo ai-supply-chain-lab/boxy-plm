@@ -1,0 +1,194 @@
+/* Single authoritative design token sheet for Boxy PLM (light + dark) */
+@font-face {
+  font-family: Archivo;
+  src: url("@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2")
+    format("woff2");
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Spline Sans Mono";
+  src: url("@fontsource/spline-sans-mono/files/spline-sans-mono-latin-500-normal.woff2")
+    format("woff2");
+  font-weight: 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Spline Sans Mono";
+  src: url("@fontsource/spline-sans-mono/files/spline-sans-mono-latin-600-normal.woff2")
+    format("woff2");
+  font-weight: 600;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light dark;
+  --cover-image: url("./processor.jpg");
+
+  /* Typography: Archivo for everything, mono only for part numbers and change IDs */
+  --font: Archivo, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --head: var(--font);
+  --code: "Spline Sans Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --font-cond: "wdth" 84;
+  --font-body: "wdth" 100;
+
+  /* Surfaces: white sheets on a pale sheet ground */
+  --bg: light-dark(#f3f6f6, #0d2531);
+  --panel: light-dark(#ffffff, #0a1c27);
+  --raised: light-dark(#ffffff, #10303d);
+  --soft: light-dark(#f7f9f9, #112c38);
+  --track: light-dark(#e6eded, #1f4352);
+
+  /* Ink and rules (AA checked on --bg and --panel, both themes).
+     Dark is "night drafting": blue-teal drafting table, soft cyan-grey ink lines. */
+  --ink: light-dark(#0f2a33, #e2eff2);
+  --ink2: light-dark(#4d6268, #a3bfc6);
+  --muted: light-dark(#586d73, #90adb5);
+  --line: light-dark(#d5dfe0, #2a4f5e);
+  --hair: light-dark(#e6eded, #1a3846);
+  --border-control: light-dark(#6f8489, #6e95a0);
+
+  /* Interactive and brand accents: teal for links and selection, amber for the one primary action */
+  --link: light-dark(#0b6f78, #66d0d6);
+  --active: light-dark(#e2f1f2, #123f4a);
+  --highlight: light-dark(#f0f7f7, #11323f);
+  --signal: #f2b33d;
+  --signal-hover: #e5a52c;
+  --signal-border: light-dark(#c98f1e, #f2b33d);
+  --signal-ink: #1c1300;
+  --brand-primary: #0f2a33;
+  --brand-primary-hover: #1a3d48;
+  --brand-tint: var(--active);
+
+  /* Role aliases (new names, same values) */
+  --sheet: var(--bg);
+  --rule: var(--line);
+  --teal: var(--link);
+  --amber: var(--signal);
+
+  /* Domain palette: location & spatial orientation */
+  --domain-planning: var(--link);
+  --domain-planning-bg: var(--active);
+  --domain-planning-border: light-dark(#a9d6d9, #1f5a60);
+
+  --domain-product: light-dark(#334fb3, #a9bcff);
+  --domain-product-bg: light-dark(#eaf0ff, #1f2d54);
+  --domain-product-border: light-dark(#b8c8f7, #384e8c);
+
+  --domain-operations: light-dark(#6341aa, #cbb4ff);
+  --domain-operations-bg: light-dark(#f1ecff, #2f2450);
+  --domain-operations-border: light-dark(#d2c0fa, #503d85);
+
+  --domain-changes: light-dark(#8a396d, #f4addb);
+  --domain-changes-bg: light-dark(#fbeafa, #422135);
+  --domain-changes-border: light-dark(#e8b8de, #70395a);
+
+  --domain-workspace: light-dark(#35516b, #a3bdd4);
+  --domain-workspace-bg: light-dark(#edf2f7, #1d2e3f);
+  --domain-workspace-border: light-dark(#c6d3e0, #354e66);
+
+  /* Active domain defaults (overridden by [data-domain]) */
+  --domain: var(--domain-planning);
+  --domain-bg: var(--domain-planning-bg);
+  --domain-border: var(--domain-planning-border);
+
+  /* Semantic status palette (WCAG AA verified >= 5.6:1) */
+  --ok: light-dark(#1f7a4d, #77d3a2);
+  --ok-bg: light-dark(#e3f3ea, #133325);
+  --ok-border: light-dark(#a9dcc0, #24563f);
+  --ok-solid-ink: light-dark(#ffffff, #0b261f);
+
+  --warn: light-dark(#8a4b00, #ffcb76);
+  --warn-bg: light-dark(#fff1d5, #3a2c12);
+  --warn-border: light-dark(#f3cb81, #6e4b1c);
+
+  /* Red only for a past order date and real blockers */
+  --bad: light-dark(#b3261e, #ff8a80);
+  --bad-bg: light-dark(#fde8e6, #3a1c1a);
+  --bad-border: light-dark(#f2b8b3, #6e2f2a);
+  --bad-solid-ink: light-dark(#ffffff, #2a0d0b); /* text on a solid --bad fill */
+  --late: var(--bad);
+  --late-bg: var(--bad-bg);
+  --late-border: var(--bad-border);
+
+  --info: light-dark(#334fb3, #a9bcff);
+  --info-bg: light-dark(#eaf0ff, #1f2d54);
+  --info-border: light-dark(#b8c8f7, #384e8c);
+
+  --review: light-dark(#6341aa, #cbb4ff);
+  --review-bg: light-dark(#f1ecff, #2f2450);
+  --review-border: light-dark(#d2c0fa, #503d85);
+
+  /* Accessible 6-hue chart palette (stable by entity identity) */
+  --chart-1: var(--link);
+  --chart-2: light-dark(#465fc2, #91a9ff);
+  --chart-3: light-dark(#00816c, #55d7b6);
+  --chart-4: light-dark(#8050b5, #c9a1ff);
+  --chart-5: light-dark(#a65e00, #fbc46b);
+  --chart-6: light-dark(#ab467f, #f19acd);
+  --chart-cyan: var(--chart-1);
+  --chart-gold: var(--chart-5);
+  --chart-signal: var(--signal);
+
+  /* Legacy aliases mapped cleanly to single token layer */
+  --green: var(--brand-primary);
+  --green-2: var(--brand-primary-hover);
+  --lime: var(--domain-product-bg);
+  --coral: var(--domain);
+  --cyan: #35b7db;
+  --jade: var(--chart-3);
+  --gold: var(--chart-5);
+  --tomato: var(--bad);
+  --dot: light-dark(#bcc5c438, #7fc4d014);
+
+  /* Spacing, radii & elevation */
+  --gutter: clamp(18px, 2.2vw, 38px);
+  --gap: 16px;
+  /* Radius by role */
+  --radius-table: 2px; /* tables */
+  --radius-control: 2px; /* inputs, selects */
+  --radius-button: 6px; /* buttons */
+  --radius-menu: 10px; /* menus, dialogs, popovers */
+  --radius-chip: 999px; /* status chips only */
+  --radius: 6px; /* object cards */
+  --radius-sm: var(--radius-button);
+  --radius-badge: var(--radius-chip);
+  /* Elevation: sections are ruled, not shadowed; only floating layers cast a shadow */
+  --edge: none;
+  --floating: 0 12px 36px light-dark(rgba(15, 42, 51, 0.14), rgba(0, 0, 0, 0.48));
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+/* Route-driven domain scope */
+[data-domain="planning"] {
+  --domain: var(--domain-planning);
+  --domain-bg: var(--domain-planning-bg);
+  --domain-border: var(--domain-planning-border);
+}
+[data-domain="product"] {
+  --domain: var(--domain-product);
+  --domain-bg: var(--domain-product-bg);
+  --domain-border: var(--domain-product-border);
+}
+[data-domain="operations"] {
+  --domain: var(--domain-operations);
+  --domain-bg: var(--domain-operations-bg);
+  --domain-border: var(--domain-operations-border);
+}
+[data-domain="changes"] {
+  --domain: var(--domain-changes);
+  --domain-bg: var(--domain-changes-bg);
+  --domain-border: var(--domain-changes-border);
+}
+[data-domain="workspace"] {
+  --domain: var(--domain-workspace);
+  --domain-bg: var(--domain-workspace-bg);
+  --domain-border: var(--domain-workspace-border);
+}

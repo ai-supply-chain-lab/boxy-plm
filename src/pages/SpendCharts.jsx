@@ -1,6 +1,6 @@
 import {Button} from "../components/kit/button"
 import { Card } from "../components/kit/card";
-import { Pie, PieChart, ResponsiveContainer } from "recharts";
+import { Pie } from "../components/Pie.jsx";
 import { useState } from "react";
 import { X, ArrowRight } from "lucide-react";
 const dollars = (n) =>
@@ -47,7 +47,7 @@ function Breakdown({ section, group, onClose }) {
           aria-label="Close breakdown"
           onClick={onClose}
         >
-          <X size={15} />
+          <X size={16} />
         </Button>
       </div>
       {group.parts.map((x) => (
@@ -55,7 +55,7 @@ function Breakdown({ section, group, onClose }) {
           <b className="pn">{x.id}</b>
           <span>{x.r.description}</span>
           <strong>{dollars(x.cost)}</strong>
-          <ArrowRight size={14} />
+          <ArrowRight size={16} />
         </a>
       ))}
     </div>
@@ -75,14 +75,27 @@ export function SpendCharts({ rows, deadline }) {
   ).sort((a, b) => b.value - a.value);
   const value = (g) => (measure === "Spend" ? g.value : g.parts.length);
   const peak = Math.max(1, ...orders.map(value));
+  // Suppliers are ranked by spend; the ramp alternates teal and ink tones so
+  // neighbouring slices stay apart while staying inside the palette roles.
   const colors = [
-    "#38b8d7",
-    "#ffc45a",
-    "#56ae97",
-    "#ae9ad8",
-    "#eb8976",
-    "#7596c2",
+    "var(--teal, var(--link))",
+    "color-mix(in srgb, var(--ink2) 80%, var(--bg))",
+    "color-mix(in srgb, var(--teal, var(--link)) 55%, var(--bg))",
+    "color-mix(in srgb, var(--ink2) 45%, var(--bg))",
+    "color-mix(in srgb, var(--teal, var(--link)) 30%, var(--bg))",
+    "color-mix(in srgb, var(--ink2) 25%, var(--bg))",
   ];
+  const colorMap = new Map(
+    suppliers.map((g, i) => [g.key, colors[Math.min(i, colors.length - 1)]]),
+  );
+  const colorFor = (name) => colorMap.get(name) || colors[0];
+  const nowMonth = new Date().toISOString().slice(0, 7);
+  const barTone = (monthKey) => {
+    if (monthKey === "Unknown") return "var(--muted)";
+    // Late red only for months whose order date has already passed.
+    if (monthKey <= nowMonth) return "var(--late, var(--bad))";
+    return "var(--teal, var(--link))";
+  };
   function pick(section, key) {
     choose(
       selected?.section === section && selected.key === key
@@ -95,7 +108,7 @@ export function SpendCharts({ rows, deadline }) {
   }
   const [hover, setHover] = useState(null);
   const slices = suppliers
-    .map((g, i) => ({ ...g, fill: colors[i % colors.length] }))
+    .map((g) => ({ ...g, fill: colorFor(g.key) }))
     .filter((g) => g.value > 0);
   const active = slices.find(
     (g) =>
@@ -153,6 +166,9 @@ export function SpendCharts({ rows, deadline }) {
                       height: value(g)
                         ? "max(3px, " + (100 * value(g)) / peak + "%)"
                         : "0px",
+                      background: pressed("date", g.key)
+                        ? "var(--ink)"
+                        : barTone(g.key),
                     }}
                   >
                     <b>{measure === "Spend" ? abbrev(value(g)) : value(g)}</b>
@@ -163,6 +179,16 @@ export function SpendCharts({ rows, deadline }) {
             ))}
           </div>
         </div>
+        <ul className="lp-chartkey" aria-label="Bar colours">
+          {orders.some((g) => g.key !== "Unknown" && g.key <= nowMonth) && (
+            <li>
+              <i style={{ background: barTone(nowMonth) }} /> Order date passed
+            </li>
+          )}
+          <li>
+            <i style={{ background: barTone("9999-12") }} /> Upcoming
+          </li>
+        </ul>
         {selected?.section === "date" && (
           <Breakdown
             section="date"
@@ -177,30 +203,27 @@ export function SpendCharts({ rows, deadline }) {
         </div>
         <p>Estimated purchases across all builds</p>
         <div className="supplierchart">
-          <div
-            className="kit-donut"
-            aria-label="Supplier share of planned spend"
-          >
-            <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-              <PieChart>
-                <Pie
-                  data={slices}
-                  nameKey="key"
-                  dataKey="value"
-                  innerRadius="70%"
-                  outerRadius="96%"
-                  cornerRadius={3}
-                  paddingAngle={2}
-                  startAngle={90}
-                  endAngle={-270}
-                  stroke="none"
-                  isAnimationActive={false}
-                  onMouseEnter={(_, i) => setHover(slices[i]?.key)}
-                  onMouseLeave={() => setHover(null)}
-                  onClick={(_, i) => slices[i] && pick("vendor", slices[i].key)}
-                />
-              </PieChart>
-            </ResponsiveContainer>
+          <div className="kit-donut">
+            <Pie
+              data={slices}
+              activeKey={active?.key}
+              label={
+                "Supplier share of planned spend: " +
+                slices
+                  .map(
+                    (g) =>
+                      g.key +
+                      " " +
+                      Math.round((100 * g.value) / total) +
+                      "% (" +
+                      dollars(g.value) +
+                      ")",
+                  )
+                  .join(", ")
+              }
+              onHover={setHover}
+              onPick={(key) => pick("vendor", key)}
+            />
             <div className="share-value">
               <strong>
                 {active
@@ -221,7 +244,7 @@ export function SpendCharts({ rows, deadline }) {
                 onBlur={() => setHover(null)}
                 onClick={() => pick("vendor", g.key)}
               >
-                <i style={{ background: colors[i % colors.length] }} />
+                <i style={{ background: colorFor(g.key) }} />
                 <span>{g.key}</span>
                 <b>{dollars(g.value)}</b>
               </Button>

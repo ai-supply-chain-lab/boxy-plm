@@ -6,15 +6,28 @@ import { alternates, priceStats, ltbPlan } from "./sourcing.js";
 import { insight } from "./insight.js";
 import { ask } from "./work.js";
 import { deadlines } from "./followup.js";
+import { planningFeed, PLANNING_ROUTES } from "./planning.js";
+import { planningFeedV2, PLANNING_ROUTES_V2 } from "./planningV2.js";
+import { WRITE_ROUTES } from "./apiWrite.js";
+import { draftList } from "./changeAgent.js";
+import { impact, today } from "./controls.js";
+import { runout } from "./review.js";
+import { validDate } from "./exchange.js";
 import {
+  isEditableRev,
   currentRev,
   revsOf,
   bomOf,
   flatBom,
   whereUsed,
+  whereUsedTree,
+  topAssembliesUsing,
+  qtyPer,
   amlOf,
   avlOf,
   supplyPosition,
+  effectiveRev,
+  planGaps,
   isPurchased,
   sourcingFlags,
   lastTimeBuy,
@@ -46,15 +59,22 @@ const position = (s, id) => {
     required: p.gross,
     onHand: p.onHand,
     onOrder: p.onOrder,
-    safetyStock: p.reserve,
+    onOrderUnconfirmed: p.unconfirmed,
+    safetyStock: p.safety,
+    serviceReserve: p.service,
     short: p.net,
     suggestedBuy: p.buy,
+    cannotBuy: p.uncovered,
+    blockedReason: p.blocked || null,
     orderBy: p.orderBy || null,
     firstShortage: p.firstGap || null,
     leadTimeWeeks: p.lead,
     supplier: p.offer?.supplier?.name || null,
     unitPrice: p.offer?.unitPrice ?? null,
     lastTimeBuy: lastTimeBuy(s, id)?.date || null,
+    ...(p.plants && {
+      plants: p.plants.map((x) => ({ plant: x.plant, required: x.gross, onHand: x.onHand, onOrder: x.onOrder, short: x.net, orderBy: x.orderBy || null })),
+    }),
     risks: sourcingFlags(s, id).map((f) => f.text),
   };
 };
@@ -69,6 +89,7 @@ const changeRow = (c) => ({
   createdBy: c.createdBy,
   createdAt: c.createdAt,
   affected: c.affected,
+  ...(c.custom && { custom: c.custom }),
   approvals: (c.approvals || []).map((a) => ({
     role: a.role,
     decision: a.decision,
@@ -94,6 +115,10 @@ export const ROUTES = [
   ["GET /api/v1/purchase-requests", "Purchase requests raised from shortages and last-time buys."],
   ["GET /api/v1/deadlines", "Everything waiting on someone, with its due date. Add ?overdue=1."],
   ["GET /api/v1/audit", "Latest activity. Add ?limit=n (max 200)."],
+  ["GET /api/v1/items/{id}/draft", "The draft revision of an item and its BOM."],
+  ...PLANNING_ROUTES,
+  ...PLANNING_ROUTES_V2,
+  ["GET /api/v1/agent/drafts", "Change requests drafted by the AI agent, with the supply impact and the person's decision."],
 ];
 
 /** Answer one REST request. Returns {status, body}. */
@@ -102,7 +127,7 @@ export function api(full, user, method, url) {
   const s = redact(full, user);
   const [path, query = ""] = url.split("?");
   const qs = new URLSearchParams(query);
-  const seg = path.replace(/^\/api\/v1\/?/, "").split("/").filter(Boolean).map(decodeURIComponent);
+  const seg = path.replace(/^\/api\/v[12]\/?/, "").split("/").filter(Boolean).map(decodeURIComponent);
   const ok = (data, page) => ({ status: 200, body: page ? { data, page } : { data } });
   // Lists are returned a page at a time: ?limit=n (1 to 1000, default 500) and ?cursor= from page.next.
   const limit = Math.min(1000, Math.max(1, parseInt(qs.get("limit"), 10) || 500));
@@ -114,8 +139,10 @@ export function api(full, user, method, url) {
       next: offset + limit < rows.length ? String(offset + limit) : null,
     });
   const miss = (what) => ({ status: 404, body: { error: what + " not found." } });
+  // Version 2 holds only the planning feed. Everything else is version 1.
+  if (/^\/api\/v2\/planning(\/|$)/.test(path)) return planningFeedV2(s, seg, qs, eventOf);
   if (!path.startsWith("/api/v1")) return miss("Resource");
-  if (!seg.length) return ok({ name: "Boxy PLM API", version: API_VERSION, routes: ROUTES.map(([r, about]) => ({ route: r, about })) });
+  if (!seg.length) return ok({ name: "Boxy PLM API", version: API_VERSION, routes: [...ROUTES, ...WRITE_ROUTES].map(([r, about]) => ({ route: r, about })) });
 
   if (seg[0] === "items") {
     if (!seg[1]) {
@@ -133,7 +160,7 @@ export function api(full, user, method, url) {
     if (!seg[2])
       return ok({
         ...itemRow(s, item),
-        revisions: revsOf(s, item.id).map((r) => ({ rev: r.rev, status: r.status, lifecycle: r.lifecycle, releasedAt: r.releasedAt, change: r.ecoId })),
+        revisions: revsOf(s, item.id).map((r) => ({ rev: r.rev, status: r.status, inUse: r.id === effectiveRev(s, item.id)?.id, effectiveFrom: r.effective || r.releasedAt?.slice(0, 10) || null, lifecycle: r.lifecycle, releasedAt: r.releasedAt, change: r.ecoId })),
         sources: amlOf(s, item.id).map((a) => ({
           manufacturer: a.mfr?.name,
           mpn: a.part?.mpn,
@@ -151,6 +178,11 @@ export function api(full, user, method, url) {
           : bomOf(s, r.id).map((l) => ({ part: l.childItemId, description: currentRev(s, l.childItemId)?.description, qty: l.qty, refDes: l.refDes })),
       );
     }
+    if (seg[2] === "draft") {
+      const r = revsOf(s, item.id).find(isEditableRev);
+      if (!r) return miss("A draft revision of " + item.id);
+      return ok({ id: item.id, revision: r.rev, status: r.status, change: r.ecoId, description: r.description, lifecycle: r.lifecycle, unit: r.uom, unitCost: r.cost ?? null, leadTimeWeeks: r.leadTimeWeeks, bom: bomOf(s, r.id).map((l) => ({ part: l.childItemId, qty: l.qty, refDes: l.refDes })) });
+    }
     if (seg[2] === "where-used")
       return ok(whereUsed(s, item.id).map((x) => ({ parent: x.item.id, description: x.rev?.description, qty: x.qty })));
     if (seg[2] === "price-history") {
@@ -161,6 +193,8 @@ export function api(full, user, method, url) {
     if (seg[2] === "last-time-buy") return ok(ltbPlan(s, item.id));
     return miss("Resource");
   }
+  if (seg[0] === "planning") return planningFeed(s, seg, qs, eventOf);
+  if (seg[0] === "agent" && seg[1] === "drafts") return ok(draftList(s));
   if (seg[0] === "suppliers")
     return ok(s.suppliers.map((x) => ({ ...x, offers: s.avl.filter((v) => v.supplierId === x.id).length })));
   if (seg[0] === "inventory") {
@@ -187,6 +221,7 @@ export function api(full, user, method, url) {
     }
     return ok(data, { limit, total: null, next: more ? String(offset + limit) : null });
   }
+  if (seg[0] === "plan-gaps") return ok(planGaps(s));
   if (seg[0] === "changes") {
     if (!seg[1])
       return slice(
@@ -218,6 +253,127 @@ export function api(full, user, method, url) {
 // ---------- MCP ----------
 
 const str = (description) => ({ type: "string", description });
+
+// An empty answer reads as "no impact" to an assistant, so anything that could not be
+// worked out comes back as an error that says why.
+const MAX_PARENTS = 500;
+const noCosts = (s) => s.hidden?.costs === "none";
+const limitedCosts = (s) => s.hidden?.costs === "limited";
+const HIDDEN_PRODUCTS = "Some products are restricted for this user, so this answer may be incomplete. Ask someone with full access to confirm it.";
+const badDate = (name, v) => ({ error: `${name} must be a real date written as YYYY-MM-DD. Got "${v}".` });
+
+/** The ECO to work on, or an error when there is nothing to compare. */
+function openEco(s, id) {
+  const c = changeById(s, id);
+  if (!c) return { error: "Change " + id + " not found." };
+  if (c.type !== "ECO") return { error: c.id + " is an " + c.type + ". Only an ECO changes a BOM." };
+  if (["Released", "Closed", "Cancelled"].includes(c.status))
+    return { error: `${c.id} is ${c.status.toLowerCase()}, so there is no before and after to compare.` };
+  if (!s.revisions.some((r) => r.ecoId === c.id && r.status === "Pending"))
+    return { error: c.id + " has no pending revisions yet, so there is nothing to compare." };
+  return { c };
+}
+
+function whereUsedTool(s, u, full, a) {
+  const item = itemById(s, a.item);
+  if (!item) return { error: "Item " + a.item + " not found." };
+  if (!visible(full, u, item.id)) return { error: item.id + " is a restricted product." };
+  const parents = [];
+  let truncated = false;
+  const walk = (nodes, via) => {
+    for (const n of nodes) {
+      if (parents.length >= MAX_PARENTS) {
+        truncated = true;
+        return;
+      }
+      parents.push({ parent: n.item.id, description: n.rev?.description, revision: n.rev?.rev, qty: n.qty, refDes: n.refDes, level: n.depth + 1, uses: via });
+      if (a.allLevels) walk(n.parents, n.item.id);
+    }
+  };
+  walk(whereUsedTree(s, item.id), item.id);
+  return {
+    data: {
+      item: item.id,
+      parents,
+      topProducts: topAssembliesUsing(s, item.id).map((id) => ({ id, description: currentRev(s, id)?.description, qtyPerUnit: qtyPer(s, id, item.id) })),
+      ...(truncated && { truncated: `Only the first ${MAX_PARENTS} parents are listed.` }),
+      ...(s.hidden?.items.length && { warning: HIDDEN_PRODUCTS }),
+    },
+  };
+}
+
+function changeImpactTool(s, u, full, a) {
+  const { c, error } = openEco(s, a.change);
+  if (error) return { error };
+  const date = a.cutover || c.effectiveDate;
+  if (!date) return { error: c.id + " has no effective date. Give a cutover date." };
+  if (!validDate(date)) return badDate("cutover", date);
+  const money = !noCosts(s);
+  const side = (x) => ({ demand: x.gross, buy: x.buy, ...(money && { buyCost: x.amount, excessCost: x.excess }) });
+  const warnings = [
+    s.hidden?.items.length && HIDDEN_PRODUCTS,
+    c.sites?.length && "This ECO sets its own dates for some plants. This answer uses one cutover date for the whole company.",
+    limitedCosts(s) && "Costs use the standard unit cost because this user cannot see supplier prices.",
+  ].filter(Boolean);
+  return {
+    data: {
+      change: c.id,
+      title: c.title,
+      status: c.status,
+      cutover: date,
+      disposition: c.disposition,
+      parts: impact(s, c.id, date).map((x) => ({
+        part: x.id,
+        description: x.description,
+        madeInHouse: !!x.made,
+        onHand: x.onHand,
+        onOrder: x.onOrder,
+        safetyStock: x.safety,
+        serviceReserve: x.service,
+        scrapQty: x.scrapped || 0,
+        before: side(x.old),
+        after: side(x),
+      })),
+      ...(warnings.length && { warnings }),
+    },
+  };
+}
+
+function runoutTool(s, u, full, a) {
+  const { c, error } = openEco(s, a.change);
+  if (error) return { error };
+  if (c.status !== "Draft") return { error: `${c.id} is ${c.status}. The run-out date is worked out only while an ECO is a draft.` };
+  if (c.disposition !== "Use up existing stock")
+    return { error: `${c.id} is set to "${c.disposition || "no disposition"}". A run-out date applies only to "Use up existing stock".` };
+  const start = a.start || today();
+  if (!validDate(start)) return badDate("start", start);
+  const r = runout(s, c, start);
+  if (!r?.date) return { error: r?.message || "No run-out date could be worked out." };
+  // When stock outlasts the plan the date is the one that strands the least money, so it needs costs.
+  if (r.surplus && noCosts(s))
+    return { error: "Stock outlasts the build plan, so the best date depends on costs this user cannot see. Ask someone with cost access." };
+  return {
+    data: {
+      change: c.id,
+      start,
+      currentEffectiveDate: c.effectiveDate || null,
+      suggestedCutover: r.date,
+      part: r.id,
+      ...(r.plant && { plant: r.plant }),
+      basis: r.surplus
+        ? "Stock outlasts the build plan. This is the earliest date that leaves the least stock and open orders without demand." + (limitedCosts(s) ? " Costs use the standard unit cost." : "")
+        : r.short
+          ? "The next build needs more of this part than is free above its safety stock and service reserve."
+          : "The build before this date uses the last free stock. Safety stock and service reserve are kept.",
+      stockLeft: r.left,
+      // parts the new design needs that a new order can no longer deliver in time for the suggested date
+      lateReplacements: (r.late || []).map((x) => ({ part: x.id, ...(x.plant && { plant: x.plant }), neededOn: x.shortOn, orderBy: x.orderBy, leadTimeWeeks: x.leadTimeWeeks, arrivesIfOrderedToday: x.arrives })),
+      ...(r.late && { earliestDateReplacementsArrive: r.inTime || null }),
+      options: (r.options || []).map((o) => ({ date: o.date, ...(!noCosts(s) && { exposure: o.exposure, newBuys: o.newBuys }) })),
+    },
+  };
+}
+
 export const TOOLS = [
   {
     name: "search_items",
@@ -230,6 +386,24 @@ export const TOOLS = [
     description: "Bill of materials of an assembly. Set flat to true for total quantity of every part.",
     inputSchema: { type: "object", properties: { item: str("Item number"), flat: { type: "boolean" } }, required: ["item"] },
     run: (s, u, full, a) => api(full, u, "GET", "/api/v1/items/" + encodeURIComponent(a.item) + "/bom" + (a.flat ? "?flat=1" : "")).body,
+  },
+  {
+    name: "where_used",
+    description: "Assemblies that use a part, and the top-level products it ends up in with the quantity per unit. Set allLevels to true to list every parent up to the product.",
+    inputSchema: { type: "object", properties: { item: str("Item number"), allLevels: { type: "boolean" } }, required: ["item"] },
+    run: whereUsedTool,
+  },
+  {
+    name: "change_impact",
+    description: "What an open ECO does to each part if it takes effect on a given date: demand, purchases, excess and scrap, before and after. Use it to compare cutover dates. An empty parts list means the date changes nothing in the plan.",
+    inputSchema: { type: "object", properties: { change: str("ECO id such as ECO-0006"), cutover: str("Cutover date as YYYY-MM-DD. Leave out to use the ECO's own effective date.") }, required: ["change"] },
+    run: changeImpactTool,
+  },
+  {
+    name: "runout_date",
+    description: "Suggested cutover date for a draft ECO that uses up existing stock, with the part that sets the date and the stock left. Safety stock and the service reserve are never spent.",
+    inputSchema: { type: "object", properties: { change: str("ECO id"), start: str("First day to consider as YYYY-MM-DD. Leave out for today.") }, required: ["change"] },
+    run: runoutTool,
   },
   {
     name: "list_shortages",
@@ -347,7 +521,7 @@ export function privateHost(hostname) {
   return false;
 }
 
-export const EVENTS = ["change.submitted", "change.decided", "change.released", "change.triaged", "finance.signed", "purchase.requested", "deadline.soon", "deadline.overdue", "plan.changed", "item.updated", "supply.updated", "record.saved"];
+export const EVENTS = ["change.submitted", "change.decided", "change.released", "change.triaged", "finance.signed", "purchase.requested", "deadline.soon", "deadline.overdue", "plan.changed", "item.updated", "supply.updated", "record.saved", "agent.drafted"];
 
 /** Name the event behind an audit entry, or null when no webhook listens for it. */
 export function eventOf(entry) {
@@ -358,6 +532,7 @@ export function eventOf(entry) {
   if (a === "Financial sign-off") return "finance.signed";
   if (a === "Purchase request raised") return "purchase.requested";
   if (a === "Request triaged") return "change.triaged";
+  if (a === "Agent draft ready") return "agent.drafted";
   if (a === "record") return "record.saved";
   if (/^(Edited|BOM line|Created item|Bulk edit)/.test(a)) return "item.updated";
   if (/^(Imported|Stock updated|Build plan updated|terms|schedule)/.test(a)) return "supply.updated";
@@ -385,12 +560,13 @@ export function connectOps(s, u, { kind, fields: f = {} }, fail, log, may) {
     }
     if (!f.name?.trim() || !/^[a-f0-9]{64}$/.test(f.hash || "") || !s.users.some((x) => x.id === f.userId))
       fail("Name the token and choose whose permissions it uses.");
+    if (f.access === "write" && s.users.find((x) => x.id === f.userId).role === "Viewer") fail("A Viewer cannot make changes, so give this token read access.");
     if (s.apiTokens.length >= 20) fail("Revoke an unused token first. The limit is 20.");
     s.seq.misc += 1;
     const days = Math.min(365, Math.max(1, Number(f.days) || TOKEN_DAYS));
-    s.apiTokens.push({ id: "tok" + s.seq.misc, name: f.name.trim(), userId: f.userId, hash: f.hash, created: new Date().toISOString(), expires: new Date(Date.now() + days * 864e5).toISOString(), by: u.name });
-    log(s, u, "API token created", f.name.trim(), "acts as " + f.userId);
-    return "tok" + s.seq.misc;
+    s.apiTokens.push({ id: "tok" + s.seq.misc, name: f.name.trim(), userId: f.userId, access: f.access === "write" ? "write" : "read", hash: f.hash, created: new Date().toISOString(), expires: new Date(Date.now() + days * 864e5).toISOString(), by: u.name });
+    log(s, u, "API token created", f.name.trim(), "acts as " + f.userId + (f.access === "write" ? " · can write" : ""));
+    return s.apiTokens.at(-1).id; // log() has moved seq.misc on by now
   }
   if (kind === "webhook") {
     s.webhooks ??= [];

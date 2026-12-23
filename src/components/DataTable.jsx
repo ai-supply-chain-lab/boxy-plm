@@ -22,6 +22,18 @@ const load = (key) => {
 };
 // Above this many rows, only the rows on screen are drawn.
 export const VIRTUAL_FROM = 150;
+// Row heights in px (compact is the default density; roomy is the opt-out).
+const ROW_COMPACT = 44;
+const ROW_ROOMY = 52;
+
+/** One-line cell: ellipsis on overflow, full text on hover. Use meta: { truncate: true }. */
+function Trunc({ title, children }) {
+  return (
+    <span className="dt-trunc" title={typeof title === "string" ? title : undefined}>
+      {children}
+    </span>
+  );
+}
 
 export function DataTable({
   columns,
@@ -62,7 +74,8 @@ export function DataTable({
   const virtual = useVirtualizer({
     count: windowed ? allRows.length : 0,
     getScrollElement: () => scroller.current,
-    estimateSize: () => 49,
+    estimateSize: () =>
+      document.querySelector(".studio.dense") ? ROW_COMPACT : ROW_ROOMY,
     overscan: 12,
   });
   const items = windowed ? virtual.getVirtualItems() : [];
@@ -101,7 +114,7 @@ export function DataTable({
         <div className="dt-tools" role="toolbar" aria-label={(label || "Table") + " view"}>
           <details className="dt-cols">
             <summary>
-              <Columns3 size={14} /> Columns
+              <Columns3 size={16} /> Columns
             </summary>
             <div className="dt-colmenu">
               {table.getAllLeafColumns().map((c) => (
@@ -119,28 +132,39 @@ export function DataTable({
             </div>
           </details>
           <button type="button" className="ghost small" onClick={save} disabled={!changed && !saved}>
-            <Bookmark size={14} /> {justSaved ? "View saved" : "Save view"}
+            <Bookmark size={16} /> {justSaved ? "View saved" : "Save view"}
           </button>
           {(changed || saved) && (
             <button type="button" className="plain small" onClick={reset}>
-              <RotateCcw size={14} /> Reset view
+              <RotateCcw size={16} /> Reset view
             </button>
           )}
         </div>
       )}
     <div ref={scroller} className={"card flush dt-scroll" + (inline ? " dt-inline" : "")}>
-      <table data-view={viewKey} className="dt" aria-label={label}>
+      <table
+        data-view={viewKey}
+        className="dt"
+        aria-label={label}
+        style={{ minWidth: Math.max(720, table.getTotalSize()) }}
+      >
         <thead>
           {table.getHeaderGroups().map((group) => (
             <tr key={group.id}>
-              {group.headers.map((h) => {
+              {group.headers.map((h, idx) => {
                 const sorted = h.column.getIsSorted();
                 const can = h.column.getCanSort();
+                const sticky = h.column.columnDef.meta?.sticky ?? idx === 0;
                 return (
                   <th
                     key={h.id}
                     style={{ width: h.getSize() }}
-                    className={h.column.columnDef.meta?.num ? "num" : ""}
+                    className={[
+                      h.column.columnDef.meta?.num ? "num" : "",
+                      sticky ? "dt-sticky" : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" ")}
                     aria-sort={
                       sorted === "asc"
                         ? "ascending"
@@ -157,11 +181,11 @@ export function DataTable({
                       >
                         {flexRender(h.column.columnDef.header, h.getContext())}
                         {sorted === "asc" ? (
-                          <ArrowUp size={13} />
+                          <ArrowUp size={16} />
                         ) : sorted === "desc" ? (
-                          <ArrowDown size={13} />
+                          <ArrowDown size={16} />
                         ) : (
-                          <ChevronsUpDown size={13} className="dt-idle" />
+                          <ChevronsUpDown size={16} className="dt-idle" />
                         )}
                       </button>
                     ) : (
@@ -198,15 +222,28 @@ export function DataTable({
               {...(windowed ? { "data-index": allRows.indexOf(row), ref: virtual.measureElement } : {})}
               {...(rowProps ? rowProps(row.original) : {})}
             >
-              {row.getVisibleCells().map((cell) => (
+              {row.getVisibleCells().map((cell, idx) => {
+                const sticky = cell.column.columnDef.meta?.sticky ?? idx === 0;
+                return (
                 <td
                   key={cell.id}
                   data-l={cell.column.id==="number"?"Part number":typeof cell.column.columnDef.header==="string"?cell.column.columnDef.header:cell.column.id}
-                  className={cell.column.columnDef.meta?.num ? "num" : ""}
+                  className={[
+                    cell.column.columnDef.meta?.num ? "num" : "",
+                    cell.column.columnDef.meta?.truncate ? "dt-clip" : "",
+                    sticky ? "dt-sticky" : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
                 >
-                  {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                  {cell.column.columnDef.meta?.truncate ? (
+                    <Trunc title={cell.getValue()}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</Trunc>
+                  ) : (
+                    flexRender(cell.column.columnDef.cell, cell.getContext())
+                  )}
                 </td>
-              ))}
+                );
+              })}
             </tr>
           ))}
           {padBottom > 0 && (

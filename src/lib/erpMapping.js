@@ -18,6 +18,15 @@ const names = [
   "poLine",
   "quantity",
   "arrival",
+  "previousRev",
+  "removed",
+  "supply",
+  "sources",
+  "manufacturer",
+  "mpn",
+  "preferred",
+  "suppliers",
+  "leadDays",
 ];
 export function fieldMap(env) {
   const m = JSON.parse(env.ERP_FIELD_MAP || "{}");

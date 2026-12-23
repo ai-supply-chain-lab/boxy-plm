@@ -7,7 +7,12 @@ import { useMemo, useState, useEffect, isValidElement } from "react";
 import { useStore } from "../lib/store.jsx";
 import { PageIntro, Term } from "../components/ui.jsx";
 import { DataTable } from "../components/DataTable.jsx";
+import { shortAtText } from "../components/SupplyNotes.jsx";
+import { mainPlant, multiPlant, plantName, plantsOf } from "../lib/plants.js";
+import { PartsData, Materials } from "./PartsData.jsx";
 import { ImportParts } from "./ImportParts.jsx";
+import { CadImport } from "./CadImport.jsx";
+import { Traceability } from "./Traceability.jsx";
 import {
   money,
   toCsv,
@@ -29,10 +34,13 @@ import {
   weightsOf,
   ALT_WEIGHTS,
 } from "../lib/sourcing.js";
+import { Directory } from "../components/Directory.jsx";
 import { DATASETS, bulkRows, previewBulk, parsePaste } from "../lib/bulk.js";
 import { api, ROUTES, TOOLS, EVENTS, syncHistory } from "../lib/api.js";
-import { deadlines, policyOf, preflight, PR_STATES, planWatch, erpCsv } from "../lib/followup.js";
+import { deadlines, policyOf, preflight, PR_STATES, planWatch, erpCsv, expectedArrival } from "../lib/followup.js";
 import { canEdit, changeById } from "../lib/rules.js";
+import { ChangeAgent } from "./ChangeAgent.jsx";
+import { WriteApi } from "./OpenApi.jsx";
 
 const fmt = (n) => Number(n ?? 0).toLocaleString("en-US");
 const today = () => new Date().toLocaleDateString("sv-SE");
@@ -215,7 +223,7 @@ export function FinanceGate({ c }) {
             <tr>
               <th>Stranded inventory</th>
               <td className="num">{money(t.stranded)}</td>
-              <td>Stock on the shelf that no planned build will use after the change.</td>
+              <td>Bought parts and built assemblies on the shelf that no planned build will use after the change.</td>
             </tr>
             <tr>
               <th>Non-cancellable purchase orders</th>
@@ -289,9 +297,10 @@ export function FinanceGate({ c }) {
         <details>
           <summary>Show the {a.lines.length} parts behind these numbers</summary>
           <Grid
-            heads={["Part", "Demand before → after", "On hand", "Open orders", "Stranded", "Non-cancellable", "New buys", "Avoided"]}
+            heads={["Part", "Kind", "Demand before → after", "On hand", "Open orders", "Stranded", "Non-cancellable", "New buys", "Avoided"]}
             rows={a.lines.map((x) => [
               <Part id={x.id} />,
+              x.made ? "Built here" : "Bought",
               fmt(x.demandBefore) + " → " + fmt(x.demandAfter),
               x.onHand,
               x.onOrder,
@@ -482,7 +491,7 @@ function Ltb({ arg }) {
     <>
       {heading("Last-time buy", "How much to buy before a part goes away", <Csv name={"last-time-buy-" + id} rows={[["Line", ...plan.scenarios.map((x) => x.name)], ...["plan", "tail", "serviceQty", "yieldQty", "need", "safety", "onHand", "onOrder", "net", "buy", "cash", "excess", "excessValue"].map((k) => [k, ...plan.scenarios.map((x) => x[k])])]} />)}
       <PageIntro id="ltb" purpose={<>When a manufacturer stops making a part, you get one last chance to buy. Buy too little and you cannot build. Buy too much and the money sits on a shelf.</>} can={["Enter how long you still need the part and how fast you use it.", "Compare a cautious, an expected and a high demand case.", "Record the decision so the next planner sees why."]}>
-        <p><b>How the numbers work.</b> Total need is the build plan, plus demand after the plan, plus service stock, plus yield loss, plus safety stock. Take away stock on hand and open orders. Round the rest up to the supplier's minimum and pack size.</p>
+        <p><b>How the numbers work.</b> Total need is the build plan, plus demand after the plan, plus service stock (the percentage or the part's service reserve, whichever is larger), plus yield loss, plus safety stock. Take away stock on hand and open orders. Round the rest up to the supplier's minimum and pack size.</p>
         <p><b>Excess risk</b> is what would be left over if you buy that amount and demand comes in at the conservative level.</p>
       </PageIntro>
       <HiddenCosts />
@@ -525,7 +534,7 @@ function Ltb({ arg }) {
           rows={[
             line("Build plan demand", "plan", "What the current build plan needs."),
             line("Demand after the plan", "tail", "Months × units per month × the scenario factor."),
-            line("Service and warranty", "serviceQty", "Spares kept for repairs."),
+            line("Service and warranty", "serviceQty", plan.serviceReserve ? `Spares kept for repairs: the percentage above or the fixed reserve of ${fmt(plan.serviceReserve)}, whichever is larger.` : "Spares kept for repairs."),
             line("Yield loss", "yieldQty", "Parts lost in manufacturing."),
             line("Safety stock", "safety", "The reserve you never plan to use."),
             line("Usable stock on hand", "onHand", "Already in the warehouse."),
@@ -844,7 +853,7 @@ function People() {
   const { s, user, run } = useStore();
   const admin = user.role === "Admin";
   const [edit, setEdit] = useState(null);
-  const localTeam = !!window.team && !window.team.iap;
+  const localTeam = !!window.team && !window.team.iap && !window.team.directory;
   const save = (e) => {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(e.currentTarget));
@@ -854,21 +863,23 @@ function People() {
     <section className="pane lab">
       <h2>People</h2>
       <p className="muted">
-        Each person has one role. With Google sign-in, Boxy matches the email of the signed-in Google account to this list.
-        Someone who can sign in to Google but is not listed here, or is disabled, sees a “no role yet” page and nothing else.
+        Each person has one role. {window.team?.directory ? <>When someone signs in, Boxy matches the id from your company directory to this list. Someone who is not listed here, or is disabled, cannot get in.</> : <>With Google sign-in, Boxy matches the email of the signed-in Google account to this list.
+        Someone who can sign in to Google but is not listed here, or is disabled, sees a “no role yet” page and nothing else.</>}
       </p>
       <Grid
         heads={["Name", "Email", "Role", "Status", ""]}
-        rows={s.users.map((u) => [u.name, u.email || <span className="muted">not set</span>, roleOf(u), u.disabled ? <Tag tone="bad">Disabled</Tag> : <Tag tone="ok">Active</Tag>, admin && !localTeam ? <Button variant="outline" size="sm" className="ghost small" onClick={() => setEdit(u)}>Edit</Button> : ""])}
+        rows={s.users.map((u) => [u.name, u.email || <span className="muted">not set</span>, roleOf(u), u.disabled ? <Tag tone="bad">Disabled</Tag> : <Tag tone="ok">Active</Tag>, u.scim ? <span className="muted">Company directory</span> : admin && !localTeam ? <Button variant="outline" size="sm" className="ghost small" onClick={() => setEdit(u)}>Edit</Button> : ""])}
       />
+      {window.team?.directory && <Directory />}
       {localTeam ? (
         <p className="muted">In local team mode, people and access codes are managed under <a href="#audit">Activity &amp; backup</a>.</p>
       ) : admin ? (
         <form className="labform" key={edit?.id || "new"} onSubmit={save}>
           <label>Name<Input name="name" required defaultValue={edit?.name || ""} /></label>
           <label>Work email (the Google account)<Input name="email" type="email" defaultValue={edit?.email || ""} placeholder="person@example.com" /></label>
-          <label>Role<select name="role" defaultValue={edit ? roleOf(edit) : "Viewer"}>{ROLES.map((r) => <option key={r}>{r}</option>)}</select></label>
+          <label>Role<select name="role" defaultValue={edit ? roleOf(edit) : "Viewer"}>{[...ROLES, ...(s.departments || []).map((d) => d.name)].map((r) => <option key={r}>{r}</option>)}</select></label>
           <label>Job title<Input name="title" defaultValue={edit?.title || ""} /></label>
+          {window.team?.directory && <label>Directory id (how they sign in)<Input name="externalId" defaultValue={edit?.externalId || ""} placeholder="Copy it from the company sign-in system" /></label>}
           {edit?.id && <label className="check"><input type="checkbox" name="disabled" defaultChecked={!!edit.disabled} /> Disabled (cannot sign in)</label>}
           <Button>{edit?.id ? "Save " + edit.name : "Add person"}</Button>
           {edit && <Button variant="outline" type="button" className="ghost" onClick={() => setEdit(null)}>Cancel</Button>}
@@ -909,13 +920,13 @@ function Connect() {
     const f = Object.fromEntries(new FormData(e.currentTarget));
     const raw = "lat_" + [...crypto.getRandomValues(new Uint8Array(24))].map((b) => b.toString(16).padStart(2, "0")).join("");
     const hash = await sha256(raw);
-    if (run("operation", { kind: "apiToken", fields: { name: f.name, userId: f.userId, hash } }, "Token created. Copy it now.") !== undefined) setFresh(raw);
+    if (run("operation", { kind: "apiToken", fields: { name: f.name, userId: f.userId, access: f.access, hash } }, "Token created. Copy it now.") !== undefined) setFresh(raw);
   };
   return (
     <>
-      {heading("API & integrations", "Let other systems and AI assistants read Boxy, under the same permissions as people")}
-      <PageIntro id="connect" purpose={<>Other tools can read Boxy through a web API, AI assistants can ask it questions through MCP, and Boxy can tell other systems when something changes.</>} can={["Try any API address and read the answer.", "As an Admin, create an access token that acts with one person's permissions.", "Add a webhook, and watch the status of every connection."]}>
-        <p><b>Read-only.</b> The API and the AI tools can look, not change. Every answer passes the same permission filter as the screen, so a token for a Quality user cannot read supplier prices.</p>
+      {heading("API & integrations", "Let other systems and AI assistants work with Boxy, under the same permissions as people")}
+      <PageIntro id="connect" purpose={<>Other tools can read Boxy and prepare changes through a web API, AI assistants can ask it questions through MCP, and Boxy can tell other systems when something changes.</>} can={["Try any API address and read the answer.", "Check a write request without saving it.", "As an Admin, create an access token that acts with one person's permissions.", "Add a webhook, and watch the status of every connection."]}>
+        <p><b>Read or write.</b> A token can only look, unless an Admin lets it write. A write follows the same rules as the screens, and no token can approve or release. AI assistants connected through MCP can only look. Every answer passes the same permission filter as the screen, so a token for a Quality user cannot read supplier prices.</p>
         <p><b>Needs team mode.</b> Tokens, webhooks and live status work when the team server is running. The explorer below works anywhere, because it runs the same code in your browser.</p>
       </PageIntro>
       {!team && <div className="note quiet"><b>Standalone demo.</b> There is no server here, so nothing outside this browser can call the API. Start team mode (Start Team.command) to use tokens, MCP and webhooks.</div>}
@@ -938,15 +949,17 @@ function Connect() {
           <p className="muted">From another tool: <code>curl -H "Authorization: Bearer YOUR_TOKEN" {origin}/api/v1/inventory?short=1</code></p>
         </details>
       </section>
+      <WriteApi origin={origin} />
       <section className="pane lab">
         <h2>Access tokens</h2>
         <p className="muted">A token lets a program sign in. It sees exactly what the chosen person may see. The token is shown once and only its fingerprint is stored. It stops working after 90 days.</p>
-        <Grid heads={["Name", "Acts as", "Created", "Expires", "Last used", ""]} rows={(s.apiTokens || []).map((t) => [t.name, (() => { const u = s.users.find((x) => x.id === t.userId); return u ? u.name + " · " + roleOf(u) : t.userId; })(), localTime(t.created), t.expires ? (Date.parse(t.expires) < Date.now() ? <Tag tone="bad">Expired</Tag> : t.expires.slice(0, 10)) : "Never", live?.tokens?.[t.id] ? localTime(live.tokens[t.id]) : team ? "Never" : "n/a", admin ? <Button variant="outline" size="sm" className="ghost small" onClick={() => run("operation", { kind: "apiToken", fields: { revoke: t.id } }, "Token revoked.")}>Revoke</Button> : ""])} empty="No token yet." />
+        <Grid heads={["Name", "May", "Acts as", "Created", "Expires", "Last used", ""]} rows={(s.apiTokens || []).map((t) => [t.name, t.access === "write" ? <Tag tone="warn">Read and write</Tag> : "Read", (() => { const u = s.users.find((x) => x.id === t.userId); return u ? u.name + " · " + roleOf(u) : t.userId; })(), localTime(t.created), t.expires ? (Date.parse(t.expires) < Date.now() ? <Tag tone="bad">Expired</Tag> : t.expires.slice(0, 10)) : "Never", live?.tokens?.[t.id] ? localTime(live.tokens[t.id]) : team ? "Never" : "n/a", admin ? <Button variant="outline" size="sm" className="ghost small" onClick={() => run("operation", { kind: "apiToken", fields: { revoke: t.id } }, "Token revoked.")}>Revoke</Button> : ""])} empty="No token yet." />
         {fresh && <div className="note"><b>Copy this token now. It will not be shown again.</b><pre className="edge-json">{fresh}</pre><Button variant="outline" size="sm" className="ghost small" onClick={() => { navigator.clipboard?.writeText(fresh); notify("Token copied."); }}>Copy</Button> <Button variant="outline" size="sm" className="ghost small" onClick={() => setFresh(null)}>Done</Button></div>}
         {admin ? (
           <form className="labform" onSubmit={makeToken}>
             <label>Name<Input name="name" required placeholder="For example: planning dashboard" /></label>
             <label>Acts with the permissions of<select name="userId">{s.users.map((u) => <option key={u.id} value={u.id}>{u.name} · {roleOf(u)}</option>)}</select></label>
+            <label>May<select name="access"><option value="read">Read only</option><option value="write">Read and write</option></select></label>
             <Button>Create token</Button>
           </form>
         ) : <p className="muted">Only an Admin creates tokens.</p>}
@@ -980,6 +993,7 @@ function Connect() {
             ["DigiKey", flag(window.team?.digikey, "Every " + (window.team?.marketHours || "?") + " h"), "Lifecycle and stock by manufacturer part"],
             ["Market gateway", flag(window.team?.market), "Quote refresh"],
             ["AI summary gateway", flag(window.team?.ai), "Optional model summaries in Ask Boxy"],
+            ["AI change agent", flag((window.team?.agent?.mode || "off") !== "off", window.team?.agent?.mode === "claude" ? "Claude" : "Practice"), <a href="#agent">Draft an ECR from a supplier notice</a>],
             ["Company sign-in", flag(window.team?.sso, "SSO with MFA"), team ? "" : "Hosted option"],
           ]}
         />
@@ -1170,7 +1184,7 @@ function Due() {
       <PageIntro id="due" purpose={<>Work gets dropped when nobody is chasing it. This page lists every open step that has a date, who owns it, and what is late.</>} can={["See what is due and what is overdue, soonest first.", "Turn a buying decision into a purchase request and track it until the order number is entered.", "Record a supplier's quote as numbers, so it lands in the price history."]}>
         <p><b>Dates.</b> A change gets a due date when it is submitted. The financial sign-off shares that date. An Admin sets how many days people get.</p>
         <p><b>Alerts.</b> Overdue items show for the Admin under Notifications. In team mode Boxy also sends “due soon” and “overdue” messages to any webhook that listens for them, in a form that chat tools can show directly.</p>
-        <p><b>Purchase requests.</b> Boxy does not place orders. A request stays open until someone enters the purchase order number from the ERP, or cancels it.</p>
+        <p><b>Purchase requests.</b> Boxy does not place orders. A request stays open until someone enters the purchase order number from the ERP, or cancels it. From then on the units count as on order, arriving on the date you give, until the ERP reports the order itself.</p>
       </PageIntro>
       <Kpis items={[["Open with a date", rows.length, ""], ["Overdue", late, late ? rows.filter(r=>r.overdue&&-r.days>=policy.escalate).length+" escalated to Admin" : "Nothing late", late ? "warn" : ""], ["Open purchase requests", prs.filter((r) => r.status === "Open").length, money(prs.filter((r) => r.status === "Open").reduce((t, r) => t + r.amount, 0))], ["Days to decide", policy.days, "Reminder " + policy.remind + " days before"]]} />
       <PlanWatch />
@@ -1182,11 +1196,12 @@ function Due() {
         <h2>Purchase requests</h2>
         <p className="muted">Raised automatically when a last-time-buy decision is recorded, or by hand below. Export the open ones for the buyer.</p>
         <Grid
-          heads={["Request", "Part", "Quantity", "Estimated cost", "Supplier", "Need by", "Why", "Status", ""]}
-          rows={prs.map((r) => [r.id, <Part id={r.item} />, r.qty, { money: r.amount }, r.supplier, r.needBy || "Not set", r.reason, <Tag tone={r.status === "Open" ? "warn" : r.status === "Ordered" ? "ok" : "neutral"}>{r.status}{r.po ? " · " + r.po : ""}</Tag>,
+          heads={["Request", "Part", ...(multiPlant(s) ? ["Plant"] : []), "Quantity", "Estimated cost", "Supplier", "Need by", "Why", "Status", ""]}
+          rows={prs.map((r) => [r.id, <Part id={r.item} />, ...(multiPlant(s) ? [plantName(s, r.plant || mainPlant(s).id)] : []), r.qty, { money: r.amount }, r.supplier, r.needBy || "Not set", r.reason, <Tag tone={r.status === "Open" ? "warn" : r.status === "Ordered" ? "ok" : "neutral"}>{r.status}{r.po ? " · " + r.po : ""}{r.arrival && !r.confirmedAt ? " · due " + r.arrival : ""}</Tag>,
             r.status === "Open" && planner ? (
-              <form className="inline" onSubmit={(e) => { e.preventDefault(); run("operation", { kind: "requisition", id: r.id, fields: { status: "Ordered", po: new FormData(e.currentTarget).get("po") } }, r.id + " marked as ordered."); }}>
+              <form className="inline" onSubmit={(e) => { e.preventDefault(); run("operation", { kind: "requisition", id: r.id, fields: { status: "Ordered", ...Object.fromEntries(new FormData(e.currentTarget)) } }, r.id + " marked as ordered."); }}>
                 <Input name="po" aria-label={"Purchase order number for " + r.id} placeholder="PO number" style={{ width: 110 }} />
+                <Input name="arrival" type="date" aria-label={"Expected arrival for " + r.id} title="Expected arrival" defaultValue={expectedArrival(s, r.item)} style={{ width: 150 }} />
                 <Button size="sm" className="small">Ordered</Button>
                 <Button variant="outline" size="sm" type="button" className="ghost small" onClick={() => run("operation", { kind: "requisition", id: r.id, fields: { status: "Cancelled" } }, r.id + " cancelled.")}>Cancel</Button>
               </form>
@@ -1199,8 +1214,9 @@ function Due() {
         {prs.length > 0 && <Csv name="purchase-requests" label="↓ Export for the buyer" rows={[["Request", "Part", "Quantity", "Unit price", "Amount", "Supplier", "Need by", "Reason", "Status", "PO"], ...prs.map((r) => [r.id, r.item, r.qty, r.price, r.amount, r.supplier, r.needBy, r.reason, r.status, r.po || ""])]} />}
         {planner && (
           <form className="labform" onSubmit={(e) => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.currentTarget)); if (run("operation", { kind: "requisition", fields: { ...f, qty: Number(f.qty) } }, "Purchase request raised.") !== undefined) e.currentTarget.reset(); }}>
-            <label>Part<select name="item">{ids.map((id) => { const p = supplyPosition(s, id); return <option key={id} value={id}>{id} · {currentRev(s, id)?.description}{p.buy ? " · suggested " + p.buy : ""}</option>; })}</select></label>
+            <label>Part<select name="item">{ids.map((id) => { const p = supplyPosition(s, id); return <option key={id} value={id}>{id} · {currentRev(s, id)?.description}{p.buy ? " · suggested " + p.buy : ""}{shortAtText(s, p) && " (short at " + shortAtText(s, p) + ")"}</option>; })}</select></label>
             <label>Quantity<Input name="qty" type="number" min="1" required /></label>
+            {multiPlant(s) && <label>For plant<select name="plant">{plantsOf(s).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
             <label>Need by<Input name="needBy" type="date" /></label>
             <label>Why<select name="reason"><option>Shortage</option><option>Last-time buy</option><option>Safety stock</option></select></label>
             <Button>Raise purchase request</Button>
@@ -1240,7 +1256,8 @@ function Due() {
   );
 }
 
-export const EDGE_PAGES = { import: ImportParts, prices: Prices, ltb: Ltb, alternates: Alternates, bulk: Bulk, access: Access, connect: Connect, trail: Trail, due: Due };
+export const EDGE_PAGES = { import: ImportParts, prices: Prices, ltb: Ltb, alternates: Alternates, bulk: Bulk, access: Access, connect: Connect, trail: Trail, due: Due, partsdata: PartsData, materials: Materials, agent: ChangeAgent, cad: CadImport, trace: Traceability };
+export { Grid, Tag, Part, heading, fmt };
 
 export function EdgePage({ page, arg }) {
   const View = EDGE_PAGES[page];

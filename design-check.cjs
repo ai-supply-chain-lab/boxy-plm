@@ -18,11 +18,30 @@ const { pathToFileURL } = require("node:url");
     };
     const btn = (name) => p.getByRole("button", { name, exact: true });
     const label = (name) => p.getByLabel(name, { exact: true });
+    const accountMenu = async () => {
+      await p.getByRole("button", { name: /account and settings/i }).click();
+      return p.getByRole("menu");
+    };
+    const setting = async (name) => {
+      const menu = await accountMenu();
+      await menu.getByRole("menuitemcheckbox", { name, exact: true }).click();
+      await p.keyboard.press("Escape");
+    };
+    const isChecked = async (name) => {
+      const menu = await accountMenu();
+      const state = await menu
+        .getByRole("menuitemcheckbox", { name, exact: true })
+        .getAttribute("aria-checked");
+      await p.keyboard.press("Escape");
+      return state;
+    };
+    // Home opens on "Needs you"; the exceptions table is on its second tab, also after a reload.
+    const board = () => p.getByRole("tab", { name: "Planner board" }).click();
     const screen = async (name) => {
       if (process.env.CAPTURE) await p.screenshot({ path: name + ".png" });
     };
     await p.goto(pathToFileURL(process.cwd() + "/dist/index.html").href);
-    await p.getByText("Planner overview").waitFor();
+    await p.locator("main h1", { hasText: "Home" }).waitFor();
     await p.evaluate(() => document.fonts.ready);
     await screen("finaldesk");
     await btn("Planning").focus();
@@ -32,8 +51,10 @@ const { pathToFileURL } = require("node:url");
     );
     await p.keyboard.press("Escape");
     assert.equal(await btn("Planning").getAttribute("aria-expanded"), "false");
+    await board();
     await btn("Collapse banner").click();
     await p.reload();
+    await board();
     await btn("Expand banner").waitFor();
     await btn("Planning").click();
     await p.locator('.topnav a[href="#reports"]').click();
@@ -46,7 +67,8 @@ const { pathToFileURL } = require("node:url");
       await p
         .locator(".barspace b")
         .evaluateAll((el) => el.reduce((t, e) => t + Number(e.textContent), 0)),
-      12,
+      parseInt(await btn(/short parts/).innerText()),
+      "the chart holds every short part once",
     );
     await p.locator(".months button").first().click();
     await p.locator(".breakdown a").first().waitFor();
@@ -59,10 +81,14 @@ const { pathToFileURL } = require("node:url");
     await btn("Capture plan").click();
     await p.getByText("Baseline", { exact: true }).waitFor();
     await go("desk");
+    await board();
     console.log(
       "PASS keyboard menus, collapsed banner, live chart counts, drill-through and snapshots",
     );
-    await btn("Review 300-00090").click();
+    const rows = await p
+      .locator(".exceptions tbody button[aria-label^='Review ']")
+      .evaluateAll((el) => el.map((e) => e.getAttribute("aria-label").slice(7)));
+    await btn("Review " + rows[0]).click();
     await p.getByRole("dialog").waitFor();
     await screen("finalreview");
     await btn("Next part").click();
@@ -71,7 +97,7 @@ const { pathToFileURL } = require("node:url");
         .locator(".inspectbody .pn")
         .innerText()
         .then((t) => t.trim()),
-      "300-00101",
+      rows[1],
     );
     await btn("Previous part").click();
     await p.keyboard.press("Escape");
@@ -98,6 +124,7 @@ const { pathToFileURL } = require("node:url");
     await label("Filter parts").fill("320-00310");
     await btn("Save view").click();
     await p.reload();
+    await board();
     await p.locator(".exceptions td[data-col=stock]").waitFor();
     assert.equal(await p.locator(".exceptions tbody tr").count(), 1);
     await label("Filter parts").fill("");
@@ -106,15 +133,28 @@ const { pathToFileURL } = require("node:url");
     await btn("Done").click();
     assert((await p.locator(".exceptions tbody tr").count()) >= 1);
     await btn("Clear filters").click();
-    await p.locator(".productlist button").first().click();
+    const product = p.locator(".lp-cov button").first();
+    const [, parts] = (await product.locator("small").innerText()).split("/");
+    await product.click();
+    assert.equal(await product.getAttribute("aria-pressed"), "true");
+    assert.equal(
+      await p.locator(".exceptions tbody tr").count(),
+      Number(parts),
+      "picking a product filters the table to its components",
+    );
     await btn("Clear filters").click();
-    await btn("Compact rows").click();
+    assert.equal(await product.getAttribute("aria-pressed"), "false");
+    // Density and theme live in the account menu; compact rows are the default.
+    await setting("Compact rows");
     await btn("Show sidebar").click();
-    await btn("Dark mode").click();
+    await setting("Dark mode");
     await p.reload();
-    for (let k of ["Compact rows", "Show sidebar", "Dark mode"]) {
-      assert.equal(await btn(k).getAttribute("aria-pressed"), "true");
-    }
+    await board();
+    assert.equal(await btn("Show sidebar").getAttribute("aria-pressed"), "true");
+    assert.deepEqual(
+      [await isChecked("Compact rows"), await isChecked("Dark mode")],
+      ["false", "true"],
+    );
     await label("Filter parts").fill("");
     await p.evaluate(() => window.scrollTo(0, 0));
     await p.waitForTimeout(300);
@@ -144,12 +184,13 @@ const { pathToFileURL } = require("node:url");
     await go("guide");
     await label("Search glossary").fill("CAPA");
     assert.equal(await p.locator(".terms dt").count(), 1);
-    await btn("Dark mode").click();
-    await btn("Compact rows").click();
+    await setting("Dark mode");
+    await setting("Compact rows");
     await btn("Show sidebar").click();
     await go("desk");
     await p.evaluate(() => localStorage.removeItem("lp-view"));
     await p.reload();
+    await board();
     await p.setViewportSize({ width: 390, height: 844 });
     await p.waitForTimeout(300);
     await screen("finalphone");
@@ -174,7 +215,7 @@ const { pathToFileURL } = require("node:url");
     assert(
       (await p.locator(".view-bom .dt tbody td").first().boundingBox()).x >= 0,
     );
-    await p.locator(".view-bom .page-head .term").focus();
+    await p.locator(".view-bom .term").first().focus();
     await p.getByRole("tooltip").waitFor();
     assert(await p.evaluate(() => document.body.scrollWidth <= document.documentElement.clientWidth));
     console.log(

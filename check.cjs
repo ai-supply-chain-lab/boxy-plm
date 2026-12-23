@@ -37,7 +37,9 @@ const { chromium } = require("playwright");
     console.log(key, await p.locator("h1").allTextContents());
     if (key === "desk") await p.screenshot({ path: "desk.png" });
   }
-  await p.getByLabel("Dark mode").click();
+  await p.getByRole("button", { name: /account and settings/i }).click();
+  await p.getByRole("menuitemcheckbox", { name: "Dark mode" }).click();
+  await p.keyboard.press("Escape");
   await p.setViewportSize({ width: 390, height: 844 });
   await p.screenshot({ path: "phone.png" });
   await b.close();

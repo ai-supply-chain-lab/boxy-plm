@@ -1,0 +1,483 @@
+/* Design round 2: bom */
+/* BOM explorer: title block header, indented tree drawn as PCB traces, sticky totals. Tokens only. */
+
+/* ---------- header above the title block ---------- */
+.studio .main .bom-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin: 0 0 10px;
+}
+.studio .main .bom-eyebrow {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--ink2);
+}
+.studio .main .bom-pick {
+  min-width: 0;
+  flex: 0 1 420px;
+}
+.studio .main .bom-pick select {
+  width: 100%;
+  min-height: 36px;
+  border-radius: var(--radius-control, 2px);
+  border: 1px solid var(--border-control);
+  background: var(--panel);
+  color: var(--ink);
+}
+
+/* part number in the title block is a link to the part */
+.studio .main .tb-wrap .tb-code a.pn-big {
+  color: var(--link);
+  text-decoration: none;
+}
+.studio .main .tb-wrap .tb-code a.pn-big:hover {
+  text-decoration: underline;
+}
+
+/* ruled figure strip inside the title block */
+.studio .main .tb-wrap .bom-figs {
+  flex: 1 1 100%;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  margin: -8px -12px;
+}
+.studio .main .bom-figs > div {
+  padding: 8px 12px 10px;
+  border-left: 1px solid var(--rule);
+  min-width: 0;
+}
+.studio .main .bom-figs > div:first-child {
+  border-left: 0;
+}
+.studio .main .bom-figs dt {
+  font-size: 12px;
+  color: var(--ink2);
+  font-weight: 500;
+}
+.studio .main .bom-figs dd {
+  margin: 2px 0 0;
+  font-family: var(--head);
+  font-size: 24px;
+  line-height: 1.1;
+  font-weight: 700;
+  font-variation-settings: var(--font-cond, normal);
+  font-stretch: 85%;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.studio .main .bom-figs .is-late dd {
+  color: var(--late);
+}
+
+/* ---------- tree table ---------- */
+.dt[data-view="bom-tree"] {
+  --bt-w: 22px; /* one indent slot */
+  --bt-x0: 34px; /* cell padding + level slot */
+  --bt-c: color-mix(in srgb, var(--teal) 70%, var(--ink2));
+  --bt-line: 1.5px;
+}
+.studio .main .dt[data-view="bom-tree"] tbody td.dt-sticky {
+  padding-left: 8px;
+}
+.studio .main .dt[data-view="bom-tree"] .dt-trunc {
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  -webkit-line-clamp: unset;
+}
+
+.bt-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+}
+.bt-head-lvl {
+  display: inline-block;
+  width: 26px;
+  margin-left: -2px;
+}
+
+.bt-cell {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 28px;
+}
+.bt-lvl {
+  flex: none;
+  width: 26px;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink2);
+}
+.bt-trace {
+  flex: none;
+  width: calc(var(--d) * var(--bt-w));
+}
+/* every trace piece is placed against the (sticky, so positioned) cell */
+.bt-trace > i {
+  position: absolute;
+  left: calc(var(--bt-x0) + var(--k) * var(--bt-w) + var(--bt-w) / 2);
+  pointer-events: none;
+}
+.bt-rail {
+  top: 0;
+  bottom: 0;
+  width: 0;
+  border-left: var(--bt-line) solid var(--bt-c);
+  transform: translateX(calc(var(--bt-line) / -2));
+}
+.bt-rail.bt-elbow.last {
+  bottom: 50%;
+}
+.bt-rail.bt-drop {
+  top: 50%;
+}
+.bt-arm {
+  top: 50%;
+  width: var(--bt-w);
+  height: 0;
+  border-top: var(--bt-line) solid var(--bt-c);
+  transform: translateY(calc(var(--bt-line) / -2));
+}
+.bt-via {
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--bt-c);
+  transform: translate(-50%, -50%);
+}
+
+/* the row's own pad: a ring for a part, a square pad with a chevron for an assembly */
+.bt-mark {
+  flex: none;
+  position: relative;
+  z-index: 1;
+  width: var(--bt-w);
+  display: grid;
+  place-items: center;
+  margin-right: 8px;
+}
+.bt-pad {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: var(--bt-line) solid var(--bt-c);
+  background: var(--panel);
+}
+.bt-pad.asm {
+  border-radius: 2px;
+  background: var(--bt-c);
+}
+.studio .main .bt-tog {
+  position: relative;
+  width: 22px;
+  height: 22px;
+  min-height: 22px;
+  min-width: 22px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: var(--bt-line) solid var(--bt-c);
+  border-radius: 3px;
+  background: var(--panel);
+  color: var(--ink);
+  cursor: pointer;
+  box-shadow: none;
+}
+/* 32px hit area around the 22px pad */
+.studio .main .bt-tog::before {
+  content: "";
+  position: absolute;
+  inset: -5px;
+}
+.studio .main .bt-tog:hover {
+  border-color: var(--teal);
+  color: var(--teal);
+}
+@media (pointer: coarse) {
+  .studio .main .bt-tog::before {
+    inset: -11px;
+  }
+}
+
+.bt-cell .pn {
+  font-family: var(--code);
+  font-weight: 600;
+  font-size: 13.5px;
+  color: var(--link);
+  white-space: nowrap;
+}
+.bt-rev {
+  font-weight: 600;
+}
+.bt-ref {
+  color: var(--ink2);
+  font-size: 13px;
+}
+.bt-ext {
+  font-weight: 600;
+}
+
+/* level 0 is the sheet header row; assemblies read a touch heavier; no blue tints */
+.studio .main .dt tr.bt-row > td,
+.studio .main .dt tr.bt-row > td.dt-sticky {
+  background: var(--panel);
+}
+.studio .main .dt tr.bt-row.lv0 > td,
+.studio .main .dt tr.bt-row.lv0 > td.dt-sticky {
+  background: var(--sheet);
+  font-weight: 700;
+  border-bottom-color: var(--rule);
+}
+.studio .main .dt tr.bt-row.bt-asm .pn {
+  color: var(--ink);
+}
+.studio .main .dt tr.bt-row.lv0 .pn {
+  font-size: 14px;
+}
+.studio .main .dt tbody tr.bt-row:hover > td,
+.studio .main .dt tbody tr.bt-row:hover > td.dt-sticky {
+  background: var(--highlight);
+}
+.studio .main .dt tr.bt-row[data-hit="true"] > td {
+  background: var(--highlight);
+}
+.studio .main .dt tr.bt-row.bom-selected > td {
+  background: var(--active) !important;
+}
+.studio .main .dt tr.bt-row.row-critical > td.dt-sticky {
+  box-shadow: inset 3px 0 0 var(--late), 1px 0 0 var(--hair);
+}
+
+/* flags: late red only for real blockers, everything else a quiet outline chip */
+.bt-flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+.bt-flags .flags {
+  display: contents;
+}
+.studio .main .bt-flags .flag {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  padding: 1px 7px;
+  border-radius: var(--radius-chip, 999px);
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.studio .main .bt-flags .flag.error {
+  background: var(--late-bg);
+  color: var(--late);
+  border: 1px solid var(--late-border);
+  font-weight: 700;
+}
+.studio .main .bt-flags .flag.warn,
+.studio .main .bt-flags .flag.info {
+  background: transparent;
+  color: var(--ink2);
+  border: 1px solid var(--rule);
+}
+
+/* row actions: inspect and where-used */
+.bt-acts {
+  display: flex;
+  gap: 2px;
+  justify-content: flex-end;
+}
+.studio .main .bt-act {
+  width: 32px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 1px solid transparent;
+  border-radius: var(--radius-button, 6px);
+  background: transparent;
+  color: var(--ink2);
+  cursor: pointer;
+}
+.studio .main .bt-act:hover {
+  background: var(--sheet);
+  border-color: var(--rule);
+  color: var(--teal);
+}
+.studio .main .bt-act[aria-pressed="true"] {
+  border-color: var(--teal);
+  color: var(--teal);
+}
+@media (pointer: coarse) {
+  .studio .main .bt-act {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+/* ---------- sticky totals row ---------- */
+.studio .main .dt tfoot tr.bt-total > td {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  height: 48px;
+  padding: 8px 10px;
+  background: var(--panel);
+  border-top: 2px solid var(--ink);
+  font-size: 14px;
+  color: var(--ink);
+  vertical-align: middle;
+}
+.studio .main .dt tfoot tr.bt-total > td.dt-sticky {
+  left: 0;
+  z-index: 4;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.bt-total-lines small {
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink2);
+}
+.studio .main .dt tfoot .bt-total-label {
+  color: var(--ink2);
+  white-space: nowrap;
+  overflow: visible;
+}
+.studio .main .dt tfoot td.bt-total-sum {
+  font-family: var(--head);
+  font-size: 18px;
+  font-weight: 700;
+  font-variation-settings: var(--font-cond, normal);
+  font-stretch: 85%;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.bt-total-k {
+  display: block;
+  font-family: var(--font);
+  font-size: 12px;
+  font-weight: 500;
+  font-stretch: 100%;
+  color: var(--ink2);
+}
+
+/* ---------- inspector ---------- */
+.studio .main .bom-inspector {
+  border: 1px solid var(--rule);
+  border-top: 2px solid var(--ink);
+  border-radius: var(--radius-table, 2px);
+}
+.studio .main .bom-inspector-head h3 {
+  color: var(--link);
+}
+.studio .main .bom-inspector-desc {
+  margin: 0;
+  font-weight: 600;
+}
+
+/* ---------- phone ---------- */
+@media (max-width: 760px) {
+  .studio .main .tb-wrap .bom-figs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .studio .main .bom-figs > div {
+    border-top: 1px solid var(--rule);
+  }
+  .studio .main .bom-figs > div:first-child {
+    grid-column: 1 / -1;
+    border-top: 0;
+  }
+  .studio .main .bom-figs > div:nth-child(even) {
+    border-left: 0;
+  }
+  .studio .main .bom-pick {
+    flex-basis: 100%;
+  }
+
+  /* keep part, qty and extended cost; the rest stays one tap away on the part */
+  .studio .main .dt[data-view="bom-tree"],
+  .studio .main .dt[data-view="bom-flat"] {
+    min-width: 0 !important;
+    width: 100%;
+  }
+  .studio .main .dt[data-view="bom-tree"] :is(td, th):is(
+      [data-l="Description"],
+      [data-l="Rev"],
+      [data-l="Lifecycle"],
+      [data-l="Ext qty"],
+      [data-l="Ref des"],
+      [data-l="Unit cost"],
+      [data-l="Flags"],
+      [data-l="Actions"]
+    ),
+  .studio .main .dt[data-view="bom-tree"] th:has(> .bh:is(
+      [data-col="desc"],
+      [data-col="rev"],
+      [data-col="lc"],
+      [data-col="extq"],
+      [data-col="ref"],
+      [data-col="unit"],
+      [data-col="flags"],
+      [data-col="act"]
+    )) {
+    display: none;
+  }
+  .studio .main .dt[data-view="bom-tree"] th:has(> .bt-head) {
+    width: auto !important;
+  }
+  .studio .main .dt[data-view="bom-tree"] th:has(> .bh[data-col="qty"]) {
+    width: 48px !important;
+  }
+  .studio .main .dt[data-view="bom-tree"] th:has(> .bh[data-col="extc"]) {
+    width: 104px !important;
+  }
+  .studio .main .dt[data-view="bom-tree"] {
+    --bt-x0: 30px;
+  }
+  .studio .main .dt[data-view="bom-tree"] .bt-lvl,
+  .studio .main .dt[data-view="bom-tree"] .bt-head-lvl {
+    width: 22px;
+  }
+  .studio .main .dt[data-view="bom-tree"] .bt-head-lvl {
+    margin-left: 2px;
+  }
+  .studio .main .dt[data-view="bom-tree"] .bt-mark {
+    margin-right: 6px;
+  }
+  .studio .main .dt[data-view="bom-tree"] .bt-cell .pn {
+    font-size: 13px;
+  }
+  .studio .main .dt[data-view="bom-tree"] :is(td, th) {
+    padding-left: 6px;
+    padding-right: 6px;
+  }
+  .studio .main .dt[data-view="bom-tree"] tbody td.dt-sticky {
+    padding-left: 8px;
+  }
+  .studio .main .dt tfoot .bt-total-label {
+    display: none;
+  }
+
+  /* flattened view: part, total qty, extended cost */
+  .studio .main .dt[data-view="bom-flat"] :is(td[data-l="Description"], td[data-l="Rev"], td[data-l="Lifecycle"], td[data-l="Unit cost"], td[data-l="Flags"], td[data-l="desc"], td[data-l="rev"], td[data-l="lc"], td[data-l="unit"], td[data-l="flags"]),
+  .studio .main .dt[data-view="bom-flat"] th:is(:nth-child(2), :nth-child(3), :nth-child(4), :nth-child(6), :nth-child(8)) {
+    display: none;
+  }
+  .studio .main .dt[data-view="bom-flat"] th {
+    width: auto !important;
+  }
+}

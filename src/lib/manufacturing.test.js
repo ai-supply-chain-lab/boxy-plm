@@ -7,6 +7,7 @@ import {
   bomOf,
   changeById,
   currentRev,
+  releasedRev,
   supplyPosition,
   parseBomCsv,
 } from "./rules.js";
@@ -169,7 +170,9 @@ it.each(["ECO-0119", "ECO-0123"])(
       if (changeId === "ECO-0119") {
         expect(gap).toHaveLength(0);
         step("u1", "releaseChange", { changeId });
-        expect(currentRev(state, "200-08000").rev).toBe("E");
+        expect(releasedRev(state, "200-08000").rev).toBe("E");
+        // released today, but production switches on the effective date
+        expect(currentRev(state, "200-08000").rev).toBe("D");
       } else {
         expect(gap.length).toBeGreaterThan(0);
         expect(

@@ -14,7 +14,7 @@ export function eligible(s, r, f) {
   )
     return false;
   const rev = s.revisions.find((x) => x.id === f.ownerId);
-  return rev?.itemId === r.item && rev.status === "Released";
+  return rev?.itemId === r.item && ["Released", "Superseded"].includes(rev.status);
 }
 export function downloadFor(s, r, supplier, now = Date.now()) {
   const grant = s.fileGrants?.[r?.id];

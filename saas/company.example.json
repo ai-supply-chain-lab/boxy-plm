@@ -1,0 +1,26 @@
+{
+  "slug": "acme",
+  "name": "Acme Hardware",
+  "host": "acme.boxy.example.com",
+  "admin": {
+    "name": "First Admin",
+    "email": "admin@example.com",
+    "externalId": "the id the sign-in system gives this person"
+  },
+  "signIn": {
+    "issuer": "https://sign-in.example.com",
+    "clientId": "from the company's sign-in system",
+    "clientSecret": "from the company's sign-in system",
+    "claim": "sub",
+    "acr": ""
+  },
+  "roles": {
+    "Boxy Admin": "Admin",
+    "Boxy Engineer": "Engineer",
+    "Boxy Engineering approver": "Engineering",
+    "Boxy Supply Chain": "Supply Chain",
+    "Boxy Quality": "Quality",
+    "Boxy Viewer": "Viewer"
+  },
+  "settings": {}
+}

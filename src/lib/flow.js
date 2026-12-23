@@ -9,6 +9,7 @@ import {
   canApproveAs,
 } from "./rules.js";
 import { validDate } from "./exchange.js";
+import { pickWorkflow, openStage } from "./workflows.js";
 export function valuation(s, rev, change, seen = new Set()) {
   if (!rev || seen.has(rev.id))
     return { total: 0, lines: [], incomplete: true };
@@ -52,7 +53,7 @@ export function route(s, c) {
     Number(c.estimate) || 0,
     Math.round(calculated * 100) / 100,
   );
-  const rule = (s.routes || []).find(
+  const rule = pickWorkflow(s, c, cost) || (s.routes || []).find(
     (r) =>
       r.type === c.type &&
       r.min <= cost &&
@@ -70,7 +71,9 @@ export function readySteps(c) {
       ? [first]
       : c.routing?.mode === "Sequential"
         ? pending.slice(0, 1)
-        : pending;
+        : c.routing?.mode === "Staged" && pending.length
+          ? openStage(pending)
+          : pending;
 }
 export function eligible(c, a, u, allowAdmin = false) {
   return (
@@ -259,8 +262,8 @@ export function declarations(s, items, standard, date) {
           item,
           mp?.mpn || "No source",
           s.suppliers.find((v) => v.id === id)?.name || "Unassigned",
-          record?.certificate || "—",
-          record?.due || "—",
+          record?.certificate || "None on file",
+          record?.due || "No date",
           result,
         ];
       });

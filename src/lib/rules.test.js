@@ -6,6 +6,7 @@ import {
   nextNumber,
   currentRev,
   releasedRev,
+  dated,
   bomOf,
   rolledCost,
   whereUsed,
@@ -130,7 +131,7 @@ describe("demo story: VRM controller EOL", () => {
         patch: { childItemId: "320-00315" },
       }).state;
     }
-    // old controller becomes Obsolete: blocked because e150 and e300 still use it
+    // old controller becomes Obsolete: blocked because E1 and E2 still use it
     const oldPend = s.revisions.find(
       (r) => r.itemId === "320-00310" && r.ecoId === ecoId,
     );
@@ -141,7 +142,8 @@ describe("demo story: VRM controller EOL", () => {
     let probs = releaseProblems(s, changeById(s, ecoId));
     expect(probs.some((p) => p.includes("200-00031"))).toBe(true);
     expect(
-      probs.some((p) => p.includes("320-00315, which will be In Design")),
+      // never released, so nothing may be released on top of it
+      probs.some((p) => p.includes("320-00315, which has never been released")),
     ).toBe(true);
     // keep old part as Not for New Design instead, and release the new controller
     s = run(s, "updateRev", {
@@ -205,10 +207,16 @@ describe("demo story: VRM controller EOL", () => {
     expect(releasedRev(s, "200-00022").rev).toBe("C");
     expect(releasedRev(s, "320-00315").lifecycle).toBe("Production");
     expect(changeById(s, "ECR-0012").status).toBe("Closed");
+    // released, but the cards keep using the old controller until 1 April
     expect(whereUsed(s, "320-00310").map((p) => p.item.number)).toEqual([
+      "200-00021",
+      "200-00022",
       "200-00030",
       "200-00031",
     ]);
+    expect(
+      whereUsed(dated(s, "2027-04-01"), "320-00310").map((p) => p.item.number),
+    ).toEqual(["200-00030", "200-00031"]);
     const d = diffBom(
       s,
       s.revisions.find((r) => r.itemId === "200-00021" && r.rev === "C").id,
@@ -335,13 +343,13 @@ describe("lessons", () => {
     }).state;
     s = run(as(s, "u1"), "releaseChange", { changeId: eco.result }).state;
     const p = supplyPosition(s, "320-00310");
-    expect([p.gross, p.net, p.buy]).toEqual([1000, 700, 700]);
+    expect([p.gross, p.net, p.buy]).toEqual([1000, 800, 800]); // the 100 at South are no use to North
     expect(supplyPosition(s, "320-00315").gross).toBe(880);
     s = run(as(s, "u3"), "setBuildQty", {
       itemId: "100-00011",
       qty: 130,
     }).state;
-    expect(supplyPosition(s, "320-00310").net).toBe(780);
+    expect(supplyPosition(s, "320-00310").net).toBe(880);
   });
 });
 

@@ -10,7 +10,7 @@ import { Copy } from "lucide-react";
 import { createPortal } from "react-dom";
 import { useState, useEffect, useId } from "react";
 import { useStore } from "../lib/store.jsx";
-import { toCsv } from "../lib/rules.js";
+import { toCsv, currentRev, revStatus } from "../lib/rules.js";
 
 export const go = (hash) => {
   window.location.hash = hash;
@@ -61,8 +61,8 @@ export function Lifecycle({ value }) {
 
 const ST = {
   Draft: "st-draft",
-  Submitted: "st-review",
-  "In Work": "st-review",
+  Submitted: "st-submitted",
+  "In Work": "st-work",
   "In Review": "st-review",
   Approved: "st-ok",
   Released: "st-done",
@@ -70,17 +70,40 @@ const ST = {
   Rejected: "st-bad",
   Cancelled: "st-draft",
   Working: "st-draft",
-  Pending: "st-review",
+  Pending: "st-pending",
   Superseded: "st-draft",
 };
 export function Status({ value }) {
   return (
     <Badge
       variant="outline"
-      className={`badge ${ST[value] || ""}`}
+      className={`badge status-chip ${ST[value] || ""}`}
       title={GLOSSARY[value] || CHANGE_STATUS[value]}
     >
       {value}
+    </Badge>
+  );
+}
+
+/**
+ * The status of a revision as it applies today. A release that waits for its date says so, and the
+ * revision it will replace still reads as released.
+ */
+export function RevStatus({ rev }) {
+  const { s } = useStore();
+  const st = revStatus(s, rev);
+  if (st.text === rev?.status) return <Status value={rev.status} />;
+  return (
+    <Badge
+      variant="outline"
+      className={`badge status-chip ${st.starts ? "st-pending" : "st-done"}`}
+      title={
+        st.starts
+          ? "Approved and locked. Builds and orders switch to it on this date."
+          : "Still used for builds before this date. A newer revision takes over then."
+      }
+    >
+      {st.text}
     </Badge>
   );
 }
@@ -112,14 +135,20 @@ export function Flags({ flags }) {
         <Badge
           variant="outline"
           key={f.text}
-          className={`flag ${f.level}`}
+          className={`flag ${f.level}${f.text === "Manufacturer EOL" ? " flag-eol" : ""}`}
           title={
             f.text === "Single source"
               ? GLOSSARY["Single source"]
               : FLAG_TIPS[f.text]
           }
         >
-          {f.text}
+          {f.text === "Manufacturer EOL" ? (
+            <>
+              <span className="sr">Manufacturer </span>EOL
+            </>
+          ) : (
+            f.text
+          )}
         </Badge>
       ))}
     </span>
@@ -165,7 +194,7 @@ export function CopyCsv({ rows, label = "Copy CSV" }) {
   };
   return (
     <Button variant="outline" className="ghost kit-copy" onClick={copy}>
-      <Copy size={15} />
+      <Copy size={16} />
       {label}
     </Button>
   );
@@ -255,9 +284,7 @@ export function PartPicker({
       : s.items
           .filter((i) => !exclude.includes(i.id))
           .filter((i) => {
-            const r = s.revisions.find(
-              (x) => x.itemId === i.id && x.status !== "Superseded",
-            );
+            const r = currentRev(s, i.id);
             return (i.number + " " + (r?.description || ""))
               .toLowerCase()
               .includes(q.toLowerCase());
@@ -275,9 +302,7 @@ export function PartPicker({
       {hits.length > 0 && (
         <ul>
           {hits.map((i) => {
-            const r = s.revisions.find(
-              (x) => x.itemId === i.id && x.status !== "Superseded",
-            );
+            const r = currentRev(s, i.id);
             return (
               <li key={i.id}>
                 <button
@@ -298,8 +323,47 @@ export function PartPicker({
   );
 }
 
-export function Empty({ children }) {
-  return <p className="empty">{children}</p>;
+// Empty state: one short line saying what the space is for, plus at most one
+// action. `action` is { label, to } (a hash link), { label, onClick } (a
+// button) or any React node. Without an action it stays a plain line, so the
+// many inline callers keep their layout.
+export function Empty({ children, action, className = "" }) {
+  const cls = ("empty " + className).trim();
+  if (!action) return <p className={cls}>{children}</p>;
+  return (
+    <div className={cls + " empty-act"}>
+      <p>{children}</p>
+      <EmptyAction action={action} />
+    </div>
+  );
+}
+
+function EmptyAction({ action }) {
+  if (!action || typeof action !== "object" || !("label" in action)) return action;
+  if (action.to)
+    return (
+      <a className="empty-cta" href={`#${action.to}`}>
+        {action.label}
+      </a>
+    );
+  return (
+    <Button variant="outline" className="ghost empty-cta" onClick={action.onClick}>
+      {action.label}
+    </Button>
+  );
+}
+
+// Loading placeholder: ruled skeleton rows that match the table rhythm.
+// Use as a React.lazy / Suspense fallback.
+export function SkeletonRows({ rows = 6, label = "Loading" }) {
+  return (
+    <div className="sk-rows" role="status" aria-busy="true" aria-label={label}>
+      <span className="sk sk-head" />
+      {Array.from({ length: rows }, (_, i) => (
+        <span key={i} className="sk sk-row" />
+      ))}
+    </div>
+  );
 }
 
 // ---------- plain-language helpers for new users ----------
@@ -321,11 +385,11 @@ export const GLOSSARY = {
   "Last-time buy":
     "The final order you can place before the manufacturer stops making a part.",
   "Gross requirement":
-    "Units still to build times quantity per unit. What the plan needs before looking at stock.",
+    "Units still to build times quantity per unit, after using subassemblies already in stock. What the plan needs before looking at stock of this part.",
   "On hand": "Stock physically in the warehouse today.",
-  "On order": "Already ordered from a supplier, not yet received.",
+  "On order": "Already ordered from a supplier, not yet received. An order with no arrival date, or a date that has passed, is listed but not counted as cover.",
   "Net shortage":
-    "Gross requirement minus on hand minus on order. What you still have to buy.",
+    "The largest gap, on any day, between what the builds need and what is on hand or confirmed to arrive by then.",
   MOQ: "Minimum order quantity: the smallest amount the supplier will sell.",
   ECR: 'Change request: "something should change, here is why". No design edits yet.',
   ECO: "Change order: the approved package that creates new revisions and edits BOMs.",
@@ -336,6 +400,13 @@ export const GLOSSARY = {
   NRND: "Not recommended for new design: the manufacturer is winding this part down.",
   "Single source":
     "Only one manufacturer is approved. If they have a problem, so do we.",
+  Plant: "A site where products are built. Each plant has its own stock and its own builds.",
+  "Lot number": "A number for one batch built together. A change can start at a lot instead of on a day.",
+  "Engineering BOM": "The recipe as designed: what the product is made of, whoever builds it.",
+  "Manufacturing BOM": "The recipe as built at one plant. It can add consumables, allow for scrap or leave out parts that arrive another way.",
+  "Scrap allowance": "Extra parts planned for losses while building. 2% means planning 102 parts for every 100 used.",
+  Deviation: "Permission, given before building, to depart from the released design for a limited number of units and time.",
+  Waiver: "Acceptance, given after building, of units that already exist and miss a requirement.",
   Disposition:
     "What happens to stock already on hand when the change goes live.",
   Redline:
@@ -360,6 +431,14 @@ export const GLOSSARY = {
   RoHS: "A rule that limits hazardous substances (such as lead) in electronics. Each part needs a certificate from its manufacturer.",
   REACH:
     "A chemical-safety rule for products sold in the EU. Each part needs a declaration from its manufacturer.",
+  "Tariff code":
+    "A number customs uses to decide the import duty on a part. Also called the HTS or HS code.",
+  "Country of origin":
+    "The country where the part was made, for customs. It is not always where the manufacturer has its head office.",
+  PFAS: "A large family of very long-lasting chemicals used in coatings, seals and cables. Many countries now limit them or ask companies to report them.",
+  SVHC: "Substance of very high concern: a chemical on the EU list of the most harmful ones, such as lead.",
+  SCIP: "An EU database. Sellers must list articles that contain more than 0.1% by weight of a substance of very high concern.",
+  PCN: "Product change notice: the manufacturer tells you it will change how or where a part is made.",
   NCR: "Non-conformance report: a record that a part or lot did not meet its requirements.",
   CAPA: "Corrective and preventive action: the fix for the root cause of a quality problem, and a way to check it worked.",
   SCAR: "Supplier corrective action request: a formal request that a supplier fixes a problem they caused.",
@@ -461,7 +540,7 @@ export function PageIntro({ id, purpose, can = [], children }) {
     >
       <div className="intro-head">
         <p className="purpose">
-          <Icon name="info" size={18} className="lead-icon" />
+          <Icon name="info" size={16} className="lead-icon" />
           {purpose}
         </p>
         <button className="ghost small" onClick={toggle} aria-expanded={open}>

@@ -46,7 +46,7 @@ it("filters the shared queue by first signer, outstanding role and assigned owne
 });
 it("answers all four local intents and preserves calendar dates", () => {
   const s = buildSeed();
-  expect(ask(s, "lead time of IVE-TWR-BH-KIT")[0].text).toContain("8 weeks");
+  expect(ask(s, "lead time of IVE-TWR-HC-KIT")[0].text).toContain("8 weeks");
   expect(ask(s, "cost of chassis kit")[0].text).toContain("1,850");
   expect(ask(s, "who supplies 700-00500")[0].text).toContain(
     s.suppliers[0].name,
@@ -81,7 +81,7 @@ it("imports unique supplier MPN lifecycle and rejects conflicting reports", () =
         fields: {
           type: "market",
           text:
-            "mpn,source,available,unit_price,lead_weeks,lifecycle,as_of\nIVE-TWR-BH-KIT," +
+            "mpn,source,available,unit_price,lead_weeks,lifecycle,as_of\nIVE-TWR-HC-KIT," +
             source +
             ",20,25,5," +
             lifecycle +
@@ -97,7 +97,7 @@ it("imports unique supplier MPN lifecycle and rejects conflicting reports", () =
   );
   expect(feed(a, "West", "Active").error).toBeTruthy();
   const b = feed(a, "West", "Active", "2025-04-01").state;
-  expect(b.mfrParts.find((x) => x.mpn === "IVE-TWR-BH-KIT").lifecycle).toBe(
+  expect(b.mfrParts.find((x) => x.mpn === "IVE-TWR-HC-KIT").lifecycle).toBe(
     "EOL",
   );
 });

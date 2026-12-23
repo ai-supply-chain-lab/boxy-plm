@@ -6,6 +6,15 @@ import {
 } from "./readiness.js";
 import { workflow, qualityCheck } from "./flow.js";
 import { edgeOps, EDGE_KINDS } from "./edge.js";
+import { fieldOps, FIELD_KINDS } from "./fields.js";
+import { flowOps, FLOW_KINDS } from "./workflows.js";
+import { partsOps, keepNotices, PARTS_KINDS } from "./partsData.js";
+import { cadOps, CAD_KINDS } from "./cad.js";
+import { traceOps, TRACE_KINDS } from "./traceability.js";
+import { siteProblems } from "./plants.js";
+import { plantOps, PLANT_KINDS } from "./plantOps.js";
+import { mbomOps, MBOM_KINDS } from "./mbomOps.js";
+import { deviationOps, DEVIATION_KINDS } from "./deviationOps.js";
 import { followOps, FOLLOW_KINDS, remember } from "./followup.js";
 import { financeState } from "./finance.js";
 import { guardAccess, can } from "./access.js";
@@ -13,6 +22,7 @@ import { importFeed, validDate, comparePacket } from "./exchange.js";
 import { supplyPosition, isPurchased, currentRev } from "./rules.js";
 import {
   checkTree,
+  REV_SCHEMES,
   changeById,
   pendingRev,
   amlOf,
@@ -32,8 +42,16 @@ export function operations(s, u, p, fail, log, handlers) {
   };
   let result;
   if (EDGE_KINDS.includes(kind)) return edgeOps(s, u, p, fail, log, handlers);
+  if (FIELD_KINDS.includes(kind)) return fieldOps(s, u, p, fail, log);
+  if (FLOW_KINDS.includes(kind)) return flowOps(s, u, p, fail, log);
+  if (CAD_KINDS.includes(kind)) return cadOps(s, u, p, fail, log, handlers);
+  if (TRACE_KINDS.includes(kind)) return traceOps(s, u, p, fail, log);
   if (FOLLOW_KINDS.includes(kind))
     return followOps(s, u, p, fail, log, handlers);
+  if (PARTS_KINDS.includes(kind)) return partsOps(s, u, p, fail, log, handlers);
+  if (PLANT_KINDS.includes(kind)) return plantOps(s, u, p, fail, log);
+  if (MBOM_KINDS.includes(kind)) return mbomOps(s, u, p, fail, log);
+  if (DEVIATION_KINDS.includes(kind)) return deviationOps(s, u, p, fail, log);
   switch (kind) {
     case "releaseStandards":
       return standardPolicy(s, u, f, fail, log);
@@ -43,8 +61,15 @@ export function operations(s, u, p, fail, log, handlers) {
     case "delegate":
     case "estimate":
       return workflow(s, u, p, fail, log);
+    case "revisionScheme":
+      if (u.role !== "Admin") fail("Only an Admin sets the revision letters.");
+      if (!REV_SCHEMES[f.scheme]) fail("Choose a revision scheme.");
+      s.revisionScheme = f.scheme;
+      log(s, u, "Revision letters set", "revisions", REV_SCHEMES[f.scheme].label);
+      return;
     case "feed":
-      return importFeed(s, u, f, fail, log);
+      importFeed(s, u, f, fail, log);
+      return keepNotices(s);
     case "readback": {
       if (!can(s, u, "erpSend")) fail("ERP handoff permission required.");
       if (
@@ -357,6 +382,9 @@ export function operations(s, u, p, fail, log, handlers) {
         by: u.name,
         status: f.status,
         detail: f.detail,
+        ...(Array.isArray(f.steps) && f.steps.length
+          ? { steps: f.steps.slice(0, 300).map((x) => String(x).slice(0, 300)) }
+          : {}),
       };
       break;
     default:
@@ -425,6 +453,8 @@ export function guard(s, user, name, p, fail) {
   }
   if (["submitChange", "releaseChange"].includes(name)) {
     const c = changeById(s, p.changeId);
+    const sites = siteProblems(s, c);
+    if (sites.length) fail("Fix the plant dates first: " + sites.join(" "));
     const pending = outstanding(s, p.changeId);
     if (pending.length)
       fail(

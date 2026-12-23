@@ -53,7 +53,7 @@ This update makes a design change show its supply and money consequences before 
 
 **Workspace → Audit trail.** Search every change with its before and after value by record, person and date. Export the result and the approval history, including financial sign-offs, as CSV.
 
-**Workspace → API & integrations.** A read-only REST API under /api/v1 covers items, BOMs, where-used, revisions, suppliers, inventory, changes, financial impact, price history, alternates and last-time buy. An MCP endpoint at /mcp gives AI assistants seven tools over the same data. Both need team mode and an access token. An Admin creates a token that acts with one person's permissions. The token is shown once and only its SHA-256 fingerprint is stored. Example: `curl -H "Authorization: Bearer lat_..." http://127.0.0.1:4179/api/v1/inventory?short=1`. For Claude Code: `claude mcp add --transport http boxy http://127.0.0.1:4179/mcp --header "Authorization: Bearer lat_..."`. Webhooks post a short JSON message on submitted, decided and released changes, financial sign-off, item, supply and record updates. Set BOXY_WEBHOOK_SECRET on the server to sign deliveries with HMAC SHA-256 in X-Boxy-Signature. Use https addresses. Plain http is accepted for this computer only. The integration monitor lists connection status, import and transfer history, and webhook deliveries with retry. Delivery history is kept in memory and clears when the server stops. The MCP endpoint was tested with a scripted client, not with a live assistant.
+**Workspace → API & integrations.** A REST API under /api/v1 reads items, BOMs, where-used, revisions, suppliers, inventory, changes, financial impact, price history, alternates and last-time buy. An MCP endpoint at /mcp gives AI assistants ten tools over the same data. Both need team mode and an access token. An Admin creates a token that acts with one person's permissions. The token is shown once and only its SHA-256 fingerprint is stored. Example: `curl -H "Authorization: Bearer lat_..." http://127.0.0.1:4179/api/v1/inventory?short=1`. For Claude Code: `claude mcp add --transport http boxy http://127.0.0.1:4179/mcp --header "Authorization: Bearer lat_..."`. Webhooks post a short JSON message on submitted, decided and released changes, financial sign-off, item, supply and record updates. Set BOXY_WEBHOOK_SECRET on the server to sign deliveries with HMAC SHA-256 in X-Boxy-Signature. Use https addresses. Plain http is accepted for this computer only. The integration monitor lists connection status, import and transfer history, and webhook deliveries with retry. Delivery history is kept in memory and clears when the server stops. The MCP endpoint was tested with a scripted client, not with a live assistant.
 
 **Ask Boxy.** Five cross-module questions are answered from the record, each with the rows used and a note on how it was worked out: ECOs above a dollar amount of exposed inventory, components that threaten next quarter's production, the effect of a longer supplier lead time, approved alternates that lower spending, and how much to buy before a part becomes obsolete. Answers are rule-based. No AI model is involved.
 
@@ -87,6 +87,19 @@ Overview now opens with an invitation: **Start the 5-minute story**. A bar at th
 - In team mode the bar names the person a step needs and does not switch accounts.
 - The story reuses the worked example on the Training hub. The lessons are unchanged.
 
+## Planning and release rules, December 22
+
+These rules came out of a logic review. `src/lib/phase1.test.js` holds one test per case, plus a three-level example worked by hand.
+
+- **Every BOM level is planned.** Subassembly stock is used first. What is left is built, and its parts are asked for one build lead time earlier. The arithmetic is in `src/lib/mrp.js`, and the supply plan, the 18-month view and the ECO impact all use it.
+- **Finished products are not netted.** The build plan already says how many are still to build.
+- **A release can wait for its date.** The new revision is locked at once, and the previous one stays in use for builds before the effective date. Where-used, planning and later ECOs follow the date.
+- **An assembly cannot release with a part that was never released**, unless both are on the same ECO. If a level cannot be exploded, the Supply plan says so instead of hiding the demand.
+- **Approved manufacturers on a released part change through an ECO.** Supplier prices, lead times and manufacturer status stay open.
+- **An ordered purchase request counts as on order** until the ERP reports that part.
+- **The source is chosen by rule:** the planner's pick, then the primary manufacturer, then price, then lead time. A part nobody can sell shows as an exception, not as a buy.
+- **Nobody approves their own change or signs twice.** An Admin can continue in an emergency by giving a reason, which stays with the signature.
+
 ## Validation fixes, December 13
 
 An independent check found these and they are now fixed.
@@ -118,9 +131,9 @@ Run `node load-check.mjs` after `npm run build`. It prints timings for synthetic
 
 ## Controls and planning update
 
-**Planning → Inventory lab.** Compare build volume, extra lead weeks and the removal of receipts associated with a selected source. The price for an excluded source remains a cost assumption. The worksheet sorts using the scenario before manual inventory edits to keep rows stable. Use the filter or page through 20 rows at a time. Apply saves only edited on-hand and safety stock values through the validated inventory import. It includes filtered-out edited rows. Only Supply Chain and Admin can change stock, supplier terms and build schedules. Use Export scenario before navigating away. Volume, delay, prices and unsaved changes reset when you leave.
+**Planning → Inventory lab.** Compare build volume, extra lead weeks and the removal of receipts associated with a selected source. The price for an excluded source remains a cost assumption. The worksheet sorts using the scenario before manual inventory edits to keep rows stable. Use the filter or page through 20 rows at a time. Apply saves only edited on-hand, safety stock and service reserve values through the validated inventory import. It includes filtered-out edited rows. Only Supply Chain and Admin can change stock, supplier terms and build schedules. Use Export scenario before navigating away. Volume, delay, prices and unsaved changes reset when you leave.
 
-Exposed revenue counts each affected build once at the entered selling price, using components with physical shortages anywhere in the horizon. This upper bound is a screening measure. Surplus includes ordered supply above remaining demand and safety stock. It is valued at the selected offer or estimated cost. Verify prices, receipt timing and alternatives before committing.
+Exposed revenue counts each affected build once at the entered selling price, using components with physical shortages anywhere in the horizon. This upper bound is a screening measure. Surplus includes ordered supply above remaining demand, safety stock and service reserve. It is valued at the selected offer or estimated cost. Verify prices, receipt timing and alternatives before committing.
 
 **Workspace → Release gates.** Use New assignment for requirements, training, failure mode and effects analysis, milestones or reviews. A requirement needs a different tester. Training references an uploaded file. A higher FMEA risk priority number indicates a larger product of the three user-entered factors. Only the assigned person records a result. Assignments support one predecessor, dated milestones, expiry and traceability export. Calendar files include open filtered assignments and a one-day reminder. They are static exports. Recurring independent work creates its successor on completion.
 
@@ -147,7 +160,7 @@ The default server remains a loopback SQLite pilot. Hosted PostgreSQL, corporate
 Supply imports accepts UTF-8 CSV with the exact headings in the examples. Use one row per line. You can paste text, download examples or open a file. Limits are 500 KB and 3,000 rows. Supply Chain or Admin can confirm the import. Errors block the entire batch. Back up the workspace before replacing any actual data. Sample and imported rows can coexist.
 
 - Open orders use part,po_line,quantity,arrival. Give every PO line a unique ID. Include the complete remaining schedule of each part in the batch. To clear a part, supply one zero quantity line with a valid date. Other parts keep their existing supply.
-- Inventory uses part,on_hand,safety_stock. Use nonnegative whole units. The planner protects reserve inventory at every build.
+- Inventory uses part,on_hand,safety_stock, with an optional fourth column, service_reserve, for spares set aside for service. A file with three columns leaves service reserves unchanged. Use nonnegative whole units. The planner protects reserve inventory at every build.
 - Supplier quotes use part,mpn,source,available,unit_price,lead_weeks,lifecycle,as_of. Use an approved manufacturer number, USD and dates in YYYY-MM-DD format. Quotes show in What-if analysis. A quote cannot overwrite approved vendor terms. Older dates for the same source and MPN are rejected.
 - Order calendar uses the earliest shortage and supplier lead time in calendar weeks. The earlier of the calculated cutoff and last-time buy sets the order date. Confirm availability and business calendars. Where a PO arrives late, the scenario can suggest a partial pull-forward. This assumes divisible PO lines, a single earlier arrival, no additional freight or expedite costs and supplier agreement. Creating a follow-up task does not change the plan.
 - Ask Boxy supports local explanations of part shortages, where-used, change summaries and a listed supplier's exposure. Try “What if Mouser stops shipping?” and review alternate sources against demand.
@@ -209,6 +222,7 @@ To test restoration, copy the program into a separate folder and copy a verified
 All integrations default to off. These are optional HTTPS gateway contracts. An organization must supply and validate the endpoints, mappings, credentials and data-sharing permissions. No account-specific ERP connector, market subscription or AI model is bundled. Do not connect the fictional seed to production. Use an isolated sandbox.
 
 - ERP_GATEWAY and ERP_TOKEN receive a POST for a released ECO on manual send. The Idempotency-Key is the order number. Implement deduplication at the gateway. Return an items array matching all controlled item and line fields in the exported payload. The pilot compares returned rows to its package. Use an actual ERP read-back to establish reconciliation. Delivery failures are recorded. Verify ERP state before manually retrying. Use CSV for inbound inventory and PO schedules.
+- PARTS_DATA_GATEWAY and PARTS_DATA_TOKEN connect a parts data provider for supplier notices, tariff codes, origin, PFAS, SVHC and carbon. See PARTS-DATA.md.
 - MARKET_GATEWAY and MARKET_TOKEN receive a parts array of MPNs on Refresh offers. Return an offers array with mpn, source, available, price, lifecycle and asOf. Quotes display separately from approved source data.
 - AI_GATEWAY and AI_TOKEN receive question and context on explicit summary requests. Return an answer string. Offline Ask Boxy is a rule-based lookup. Connected summaries require human verification.
 
@@ -216,7 +230,7 @@ All integrations default to off. These are optional HTTPS gateway contracts. An 
 
 This is a local evaluation build with local accounts. Keep it on loopback with fictional data. It does not provide public hosting, corporate identity management, validated electronic signatures, externally anchored logs, offsite backups, encryption at rest, large-file storage, supplier tenant administration, native parametric CAD editing or full factory execution. Notifications are in-app. Compliance results depend on manually entered evidence. Do not treat them as certification.
 
-The sample builds are May and June 2027. Initial parts use an aggregated open quantity until a detailed PO schedule is imported. Undated orders count as available. Seed pack multiples equal seed minimums as a demo assumption. Scenarios assume one-for-one substitution and consider dated replacement supply. They exclude taxes, freight and qualification costs beyond entered redesign cost. No purchase orders are placed. Earlier records can be incomplete before the first available revision. Configurations resolves BOMs by date, while the main explorer shows current definitions. Source snapshots are recorded on new releases. Historical vendor pricing prior to the pilot is unavailable.
+The sample builds are May and June 2027. Initial parts use an aggregated open quantity until a detailed PO schedule is imported. An open order with no date, or a date that has passed, does not count as cover and is listed under Orders to confirm. Seed pack multiples equal seed minimums as a demo assumption. Scenarios assume one-for-one substitution and consider dated replacement supply. They exclude taxes, freight and qualification costs beyond entered redesign cost. No purchase orders are placed. Earlier records can be incomplete before the first available revision. Configurations resolves BOMs by date, while the main explorer shows current definitions. Source snapshots are recorded on new releases. Historical vendor pricing prior to the pilot is unavailable.
 
 ## Development and verification
 
@@ -226,7 +240,7 @@ The delivery passed 114 automated rules and file tests. The Chrome smoke check v
 
 ## ECO planning and review
 
-- In a draft ECO with **Use up existing stock**, edit the pending BOM first. **Stock run-out** compares the current date with nearby alternatives and applies a date only when you choose it. It uses upcoming builds, dated receipts, on-hand quantities and safety stock. The first limiting component sets the boundary. When stock exactly covers a build, the switch is the next day. If stock falls short, the switch is before that day's builds. Check replacement availability and any open orders without dates. The suggestion is an estimate and does not split builds or issue purchases.
+- In a draft ECO with **Use up existing stock**, edit the pending BOM first. **Stock run-out** compares the current date with nearby alternatives and applies a date only when you choose it. It uses upcoming builds, dated receipts, on-hand quantities, safety stock and service reserve. The first limiting component sets the boundary. When stock exactly covers a build, the switch is the next day. If stock falls short, the switch is before that day's builds. Check replacement availability and any open orders without dates. The suggestion is an estimate and does not split builds or issue purchases.
 - Set a pending part to **Obsolete** or **Not for New Design** to see other uses under **Affected items**. Check the direct assemblies first. Adding an assembly creates a pending revision. You still need to edit its BOM. Higher assemblies can be reviewed without adding them.
 - Add and replace searches, editable BOM rows and import previews show sourcing risks and shortages from the current supply plan. Warnings are advisory.
 - When money moves, an eligible Supply Chain approver can review the amounts, complete the checklist, describe the disposition and choose **Approve and sign financial impact** once. The two audit entries are saved together. A changed amount requires a fresh review. A separate signature remains available for routes without an eligible planner or if the financial gate reopens after approval.
@@ -238,6 +252,10 @@ See [Team workflows](WORKFLOWS.md) for CAPA closure requirements, release contro
 ## Manufacturing demonstration
 
 Choose Open manufacturing demo on Overview in the offline app. See [the walkthrough](MANUFACTURING.md) for sample purchasing, quality, supplier, compliance, release and CAD exercises.
+
+## Write API, planning feed and change agent
+
+See [API-AGENT.md](API-AGENT.md) for tokens that may write, the feed for planning systems and the agent that drafts an ECR from a supplier notice.
 
 ## License
 

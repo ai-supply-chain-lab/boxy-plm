@@ -1,54 +1,4 @@
-@font-face {
-  font-family: DM;
-  src: url("@fontsource-variable/dm-sans/files/dm-sans-latin-wght-normal.woff2")
-    format("woff2");
-  font-weight: 100 900;
-  font-display: swap;
-}
-@font-face {
-  font-family: Plex;
-  src: url("@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2")
-    format("woff2");
-  font-weight: 500;
-  font-display: swap;
-}
-:root {
-  --font: DM, system-ui, sans-serif;
-  --head: var(--font);
-  --code: Plex, ui-monospace, monospace;
-  --bg: light-dark(#f5f7fb, #111722);
-  --panel: light-dark(#fff, #1a2230);
-  --soft: light-dark(#f6f8fc, #222d40);
-  --line: light-dark(#dfe4ed, #303d51);
-  --hair: light-dark(#e9ecf2, #2c374b);
-  --track: light-dark(#e7ebf3, #344158);
-  --ink: light-dark(#182138, #e4eaf6);
-  --ink2: light-dark(#38445c, #c4cfe2);
-  --muted: light-dark(#606d84, #a3b1ca);
-  --link: light-dark(#384fc2, #a9baff);
-  --green: #4056ce;
-  --green-2: #3248bd;
-  --lime: #e6ebff;
-  --coral: var(--link);
-  --active: light-dark(#e9edff, #293760);
-  --highlight: light-dark(#f0f3ff, #242f50);
-  --jade: light-dark(#169989, #4dbdaa);
-  --gold: light-dark(#dc972a, #ecb357);
-  --tomato: light-dark(#d76a53, #ee8b77);
-  --bad: light-dark(#b33a2d, #ffab9f);
-  --bad-bg: light-dark(#fdefeb, #462c31);
-  --ok: light-dark(#117466, #6ed7c2);
-  --ok-bg: light-dark(#e4f6f1, #173d3b);
-  --warn: light-dark(#905304, #ffcb73);
-  --warn-bg: light-dark(#fff3dc, #473821);
-  --info: var(--link);
-  --info-bg: var(--highlight);
-  --edge: 0 1px 2px #17254d06, 0 2px 4px #17254d02;
-  --floating: 0 14px 45px #10182c22, 0 2px 6px #18233612;
-  --gutter: clamp(20px, 2.45vw, 44px);
-  --gap: 18px;
-  --radius: 13px;
-}
+/* Fonts and tokens live in src/tokens.css */
 body {
   font-size: 14px;
   font-variant-numeric: tabular-nums;
@@ -102,7 +52,7 @@ html:has(dialog[open]) {
   overflow: hidden;
 }
 :focus-visible {
-  outline: 3px solid var(--link);
+  outline: 3px solid var(--signal);
   outline-offset: 2px;
 }
 button,
@@ -112,7 +62,7 @@ textarea,
 .btn,
 .btnlike {
   font: 550 13px var(--font);
-  border-radius: 8px;
+  border-radius: var(--radius-button);
   min-height: 36px;
   padding: 8px 12px;
   max-width: 100%;
@@ -183,7 +133,7 @@ button:hover,
   min-width: 32px;
   padding: 0 6px;
   gap: 6px;
-  border-radius: 7px;
+  border-radius: var(--radius-button);
 }
 .plain:hover,
 .plain[aria-pressed="true"] {
@@ -326,7 +276,7 @@ button:hover,
   text-decoration: none;
   height: 36px;
   padding: 0 11px;
-  border-radius: 8px;
+  border-radius: var(--radius-button);
   margin: 2px 0;
   white-space: nowrap;
 }
@@ -416,7 +366,7 @@ button:hover,
   justify-content: flex-start;
   gap: 9px;
   border: 1px solid var(--line);
-  border-radius: 9px;
+  border-radius: var(--radius-control);
   background: var(--soft);
   font-weight: 430;
   color: var(--muted);
@@ -497,9 +447,9 @@ kbd {
   margin: 0;
   cursor: pointer;
 }
-.identity:focus-within {
-  outline: 2px solid var(--link);
-  border-radius: 7px;
+.identity:has(:focus-visible) {
+  outline: 3px solid var(--signal);
+  outline-offset: 2px;
 }
 .main {
   width: 100%;
@@ -528,7 +478,7 @@ kbd {
 dialog {
   background: var(--panel);
   color: var(--ink);
-  border-radius: 16px;
+  border-radius: var(--radius-menu);
   border: 1px solid var(--line);
   box-shadow: var(--floating);
   margin: auto;
@@ -544,7 +494,7 @@ dialog.finddialog {
   max-width: 590px;
   margin: 11dvh auto auto;
   padding: 0;
-  border-radius: 15px;
+  border-radius: var(--radius-menu);
 }
 .query {
   gap: 12px;
@@ -819,14 +769,15 @@ dialog.finddialog {
 .rowsearch {
   gap: 6px;
   border: 1px solid var(--line);
-  border-radius: 7px;
+  border-radius: var(--radius-control);
   padding: 0 9px;
   width: clamp(120px, 19cqw, 180px);
   height: 31px;
   color: var(--muted);
 }
-.rowsearch:focus-within {
-  outline: 2px solid var(--link);
+.rowsearch:has(:focus-visible) {
+  outline: 3px solid var(--signal);
+  outline-offset: 2px;
 }
 .rowsearch input {
   padding: 0;
@@ -855,7 +806,7 @@ dialog.finddialog {
   width: 218px;
   border: 1px solid var(--line);
   background: var(--panel);
-  border-radius: 11px;
+  border-radius: var(--radius-menu);
   box-shadow: var(--floating);
 }
 .popbox.filters {
@@ -1014,7 +965,7 @@ dialog.finddialog {
   background: var(--bad-bg);
   color: var(--bad);
   padding: 2px 5px;
-  border-radius: 5px;
+  border-radius: var(--radius-chip);
 }
 .endtag {
   font-size: 12px;
@@ -1089,7 +1040,7 @@ dialog.finddialog {
   box-shadow: var(--floating);
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 9px;
+  border-radius: var(--radius);
   z-index: 3;
   font-size: 13px;
   width: 225px;
@@ -1307,7 +1258,7 @@ dialog.finddialog {
   padding: 16px 18px;
   margin: 20px 0 12px;
   background: var(--highlight);
-  border-radius: 12px;
+  border-radius: var(--radius);
   gap: 30px;
   color: var(--muted);
   font-size: 12px;
@@ -1427,7 +1378,7 @@ pre {
   overflow: auto;
   background: var(--soft);
   padding: 14px;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   font-size: 12px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -1441,7 +1392,7 @@ summary {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  border-radius: 6px;
+  border-radius: var(--radius-chip);
   font-size: 12px;
   padding: 3px 7px;
   font-weight: 600;
@@ -1471,7 +1422,7 @@ summary {
 .switches {
   background: var(--track);
   border: 0;
-  border-radius: 9px;
+  border-radius: var(--radius-button);
   padding: 3px;
   gap: 2px;
   max-width: 100%;
@@ -1511,7 +1462,7 @@ summary {
   padding: 12px 16px;
   border: 1px solid var(--line);
   background: var(--panel);
-  border-radius: 10px;
+  border-radius: var(--radius);
 }
 .intro .purpose {
   font-size: 13.5px;
@@ -2343,7 +2294,7 @@ summary {
   padding: 10px 13px;
   background: var(--ink);
   color: var(--panel);
-  border-radius: 8px;
+  border-radius: var(--radius-menu);
   box-shadow: var(--floating);
 }
 .popbox.filters select {
@@ -2358,10 +2309,10 @@ summary {
 }
 button.plain:focus-visible,
 .group:focus-visible,
-.identity:focus-within,
+.identity:has(:focus-visible),
 .viewtabs button:focus-visible {
-  outline: 2px solid var(--link);
-  outline-offset: 1px;
+  outline: 3px solid var(--signal);
+  outline-offset: 2px;
 }
 @media (max-width: 600px) {
   .exceptions .namecell small {

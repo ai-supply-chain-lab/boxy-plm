@@ -1,5 +1,6 @@
-import { columns, validDate } from "./exchange.js";
-import { isPurchased, amlOf, avlOf, bomOf } from "./rules.js";
+import { columns, validDate, splitReceipts } from "./exchange.js";
+import { isPurchased, bomOf, chooseOffer, stockOf, scrapCuts, todayIso } from "./rules.js";
+import { explode, scrapLeft } from "./mrp.js";
 const validMonth = (m) => /^\d{4}-(0[1-9]|1[0-2])$/.test(m);
 export function months(start) {
   if (!validMonth(start)) throw Error("Choose a starting month.");
@@ -69,26 +70,38 @@ export function parseForecast(text) {
   if (!rows.length) throw Error("No monthly quantities found.");
   return rows;
 }
-export function netMonths(demand, stock = {}, terms = {}, retire = "") {
+/**
+ * Net one part month by month. Each demand row has the build day and, when the part goes into a
+ * subassembly first, "by": the earlier day it must be on hand.
+ */
+export function netMonths(demand, stock = {}, terms = {}, retire = "", { today = "", scrapFrom = "" } = {}) {
   let balance = stock.onHand ?? 0;
   const receipts =
     stock.deliveries ??
     (stock.onOrder ? [{ qty: stock.onOrder, date: stock.eta }] : []);
   const dated = receipts
-    .filter((x) => validDate(x.date))
+    .filter((x) => validDate(x.date) && x.date >= today)
     .sort((a, b) => a.date.localeCompare(b.date));
   const undated = receipts
-    .filter((x) => !validDate(x.date))
+    .filter((x) => !validDate(x.date) || x.date < today)
     .reduce((a, b) => a + b.qty, 0);
-  let i = 0;
-  const series = demand.map(({ day, qty }) => {
+  let i = 0,
+    scrap = scrapFrom
+      ? scrapLeft(balance, demand.filter((d) => d.day < scrapFrom).reduce((n, d) => n + d.qty, 0), stock.service)
+      : 0;
+  const series = demand.map(({ day, qty, by = day }) => {
+    if (scrap && day >= scrapFrom) {
+      balance -= scrap;
+      scrap = 0;
+    }
     const opening = balance;
     let before = 0,
       late = 0;
-    while (i < dated.length && dated[i].date <= day) before += dated[i++].qty;
-    while (i < dated.length && dated[i].date.slice(0, 7) === day.slice(0, 7))
+    while (i < dated.length && dated[i].date <= by) before += dated[i++].qty;
+    while (i < dated.length && dated[i].date.slice(0, 7) <= day.slice(0, 7))
       late += dated[i++].qty;
-    const reserve = retire && day >= retire ? 0 : stock.safety || 0;
+    // a retired part needs no safety stock, but units in the field still need spares
+    const reserve = (retire && day >= retire ? 0 : stock.safety || 0) + (stock.service || 0);
     const net = qty ? Math.max(0, qty + reserve - opening - before) : 0;
     const multiple = terms.pack || 1;
     const suggested = net
@@ -96,13 +109,14 @@ export function netMonths(demand, stock = {}, terms = {}, retire = "") {
       : 0;
     const orderBy =
       suggested && terms.leadTimeWeeks != null
-        ? new Date(Date.parse(day) - terms.leadTimeWeeks * 7 * 86400000)
+        ? new Date(Date.parse(by) - terms.leadTimeWeeks * 7 * 86400000)
             .toISOString()
             .slice(0, 10)
         : "";
     balance = opening + before + suggested - qty + late;
     return {
       day,
+      by,
       qty,
       opening,
       before,
@@ -172,7 +186,9 @@ export function horizon(
   const transitions = new Map(),
     previous = new Map();
   const items = new Set(s.items.map((x) => x.id));
-  const inputs = [];
+  const inputs = [],
+    builds = [],
+    views = [];
   const history = new Map();
   for (const [i, date] of days.entries()) {
     const revisions = new Map();
@@ -218,6 +234,7 @@ export function horizon(
         );
       }
     }
+    views.push(revisions);
     function walk(id, qty, path, root) {
       if (!items.has(id) || s.hidden?.items?.includes(id))
         throw Error("Unknown or restricted item " + id);
@@ -226,7 +243,7 @@ export function horizon(
       if (path.includes(id) || path.length > 20)
         throw Error("Invalid BOM path at " + id);
       if (isPurchased(s, id)) {
-        get(id)[i].qty += qty;
+        get(id);
         return;
       }
       const lines = bomOf(s, rev.r.id);
@@ -295,7 +312,10 @@ export function horizon(
       if (t.j === i) {
         const qty = t.firm + Math.round((t.plan * percent) / 100);
         inputs.push([date, t.id, qty, revisions.get(t.id)?.r.rev || ""]);
-        if (qty) walk(t.id, qty, [], t.id);
+        if (qty) {
+          walk(t.id, qty, [], t.id);
+          builds.push({ itemId: t.id, qty, date, month: i });
+        }
       }
   }
   if (swap && changed.size) {
@@ -312,10 +332,51 @@ export function horizon(
   }
   if (swap && !changed.size)
     warnings.add("No matching BOM demand after the proposed cutover.");
+  // Same arithmetic as the supply plan: use subassembly stock first, then ask for parts one build
+  // lead time earlier at each level. Quantities stay in the month of the finished build.
+  const today = todayIso(),
+    cuts = scrapCuts(s, today);
+  if (eco && /^scrap/i.test(eco.disposition || ""))
+    for (const a of eco.affected) if (a.fromRev !== null) cuts.set(a.itemId, eco.effectiveDate);
+  const { demand: needs } = explode({
+    builds: builds.filter((b) => !isPurchased(s, b.itemId)),
+    revisionOf: (b, id) => views[b.month].get(id)?.r,
+    linesOf: (rev, b) =>
+      bomOf(s, rev.id).map((l) =>
+        swap &&
+        b.date >= swap.date &&
+        l.childItemId === swap.from &&
+        (!swap.parents || swap.parents.includes(rev.itemId))
+          ? { ...l, childItemId: swap.to }
+          : l,
+      ),
+    made: (id) => !isPurchased(s, id),
+    leadWeeks: (id, rev) => Number(rev?.leadTimeWeeks) || 0,
+    stockOf: (id) => {
+      const st = stockOf(s, id);
+      return {
+        onHand: st.onHand || 0,
+        safety: st.safety || 0,
+        service: st.service || 0,
+        receipts: splitReceipts(st, today).confirmed,
+        scrapFrom: cuts.get(id),
+      };
+    },
+  });
+  for (const b of builds) if (isPurchased(s, b.itemId)) get(b.itemId)[b.month].qty += b.qty;
+  for (const [id, rows] of needs) {
+    if (!isPurchased(s, id)) continue;
+    for (const r of rows) {
+      const bucket = get(id)[r.build.month];
+      bucket.qty += r.need;
+      if (r.need > 0 && !(bucket.by < r.date)) bucket.by = r.date;
+    }
+  }
   const parts = [...demand].map(([id, buckets]) => {
-    const stock = s.stock[id] || {};
-    const offers = amlOf(s, id).flatMap((a) => avlOf(s, a.part.id));
-    const terms = offers.find((o) => o.id === stock.offer) || offers[0] || {};
+    const stock = stockOf(s, id);
+    const { offer, blocked } = chooseOffer(s, id, stock.offer);
+    const terms = offer || {};
+    if (blocked) warnings.add(blocked + ". Choose an alternate for " + id + ".");
     const transition = transitions.get(id);
     const retired =
       transition?.type === "Removed" &&
@@ -325,10 +386,11 @@ export function horizon(
       stock,
       terms,
       retired ? transition.when : "",
+      { today, scrapFrom: cuts.get(id) },
     );
     if (undated)
-      warnings.add("Undated receipts excluded. Confirm delivery dates in ERP.");
-    if (!offers.length)
+      warnings.add("Undated and overdue receipts excluded. Confirm delivery dates in ERP.");
+    if (!offer)
       warnings.add(
         "Some parts lack supplier terms. Their order dates are unknown.",
       );
@@ -343,7 +405,8 @@ export function horizon(
       first: buys[0],
       last: buys.at(-1),
       retired,
-      remaining: series.at(-1).closing,
+      // spares set aside for service are not leftovers
+      remaining: Math.max(0, series.at(-1).closing - (stock.service || 0)),
     };
   });
   return { parts, trace, axis, inputs, warnings: [...warnings] };

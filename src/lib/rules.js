@@ -1,4 +1,8 @@
-import { columns, schedule } from "./exchange.js";
+import { columns, schedule, openReceipts, validDate } from "./exchange.js";
+import { explode, scrapLeft, shiftDate } from "./mrp.js";
+import { packetExtras } from "./erpPacket.js";
+import { packetSites } from "./plants.js";
+import { companyBuilds, companyGaps, companyPosition, plannedByPlant, orderQty } from "./plantview.js";
 // Pure PLM rules: no React, no storage. Every function takes the state and returns data.
 
 export const LIFECYCLES = [
@@ -59,13 +63,21 @@ export function nextNumber(items, category) {
   return `${prefix}-${String(max + 1).padStart(5, "0")}`;
 }
 
-export function nextRev(rev) {
+export const REV_SCHEMES = {
+  all: { label: "All 26 letters", skip: "" },
+  skip: { label: "Skip I, O, Q, S, X and Z", skip: "IOQSXZ" },
+};
+/** The next revision letter. The "skip" scheme leaves out letters that are easy to misread. */
+export function nextRev(rev, scheme = "all") {
+  const skip = REV_SCHEMES[scheme]?.skip || "";
   if (!rev) return "A";
   const chars = rev.split("");
   let i = chars.length - 1;
   while (i >= 0) {
-    if (chars[i] !== "Z") {
-      chars[i] = String.fromCharCode(chars[i].charCodeAt(0) + 1);
+    let code = chars[i].charCodeAt(0) + 1;
+    while (code <= 90 && skip.includes(String.fromCharCode(code))) code++;
+    if (chars[i] !== "Z" && code <= 90) {
+      chars[i] = String.fromCharCode(code);
       return chars.join("");
     }
     chars[i] = "A";
@@ -133,9 +145,67 @@ const ofItem = (s, itemId, status) =>
 export const releasedRev = (s, itemId) => ofItem(s, itemId, "Released");
 export const pendingRev = (s, itemId) => ofItem(s, itemId, "Pending");
 export const workingRev = (s, itemId) => ofItem(s, itemId, "Working");
-/** The revision everyone builds from: released if there is one, otherwise the working or pending draft. */
+
+// ---------- effective dates ----------
+// A release can carry a later effective date. Until then the previous revision is still the one
+// people build and buy. The stored statuses do not change on that day, so ask these functions
+// which revision applies, never the status alone.
+let clock = { at: 0, day: "" };
+/** Today as YYYY-MM-DD, remembered for a second because it is asked for thousands of times. */
+export const todayIso = () => {
+  const now = Date.now();
+  if (Math.abs(now - clock.at) > 1000)
+    clock = { at: now, day: new Date(now).toLocaleDateString("sv-SE") };
+  return clock.day;
+};
+const wasReleased = (r) => r.status === "Released" || r.status === "Superseded";
+/** First day a released revision applies. */
+export const startsOn = (r) => r.effective || r.releasedAt?.slice(0, 10) || "";
+
+/** The released revision that applies on a date, or undefined if none does yet. */
+export function effectiveRev(s, itemId, date = todayIso()) {
+  let best;
+  for (const r of lookups(s).byItem.get(itemId) || []) {
+    if (!wasReleased(r) || startsOn(r) > date) continue;
+    if (!best || startsOn(r) >= startsOn(best)) best = r;
+  }
+  return best;
+}
+/** A released revision that has not taken effect yet. */
+export function scheduledRev(s, itemId, date = todayIso()) {
+  const r = releasedRev(s, itemId);
+  return r && startsOn(r) > date ? r : undefined;
+}
+/** Released revisions that apply on the date or on any later day. */
+export function revsFrom(s, itemId, date) {
+  const now = effectiveRev(s, itemId, date);
+  return (lookups(s).byItem.get(itemId) || []).filter(
+    (r) => r === now || (wasReleased(r) && startsOn(r) > date),
+  );
+}
+/** The status a person should read: a dated release says when it starts or stops applying. */
+export function revStatus(s, r, date = todayIso()) {
+  if (!r) return { text: "", tone: "" };
+  if (r.status === "Released" && startsOn(r) > date)
+    return { text: "Released, effective " + startsOn(r), tone: "scheduled", starts: startsOn(r) };
+  if (r.status === "Superseded" && effectiveRev(s, r.itemId, date)?.id === r.id) {
+    const next = (lookups(s).byItem.get(r.itemId) || [])
+      .filter((x) => wasReleased(x) && startsOn(x) > date)
+      .map(startsOn)
+      .sort()[0];
+    return { text: "Released, in use until " + next, tone: "released", ends: next };
+  }
+  return { text: r.status, tone: r.status.toLowerCase() };
+}
+/**
+ * The revision everyone builds from today: the released one in effect, otherwise a release
+ * waiting for its date, otherwise the working or pending draft.
+ */
 export const currentRev = (s, itemId) =>
-  releasedRev(s, itemId) || workingRev(s, itemId) || pendingRev(s, itemId);
+  effectiveRev(s, itemId) ||
+  releasedRev(s, itemId) ||
+  workingRev(s, itemId) ||
+  pendingRev(s, itemId);
 export const isEditableRev = (r) =>
   !!r && (r.status === "Working" || r.status === "Pending");
 
@@ -240,6 +310,21 @@ export function whereUsed(s, itemId) {
   return out.sort((a, b) => a.item.number.localeCompare(b.item.number));
 }
 
+/** Released parents that use this item on the date or on any later day. */
+export function usedFrom(s, itemId, date) {
+  const out = [];
+  for (const l of lookups(s).used.get(itemId) || []) {
+    const rev = revById(s, l.parentRevId);
+    if (!rev || !revsFrom(s, rev.itemId, date).includes(rev)) continue;
+    const until = revsOf(s, rev.itemId)
+      .filter((r) => wasReleased(r) && r !== rev && startsOn(r) > startsOn(rev) && startsOn(r) > date)
+      .map(startsOn)
+      .sort()[0];
+    out.push({ item: itemById(s, rev.itemId), rev, qty: l.qty, until: until || "" });
+  }
+  return out.sort((a, b) => a.item.number.localeCompare(b.item.number));
+}
+
 export function whereUsedTree(s, itemId, depth = 0, seen = new Set()) {
   if (seen.has(itemId) || depth > 12) return [];
   const next = new Set(seen).add(itemId);
@@ -297,6 +382,39 @@ export const avlOf = (s, mfrPartId) => {
   return (ix.offers.get(mfrPartId) || []).map((v) => ({ ...v, supplier: ix.sups.get(v.supplierId) }));
 };
 
+const PREFERENCE = { Primary: 0, Alternate: 1 };
+/** Why a source cannot take a new order today, or "" when it can. */
+export function sourceBlock(part, day = todayIso()) {
+  if (!part) return "";
+  if (part.lifecycle === "Obsolete" && !part.ltbDate) return part.mpn + " is obsolete";
+  if (["EOL", "Obsolete"].includes(part.lifecycle) && part.ltbDate && part.ltbDate < day)
+    return "The last-time-buy date for " + part.mpn + " passed on " + part.ltbDate;
+  return "";
+}
+/**
+ * The supplier offer the plan buys from. A planner's own choice wins. Otherwise take the primary
+ * manufacturer part, then the lowest price, then the shortest lead time. Sources that no longer
+ * accept orders are used only to show a price, and "blocked" says why.
+ */
+export function chooseOffer(s, itemId, picked, day = todayIso()) {
+  const all = amlOf(s, itemId).flatMap((a) =>
+    a.part
+      ? avlOf(s, a.part.id).map((o) => ({ o, a, blocked: sourceBlock(a.part, day) }))
+      : [],
+  );
+  const open = all.filter((x) => !x.blocked);
+  const rank = (x, y) =>
+    (PREFERENCE[x.a.preference] ?? 2) - (PREFERENCE[y.a.preference] ?? 2) ||
+    x.o.unitPrice - y.o.unitPrice ||
+    (x.o.leadTimeWeeks || 0) - (y.o.leadTimeWeeks || 0);
+  const choice =
+    open.find((x) => x.o.id === picked) ||
+    open.slice().sort(rank)[0] ||
+    all.find((x) => x.o.id === picked) ||
+    all.slice().sort(rank)[0];
+  return { offer: choice?.o, blocked: choice?.blocked || "" };
+}
+
 const SOLE_BY_DESIGN = ["ASIC", "PCB", "Mechanical", "Chassis"];
 
 export function sourcingFlags(s, itemId) {
@@ -324,7 +442,7 @@ export const changeById = (s, id) => s.changes.find((c) => c.id === id);
 export const changesForItem = (s, itemId) =>
   s.changes.filter((c) => c.affected.some((a) => a.itemId === itemId));
 
-/** For an ECO: the revision each affected item will have after release. */
+/** For an ECO: the revision each item will have on the day the ECO takes effect. */
 export function afterReleaseRev(s, change, itemId) {
   const a = change.affected.find((x) => x.itemId === itemId);
   if (a) {
@@ -334,7 +452,55 @@ export function afterReleaseRev(s, change, itemId) {
     );
     if (r) return r;
   }
-  return currentRev(s, itemId);
+  return (
+    (change.type === "ECO" &&
+      validDate(change.effectiveDate || "") &&
+      effectiveRev(s, itemId, change.effectiveDate)) ||
+    currentRev(s, itemId)
+  );
+}
+
+// ---------- reference designators ----------
+/** "U1-U3, C7" becomes ["U1","U2","U3","C7"]. Returns null when the text is not a designator list. */
+export function designators(text) {
+  const out = [];
+  for (const bit of String(text || "").split(/[\s,;]+/).filter(Boolean)) {
+    const m = /^([A-Za-z]+)(\d+)(?:-([A-Za-z]*)(\d+))?$/.exec(bit);
+    if (!m) return null;
+    const [, head, from, head2, to] = m;
+    if (to === undefined) out.push(head.toUpperCase() + +from);
+    else {
+      if ((head2 && head2.toUpperCase() !== head.toUpperCase()) || +to < +from || to - from > 20000)
+        return null;
+      for (let n = +from; n <= +to; n++) out.push(head.toUpperCase() + n);
+    }
+  }
+  return out;
+}
+const COUNTED = /^(ea|each|pc|pcs|piece|pieces|set|sets|unit|units|kit|kits)$/i;
+
+/** Quantity and designator checks for one BOM. */
+export function lineProblems(s, rev, change) {
+  const errors = [],
+    warnings = [],
+    owner = new Map();
+  for (const l of bomOf(s, rev.id)) {
+    const child = change ? afterReleaseRev(s, change, l.childItemId) : currentRev(s, l.childItemId);
+    const at = rev.itemId + " line " + l.childItemId;
+    if (COUNTED.test(child?.uom || "") && !Number.isInteger(l.qty))
+      errors.push(`${at}: ${l.qty} is not a whole number of ${child.uom}.`);
+    const refs = designators(l.refDes);
+    if (!refs?.length) continue;
+    const twice = refs.filter((r, i) => refs.indexOf(r) !== i || owner.has(r));
+    if (twice.length)
+      errors.push(
+        `${at}: ${[...new Set(twice)].slice(0, 5).join(", ")} is already used on this BOM${owner.has(twice[0]) ? " by " + owner.get(twice[0]) : ""}.`,
+      );
+    refs.forEach((r) => owner.has(r) || owner.set(r, l.childItemId));
+    if (refs.length !== l.qty)
+      warnings.push(`${at}: quantity ${l.qty} but ${refs.length} reference designator${refs.length === 1 ? "" : "s"}.`);
+  }
+  return { errors, warnings };
 }
 
 /** Rules checked before an ECO may release. Returns a list of plain-language problems. */
@@ -350,6 +516,9 @@ export function releaseProblems(s, change) {
     problems.push(
       "Choose a disposition in the Summary: what happens to the old stock.",
     );
+  if (change.effectiveDate && !validDate(change.effectiveDate))
+    problems.push("The effective date is not a real date. Use YYYY-MM-DD.");
+  const from = validDate(change.effectiveDate || "") ? change.effectiveDate : todayIso();
   const inEco = new Set(change.affected.map((a) => a.itemId));
   for (const a of change.affected) {
     const rev = afterReleaseRev(s, change, a.itemId);
@@ -359,29 +528,57 @@ export function releaseProblems(s, change) {
     }
     if (!rev.description?.trim())
       problems.push(`${a.itemId} Rev ${rev.rev} has no description.`);
-    // children of this item, as they will be after release
-    if (rev.lifecycle === "Production") {
-      for (const l of bomOf(s, rev.id)) {
-        const childRev = afterReleaseRev(s, change, l.childItemId);
-        if (childRev && BLOCKED_IN_PRODUCTION.includes(childRev.lifecycle))
-          problems.push(
-            `${a.itemId} will be Production but uses ${l.childItemId}, which will be ${childRev.lifecycle}.`,
-          );
+    // children of this item, as they will be on the effective date
+    for (const l of bomOf(s, rev.id)) {
+      const child = l.childItemId;
+      if (!inEco.has(child) && !effectiveRev(s, child, from)) {
+        const later = releasedRev(s, child);
+        problems.push(
+          later
+            ? `${a.itemId} uses ${child}, whose first release takes effect on ${startsOn(later)}, after this ECO.`
+            : `${a.itemId} uses ${child}, which has never been released. Add it to this ECO or release it first.`,
+        );
+        continue;
       }
+      const childRev = afterReleaseRev(s, change, child);
+      if (
+        rev.lifecycle === "Production" &&
+        childRev &&
+        BLOCKED_IN_PRODUCTION.includes(childRev.lifecycle)
+      )
+        problems.push(
+          `${a.itemId} will be Production but uses ${child}, which will be ${childRev.lifecycle}.`,
+        );
     }
-    // parents of this item that are not part of the ECO
-    if (BLOCKED_IN_PRODUCTION.includes(rev.lifecycle)) {
-      for (const p of whereUsed(s, a.itemId)) {
-        if (inEco.has(p.item.id)) continue;
-        if (p.rev.lifecycle === "Production")
-          problems.push(
-            `${a.itemId} will be ${rev.lifecycle} but Production assembly ${p.item.number} still uses it.`,
-          );
+    problems.push(...lineProblems(s, rev, change).errors);
+    // Assemblies outside the ECO that still use this item on or after the effective date,
+    // including one that is only replaced later.
+    if (BLOCKED_IN_PRODUCTION.includes(rev.lifecycle))
+      for (const p of usedFrom(s, a.itemId, from)) {
+        if (inEco.has(p.item.id) || p.rev.lifecycle !== "Production") continue;
+        problems.push(
+          `${a.itemId} will be ${rev.lifecycle} but Production assembly ${p.item.number} still uses it` +
+            (p.until ? ` until ${p.until}.` : "."),
+        );
       }
-    }
   }
   // a parent in the ECO that still lists a child which becomes Obsolete is caught above via its own BOM
   return problems;
+}
+
+/** Things a reviewer should know that do not stop a release. */
+export function releaseWarnings(s, change) {
+  if (change?.type !== "ECO") return [];
+  const out = [];
+  for (const a of change.affected) {
+    const rev = afterReleaseRev(s, change, a.itemId);
+    if (!rev || rev.status !== "Pending") continue;
+    out.push(...lineProblems(s, rev, change).warnings);
+    const adds = (change.sourceEdits || []).some((e) => e.op === "add" && e.itemId === a.itemId);
+    if (rev.lifecycle === "Production" && isPurchased(s, a.itemId) && !amlOf(s, a.itemId).length && !adds)
+      out.push(`${a.itemId} will be Production with no approved source, so it cannot be bought.`);
+  }
+  return out;
 }
 
 export function diffBom(s, fromRevId, toRevId) {
@@ -459,6 +656,23 @@ export const canApproveAs = (user, role) =>
   user &&
   (user.role === "Admin" ||
     (user.role === "Approver" && user.approvalRole === role));
+
+/**
+ * Separation of duties. Returns why this person should not sign this step, or "".
+ * An Admin may continue in an emergency by giving a reason, which is kept with the signature.
+ */
+export function dutyConflict(change, user, role) {
+  if (!change || !user) return "";
+  const same = (id, name) => (id ? id === user.id : !!name && name === user.name);
+  if (same(change.createdById, change.createdBy))
+    return "You created this change, so someone else must approve it.";
+  const other = change.approvals.find(
+    (a) => a.role !== role && a.decision === "Approved" && same(a.signerId, a.by),
+  );
+  return other
+    ? `You already signed for ${other.role}. Another person must sign for ${role}.`
+    : "";
+}
 
 // ---------- CSV ----------
 const esc = (v) => {
@@ -611,9 +825,46 @@ export const touch = () => {
   epoch += 1;
 };
 const planCache = new WeakMap();
+const NO_BOM_NEEDED = ["Software", "Document"];
+
+/**
+ * Stock of an item that a released change will scrap, keyed by item: the cutover date from which
+ * new builds may no longer use it. Changes already in effect are left out, because their scrap
+ * has left the stock count.
+ */
+export function scrapCuts(s, day = todayIso()) {
+  const cuts = new Map();
+  for (const c of s.changes || []) {
+    if (c.type !== "ECO" || c.status !== "Released" || !/^scrap/i.test(c.disposition || "")) continue;
+    if (!(c.effectiveDate > day) && !c.simulated) continue;
+    for (const a of c.affected)
+      if (a.fromRev !== null && (!cuts.has(a.itemId) || cuts.get(a.itemId) > c.effectiveDate))
+        cuts.set(a.itemId, c.effectiveDate);
+  }
+  return cuts;
+}
+
+/**
+ * Orders placed from a purchase request that the ERP has not reported yet. They count as supply so
+ * nobody buys twice. Any later on-order update for the part closes them (see followup.js).
+ */
+export const placedOrders = (s, itemId) =>
+  (s.requisitions || [])
+    .filter((r) => r.item === itemId && r.status === "Ordered" && r.arrival && !r.confirmedAt)
+    .map((r) => ({ date: r.arrival, qty: r.qty, line: r.po || r.id, request: r.id }));
+
+/** Stock figures for one item with every open receipt in one list. */
+export function stockOf(s, itemId) {
+  const st = (s.stock || {})[itemId] || { onHand: 0, onOrder: 0 };
+  const placed = placedOrders(s, itemId);
+  return placed.length ? { ...st, deliveries: [...openReceipts(st), ...placed] } : st;
+}
+
 function planIndex(s) {
   const sign =
     epoch +
+    "|" +
+    todayIso() +
     "|" +
     s.revisions.length +
     "|" +
@@ -623,75 +874,155 @@ function planIndex(s) {
     "|" +
     JSON.stringify(s.buildPlan || []);
   const hit = planCache.get(s);
-  if (hit && hit.sign === sign) return hit.builds;
+  // Only stock the plan read while it was worked out can change it. Checking that short list instead of
+  // every assembly in the library matters, because this runs once for each part asked for.
+  if (hit && hit.sign === sign && [...hit.read].every(([id, was]) => JSON.stringify(stockOf(s, id)) === was)) return hit;
+  const read = new Map();
+  const day = todayIso();
   const items = new Map(s.items.map((i) => [i.id, i]));
-  const lines = new Map();
-  for (const l of s.bomLines) {
-    if (!lines.has(l.parentRevId)) lines.set(l.parentRevId, []);
-    lines.get(l.parentRevId).push(l);
-  }
-  const bought = (id) => {
+  const make = (id) => {
     const i = items.get(id);
-    return !!i && !categoryOf(i.category).make;
+    return !!i && categoryOf(i.category).make;
   };
-  const builds = (s.buildPlan || []).map((p) => {
-    const plan = dated(s, p.date);
-    const known = new Map();
-    // a dated plan holds exactly one released revision per item
-    if (plan !== s) for (const r of plan.revisions) known.set(r.itemId, r);
-    const cur = (id) => {
-      if (!known.has(id)) known.set(id, currentRev(plan, id));
-      return known.get(id);
-    };
-    const per = new Map();
-    const walk = (id, ext, depth, seen) => {
-      const rev = cur(id);
-      if (depth > 0) per.set(id, (per.get(id) || 0) + ext);
-      if (!rev || seen.has(id) || depth >= 12 || bought(id)) return;
-      const next = new Set(seen).add(id);
-      for (const l of lines.get(rev.id) || [])
-        walk(l.childItemId, ext * l.qty, depth + 1, next);
-    };
-    walk(p.itemId, 1, 0, new Set());
-    return {
-      item: items.get(p.itemId),
-      rev: cur(p.itemId),
-      date: p.date,
-      builds: p.qty,
-      per,
-    };
+  const cuts = scrapCuts(s, day);
+  // One set of revisions per build date. The finished build's date picks the revision at every
+  // level, so a cutover date always means "finished builds from this day on".
+  const views = new Map();
+  const view = (date) => {
+    if (!views.has(date)) {
+      const known = new Map();
+      const plan = dated(s, date);
+      if (plan !== s) for (const r of plan.revisions) known.set(r.itemId, r);
+      views.set(date, (id) => {
+        if (plan === s && !known.has(id)) known.set(id, currentRev(s, id));
+        return known.get(id);
+      });
+    }
+    return views.get(date);
+  };
+  const builds = (s.buildPlan || []).map((b) => ({ ...b, date: b.date || "" }));
+  const { demand, orders, gaps } = explode({
+    builds,
+    revisionOf: (b, id) => view(b.date)(id),
+    linesOf: (rev) => lookups(s).lines.get(rev.id) || [],
+    made: make,
+    leadWeeks: (id, rev) => Number(rev?.leadTimeWeeks) || 0,
+    stockOf: (id) => {
+      const st = stockOf(s, id);
+      read.set(id, JSON.stringify(st));
+      return {
+        onHand: st.onHand || 0,
+        safety: st.safety || 0,
+        service: st.service || 0,
+        receipts: openReceipts(st).filter((r) => validDate(r.date) && r.date >= day),
+        scrapFrom: cuts.get(id),
+      };
+    },
   });
-  planCache.set(s, { sign, builds });
-  return builds;
+  // an assembly with an empty BOM hides its demand just as an unreleased one does
+  const empty = new Set();
+  for (const [id, rows] of orders)
+    for (const o of rows) {
+      const rev = view(o.build.date)(id),
+        key = id + "|" + o.build.itemId + "|" + o.build.date;
+      if (!rev || empty.has(key) || NO_BOM_NEEDED.includes(items.get(id)?.category)) continue;
+      if ((lookups(s).lines.get(rev.id) || []).length) continue;
+      empty.add(key);
+      gaps.push({ itemId: id, build: o.build, reason: "The released BOM has no lines" });
+    }
+  const made = {
+    sign,
+    read,
+    demand,
+    orders,
+    gaps,
+    cuts,
+    item: (id) => items.get(id),
+    rev: (b) => view(b.date)(b.itemId),
+  };
+  planCache.set(s, made);
+  return made;
 }
 
-/** Demand, stock and the buy that covers the gap for one part. */
+/** Assemblies the plan could not look inside, so demand for their parts is missing. */
+export const planGaps = (s) =>
+  plannedByPlant(s)
+    ? companyGaps(s, epoch)
+    : planIndex(s).gaps.map((g) => ({
+        itemId: g.itemId,
+        product: g.build.itemId,
+        date: g.build.date,
+        reason: g.reason,
+      }));
+
+/** Planned builds of one made item: what is needed, what stock covers, what to start and when. */
+export const plannedBuilds = (s, itemId) =>
+  plannedByPlant(s)
+    ? companyBuilds(s, itemId, epoch)
+    : (planIndex(s).orders.get(itemId) || []).map(({ build, ...o }) => ({ ...o, product: build.itemId, buildDate: build.date }));
+
+/**
+ * Demand, stock and the buy that covers the gap for one part.
+ *
+ * Each byProduct row is one build. "date" is when the part must be on hand, which is before the
+ * finished build date by the build time of every level above it. "need" is what is left to make
+ * after subassembly stock is used, so it can be lower than builds x per.
+ *
+ * With more than one plant the answer is the sum of the plants, with each plant's own position in
+ * `plants`. See companyPosition() in plantview.js.
+ */
 export function supplyPosition(s, itemId, extraDemand = []) {
-  const byProduct = planIndex(s)
-    .map((b) => {
-      const per = b.per.get(itemId) || 0;
-      return {
-        item: b.item,
-        rev: b.rev,
-        date: b.date,
-        builds: b.builds,
-        per,
-        need: per * b.builds,
-      };
-    })
+  if (plannedByPlant(s)) return companyPosition(s, itemId, extraDemand, epoch);
+  const plan = planIndex(s);
+  const byProduct = (plan.demand.get(itemId) || [])
+    .map((r) => ({
+      item: plan.item(r.build.itemId),
+      rev: plan.rev(r.build),
+      date: r.date,
+      buildDate: r.build.date,
+      builds: r.build.qty,
+      per: r.per,
+      need: r.need,
+      covered: Math.max(0, r.per * r.build.qty - r.need),
+    }))
     .filter((r) => r.per > 0);
   const gross = [...byProduct, ...extraDemand].reduce((a, r) => a + r.need, 0);
-  const st = (s.stock || {})[itemId] || { onHand: 0, onOrder: 0 };
-  const offers = amlOf(s, itemId).flatMap((a) => avlOf(s, a.part.id));
-  const offer = offers.find((o) => o.id === st.offer) || offers[0];
+  const st = stockOf(s, itemId);
+  const { offer, blocked } = chooseOffer(s, itemId, st.offer);
   const moq = offer?.moq || 1,
     lead = offer?.leadTimeWeeks || 0,
     pack = offer?.pack || 1;
-  const projection = schedule(st, [...byProduct, ...extraDemand], lead);
+  // a change that scraps this part removes whatever the earlier builds leave behind
+  const cut = plan.cuts.get(itemId);
+  const lost = cut
+    ? scrapLeft(
+        st.onHand || 0,
+        byProduct.filter((r) => r.buildDate < cut).reduce((n, r) => n + r.need, 0),
+        st.service,
+      )
+    : 0;
+  const demands = [...byProduct, ...extraDemand];
+  const scrapDate = lost
+    ? byProduct.filter((r) => r.buildDate >= cut && r.need > 0).map((r) => r.date).sort()[0] || cut
+    : "";
+  if (lost) demands.push({ need: lost, scrap: true, date: scrapDate });
+  const projection = schedule(st, demands, lead);
   const { net } = projection;
-  const roundBuy = (n) =>
-    n > 0 ? Math.ceil(Math.max(n, moq) / pack) * pack : 0;
-  const buy = roundBuy(net);
+  const roundBuy = (n) => orderQty(n, moq, pack);
+  // Orders already placed from a purchase request are a decision made. If they land late the part
+  // stays short and shows as an expedite, but the plan does not ask for the same units again.
+  const ordered = (s.requisitions || [])
+    .filter((r) => r.item === itemId && r.status === "Ordered" && r.arrival)
+    .map((r) => String(r.po || "").toUpperCase());
+  const sameOrder = (line) =>
+    ordered.some((po) => po && (line === po || line.startsWith(po + "-") || line.startsWith(po + "/")));
+  const onTheWay = projection.firstGap
+    ? projection.confirmed
+        .filter((r) => r.date > projection.firstGap && (r.request || sameOrder(String(r.line || "").toUpperCase())))
+        .reduce((n, r) => n + r.qty, 0)
+    : 0;
+  const wanted = roundBuy(Math.max(0, net - onTheWay));
+  const buy = blocked ? 0 : wanted;
   // Compare a new buy with a receipt pulled forward to the first gap.
   const purchasesAfterRush = roundBuy(
     Math.max(0, projection.reserve - projection.balance),
@@ -699,9 +1030,7 @@ export function supplyPosition(s, itemId, extraDemand = []) {
   const expedite = Math.max(0, net - purchasesAfterRush);
   let pending = expedite;
   const moves = [];
-  for (const receipt of (
-    st.deliveries ?? [{ qty: st.onOrder, date: st.eta, line: "Open order" }]
-  )
+  for (const receipt of projection.confirmed
     .slice()
     .sort((a, b) => String(b.date).localeCompare(String(a.date)))) {
     if (!pending || !(receipt.date > projection.firstGap)) continue;
@@ -714,18 +1043,54 @@ export function supplyPosition(s, itemId, extraDemand = []) {
     pack,
     ...projection,
     expedite,
-    purchasesAfterRush,
+    purchasesAfterRush: blocked ? 0 : purchasesAfterRush,
     moves,
     byProduct,
     gross,
     onHand: st.onHand,
-
     net,
     moq,
     lead,
     buy,
-    surplus: Math.max(0, projection.balance),
+    // The plan needs this many but no approved source will take the order.
+    blocked: blocked && wanted ? blocked : "",
+    uncovered: blocked ? wanted : 0,
+    scrapped: lost,
+    scrapDate,
+    onTheWay,
+    surplus: Math.max(0, projection.balance - projection.service),
+    excess: Math.max(0, projection.balance - projection.reserve),
   };
+}
+
+/**
+ * A position grouped by finished build date: what the builds of that day need, the first day the
+ * part must be on hand, the balance once that need is met, and the last day to order for it.
+ * With several plants, ask for one plant at a time: byBuild(p.plants[0]).
+ */
+export function byBuild(p) {
+  const days = new Map();
+  for (const r of p.byProduct) {
+    if (!days.has(r.buildDate)) days.set(r.buildDate, { date: r.buildDate, need: 0, needBy: "", last: "" });
+    const d = days.get(r.buildDate);
+    d.need += r.need;
+    if (r.need > 0 || !d.needBy) {
+      if (!d.needBy || r.date < d.needBy) d.needBy = r.date;
+      if (r.date > d.last) d.last = r.date;
+    }
+  }
+  return [...days.values()]
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .map((d) => {
+      const upto = p.timeline.filter((t) => t.date <= d.last);
+      const balance = upto.length ? upto.at(-1).balance : p.onHand;
+      return {
+        ...d,
+        balance,
+        short: d.need > 0 && balance < p.reserve,
+        orderBy: d.needBy && p.lead > 0 ? shiftDate(d.needBy, -7 * p.lead) : "",
+      };
+    });
 }
 
 /** The last-time-buy deadline for a part whose manufacturer is stopping it, if one is recorded. */
@@ -785,6 +1150,9 @@ export function checkTree(s, r, stop, path = []) {
       child = p && p.ecoId === r.ecoId ? p : currentRev(s, id);
     if (!child) stop("Missing part " + id);
     checkTree(s, child, stop, [...path, r.itemId]);
+    // a release waiting for its date must not close a loop when it takes effect
+    const later = child !== p && scheduledRev(s, id);
+    if (later && later !== child) checkTree(s, later, stop, [...path, r.itemId]);
   }
 }
 export function packet(s, c) {
@@ -792,6 +1160,7 @@ export function packet(s, c) {
     order: c.id,
     effective: c.effectiveDate,
     disposition: c.disposition,
+    ...packetSites(s, c),
     items: c.affected.map((a) => {
       const r = s.revisions.find(
         (x) =>
@@ -809,6 +1178,7 @@ export function packet(s, c) {
           qty: l.qty,
           ref: l.refDes,
         })),
+        ...packetExtras(s, a, r, { bomOf, amlOf, avlOf, itemById, isPurchased }),
       };
     }),
   };

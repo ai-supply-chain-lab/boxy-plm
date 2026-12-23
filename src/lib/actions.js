@@ -4,7 +4,11 @@ import { assess, financeOps } from "./finance.js";
 import { route, eligible, valuation } from "./flow.js";
 import { similarItems, scopeOf, remember, carry, stampDeadlines, afterRelease } from "./followup.js";
 import { guard, operations } from "./operations.js";
-import { checkTree, packet, amlOf, avlOf, touch } from "./rules.js";
+import { checkTree, packet, amlOf, avlOf, touch, dutyConflict, LIFECYCLES } from "./rules.js";
+import { validDate, confirmPlaced } from "./exchange.js";
+import { settleOrders } from "./plants.js";
+import { sourceGate, stageSource, applySourceEdits, linkSource, unlinkSource } from "./sourceControl.js";
+import { checkAttrs, setChangeFields, carryFields, fieldProblems } from "./fields.js";
 // State changes. Each action takes (state, user, payload), works on a copy and returns
 // { state, error, result }. Rules live in rules.js; this file only applies them.
 import {
@@ -56,6 +60,29 @@ const needEdit = (user) => {
       "Your role cannot make changes. Switch to an Engineer or Admin in the top bar.",
     );
 };
+const MIN_REASON = 10;
+/** An effective date is either blank or a real calendar date. */
+const checkDate = (date) => {
+  if (date && !validDate(date)) fail("Enter a real effective date as YYYY-MM-DD.");
+};
+/** Values every revision must hold, wherever the edit came from. */
+const checkRevPatch = (s, r, patch) => {
+  if ("lifecycle" in patch) {
+    if (!LIFECYCLES.includes(patch.lifecycle))
+      fail("Choose a lifecycle: " + LIFECYCLES.join(", ") + ".");
+    const was = releasedRev(s, r.itemId)?.lifecycle,
+      from = LIFECYCLES.indexOf(was),
+      to = LIFECYCLES.indexOf(patch.lifecycle);
+    // a part can come back from Not for New Design, but never from Obsolete or to an earlier design stage
+    const revived = was === "Not for New Design" && patch.lifecycle === "Production";
+    if (was && to < from && !revived)
+      fail(`${r.itemId} is released as ${was}. It cannot go back to ${patch.lifecycle}.`);
+  }
+  if ("uom" in patch && !String(patch.uom || "").trim()) fail("Enter a unit of measure, such as ea.");
+  for (const [k, label] of [["cost", "Unit cost"], ["leadTimeWeeks", "Lead time"]])
+    if (k in patch && patch[k] !== "" && !(Number(patch[k]) >= 0))
+      fail(label + " must be zero or more.");
+};
 const editableRev = (s, revId) => {
   const r = revById(s, revId);
   if (!isEditableRev(r))
@@ -93,11 +120,13 @@ const handlers = {
   ) {
     needEdit(user);
     if (!description?.trim()) fail("Description is required.");
+    if (!String(uom || "").trim()) fail("Enter a unit of measure, such as ea.");
     const twin = similarItems(s, description, category).find((x) => x.score >= 0.85);
     if (twin && !arguments[2].allowDuplicate)
       fail(
         "This looks like " + twin.id + " (" + twin.description + "). Reuse it, or tick Create anyway if it is a different part.",
       );
+    attrs = checkAttrs(s, category, {}, attrs, fail);
     const number = nextNumber(s.items, category);
     s.items.push({
       id: number,
@@ -163,6 +192,7 @@ const handlers = {
   updateRev(s, user, { revId, patch }) {
     needEdit(user);
     const r = editableRev(s, revId);
+    if (patch.attrs) patch = { ...patch, attrs: checkAttrs(s, itemById(s, r.itemId)?.category, r.attrs, patch.attrs, fail) };
     const allowed = [
       "description",
       "lifecycle",
@@ -171,6 +201,7 @@ const handlers = {
       "leadTimeWeeks",
       "attrs",
     ];
+    checkRevPatch(s, r, patch);
     for (const k of Object.keys(patch))
       if (allowed.includes(k))
         r[k] =
@@ -219,10 +250,10 @@ const handlers = {
       if (id === r.itemId) return true;
       if (seen.has(id)) return false;
       seen.add(id);
-      const cr = currentRev(s, id);
-      return (
-        !!cr && bomOf(s, cr.id).some((l) => usesParent(l.childItemId, seen))
-      );
+      // include a release that is still waiting for its date
+      return [...new Set([currentRev(s, id), releasedRev(s, id)])]
+        .filter(Boolean)
+        .some((cr) => bomOf(s, cr.id).some((l) => usesParent(l.childItemId, seen)));
     };
     if (usesParent(childItemId))
       fail(
@@ -295,6 +326,7 @@ const handlers = {
   ) {
     if (!user || user.role === "Viewer") fail("Viewers cannot raise changes.");
     if (!title?.trim()) fail("Title is required.");
+    checkDate(effectiveDate);
     const id =
       type === "ECO"
         ? `ECO-${String(s.seq.eco++).padStart(4, "0")}`
@@ -310,6 +342,7 @@ const handlers = {
       disposition,
       effectiveDate,
       createdBy: user.name,
+      createdById: user.id,
       createdAt: now(),
       linked: [...linked],
       affected: [],
@@ -331,6 +364,13 @@ const handlers = {
     const c = changeById(s, changeId) || fail("Change not found.");
     if (c.status !== "Draft") fail("Only a Draft change can be edited.");
     if (!user || user.role === "Viewer") fail("Viewers cannot edit changes.");
+    const mine = c.createdById ? c.createdById === user.id : c.createdBy === user.name;
+    const planned = Object.keys(patch).every((k) => ["effectiveDate", "disposition"].includes(k));
+    if (!mine && !canEdit(user) && !(user.approvalRole === "Supply Chain" && planned))
+      fail(
+        "Only the author, an Engineer or an Admin can edit this change. Supply Chain can set its effective date and disposition.",
+      );
+    if ("effectiveDate" in patch) checkDate(patch.effectiveDate);
     for (const k of [
       "title",
       "reason",
@@ -340,6 +380,7 @@ const handlers = {
       "effectiveDate",
     ])
       if (k in patch) c[k] = patch[k];
+    if ("custom" in patch) setChangeFields(s, c, patch.custom, fail);
   },
 
   addAffected(s, user, { changeId, itemId }, quiet) {
@@ -372,7 +413,7 @@ const handlers = {
         ...rel,
         attrs: { ...rel.attrs },
         id: `r${s.seq.rev++}`,
-        rev: nextRev(rel.rev),
+        rev: nextRev(rel.rev, s.revisionScheme),
         status: "Pending",
         ecoId: c.id,
         releasedAt: null,
@@ -424,6 +465,7 @@ const handlers = {
       }
     }
     c.affected = c.affected.filter((x) => x.itemId !== itemId);
+    if (c.sourceEdits) c.sourceEdits = c.sourceEdits.filter((e) => e.itemId !== itemId);
     log(s, user, "Affected item removed", c.id, itemId);
   },
 
@@ -442,11 +484,17 @@ const handlers = {
       disposition: "Use up existing stock",
       linked: [ecrId],
     });
+    carryFields(s, r, changeById(s, id));
     // carry over affected items that can be revised now
     for (const a of r.affected) {
       handlers.addAffected(s, user, { changeId: id, itemId: a.itemId }, true);
     }
     r.status = "In Work";
+    // Starting the work is the decision to accept it, so the record always shows who made it.
+    if (!r.triage) {
+      r.triage = { decision: "Accepted", by: user.name, at: now() };
+      log(s, user, "Request triaged", r.id, "Accepted by creating " + id);
+    }
     return id;
   },
 
@@ -455,6 +503,8 @@ const handlers = {
     if (c.status !== "Draft") fail("Only a Draft can be submitted.");
     if (!user || user.role === "Viewer") fail("Viewers cannot submit.");
     if (!c.affected.length) fail("Add at least one affected item first.");
+    const unanswered = fieldProblems(s, c);
+    if (unanswered.length) fail(`Fix these before submitting: ${unanswered.join(" ")}`);
     const { rule, cost } = route(s, c);
     delete c.routing;
     if (rule) {
@@ -509,7 +559,7 @@ const handlers = {
   decide(
     s,
     user,
-    { changeId, role, decision, comment = "", reviewedImpact, checklist },
+    { changeId, role, decision, comment = "", reviewedImpact, checklist, override = "" },
   ) {
     const c = changeById(s, changeId) || fail("Change not found.");
     if (c.status !== "In Review")
@@ -524,6 +574,14 @@ const handlers = {
       fail(`${role} already ${step.decision.toLowerCase()} this change.`);
     if (!eligible(c, step, user, true))
       fail("Only the assigned approver may sign the current step.");
+    const conflict = decision === "Approved" ? dutyConflict(c, user, role) : "";
+    if (conflict) {
+      if (user.role !== "Admin") fail(conflict);
+      if (String(override).trim().length < MIN_REASON)
+        fail(conflict + " In an emergency an Admin can continue by giving a reason of at least 10 characters.");
+      step.override = { reason: String(override).trim(), conflict };
+      log(s, user, "Emergency override", c.id, role + ": " + step.override.reason);
+    }
     if (decision === "Rejected" && !comment.trim())
       fail("Say why you are rejecting, so the author knows what to fix.");
     if (reviewedImpact !== undefined) {
@@ -612,13 +670,15 @@ const handlers = {
         old.costSnapshot = { ...before, at, basis: "Before replacement" };
       next.costSnapshot = { ...after, at, basis: "Release" };
     }
-    // all revisions move together
+    // All revisions move together. "Superseded" here means a newer release exists; until the
+    // effective date the older revision is still the one in use (see effectiveRev in rules.js).
     for (const a of c.affected) {
       const pend = s.revisions.find(
         (x) =>
           x.itemId === a.itemId && x.ecoId === c.id && x.status === "Pending",
       );
       const old = releasedRev(s, a.itemId);
+      if (a.fromRev === null && old) fail(a.itemId + " was released elsewhere. Reload and check this ECO.");
       if (old && !old.sources)
         old.sources = amlOf(s, a.itemId).map((x) => ({
           ...x,
@@ -630,6 +690,7 @@ const handlers = {
       )
         fail("Date must follow the previous release.");
       pend.effective = c.effectiveDate;
+      applySourceEdits(s, user, c, a.itemId, fail, log);
       pend.sources = amlOf(s, a.itemId).map((x) => ({
         ...x,
         vendors: avlOf(s, x.part.id),
@@ -790,26 +851,30 @@ const handlers = {
   ) {
     needEdit(user);
     if (!mpn?.trim()) fail("Manufacturer part number is required.");
-    s.seq.misc += 1;
-    const mp = {
-      id: `mp${s.seq.misc}`,
-      mfrId,
-      mpn: mpn.trim(),
-      lifecycle,
-      rohs,
-      reach: "Unknown",
-    };
-    s.mfrParts.push(mp);
-    s.aml.push({ id: `a${s.seq.misc}`, itemId, mfrPartId: mp.id, preference });
+    const source = { itemId, mfrId, mpn: mpn.trim(), lifecycle, preference, rohs };
+    const eco = sourceGate(s, itemId, fail);
+    if (eco) return stageSource(s, user, eco, { op: "add", ...source }, fail, log);
+    linkSource(s, source, fail);
     log(s, user, "AML entry added", itemId, mpn);
   },
 
   removeAml(s, user, { amlId }) {
     needEdit(user);
     const a = s.aml.find((x) => x.id === amlId) || fail("Not found.");
-    s.aml = s.aml.filter((x) => x.id !== amlId);
-    s.avl = s.avl.filter((v) => v.mfrPartId !== a.mfrPartId);
+    const eco = sourceGate(s, a.itemId, fail);
+    if (eco) return stageSource(s, user, eco, { op: "remove", itemId: a.itemId, amlId }, fail, log);
+    unlinkSource(s, a);
     log(s, user, "AML entry removed", a.itemId);
+  },
+
+  /** Take back a source change that is waiting on a draft ECO. */
+  dropSourceEdit(s, user, { changeId, editId }) {
+    needEdit(user);
+    const c = changeById(s, changeId) || fail("Change not found.");
+    if (c.status !== "Draft") fail("Recall the ECO before editing its source changes.");
+    const e = (c.sourceEdits || []).find((x) => x.id === editId) || fail("Not found.");
+    c.sourceEdits = c.sourceEdits.filter((x) => x.id !== editId);
+    log(s, user, "Source change withdrawn", c.id, e.itemId + " " + e.mpn);
   },
 
   setMfrPartLifecycle(s, user, { mfrPartId, lifecycle }) {
@@ -850,7 +915,7 @@ const handlers = {
       fail("Viewers cannot change stock figures.");
     const cur = s.stock[itemId] || { onHand: 0, onOrder: 0 };
     const next = { ...cur };
-    for (const k of ["onHand", "onOrder"])
+    for (const k of ["onHand", "onOrder", "safety", "service"])
       if (k in patch) {
         const n = Number(patch[k]);
         if (!Number.isFinite(n) || n < 0)
@@ -858,6 +923,7 @@ const handlers = {
         next[k] = Math.round(n);
       }
     s.stock[itemId] = next;
+    if ("onOrder" in patch) settleOrders(s, itemId, confirmPlaced(s, itemId));
     log(
       s,
       user,
@@ -953,6 +1019,7 @@ export function apply(state, name, payload = {}) {
           c?.affected,
           c?.effectiveDate,
           c?.disposition,
+          c?.custom,
           revisions,
           data.bomLines.filter((l) => ids.has(l.parentRevId)),
           data.files
@@ -1021,12 +1088,20 @@ export function apply(state, name, payload = {}) {
         "access",
         "users",
         "requisitions",
+        "fieldDefs",
+        "workflows",
+        "departments",
+        "plants",
+        "plantStock",
+        "receiptPlants",
+        "mboms",
+        "deviations",
       ]) {
         const rows = (d) =>
           new Map(
             (Array.isArray(d[k])
               ? d[k]
-              : Object.entries(d[k] || {}).map(([id, v]) => ({ id, ...v }))
+              : Object.entries(d[k] || {}).map(([id, v]) => (v && typeof v === "object" ? { id, ...v } : { id, value: v }))
             ).map((x) => [x.id || x.itemId, x]),
           );
         const a = rows(state),

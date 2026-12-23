@@ -153,21 +153,17 @@ export function stress(rows, delay, growth) {
         date: x.date,
         need: Math.ceil((x.need * (100 + growth)) / 100),
       }));
-    const deliveries = row.timeline
-      .filter((d) => d.received > 0)
-      .map((d) => ({
-        date: d.date
-          ? new Date(Date.parse(d.date) + delay * 86400000)
-              .toISOString()
-              .slice(0, 10)
-          : "",
-        qty: d.received,
-        line: "scenario",
-      }));
+    if (row.scrapped) demands.push({ date: row.scrapDate, need: row.scrapped });
+    const deliveries = row.confirmed.map((d) => ({
+      date: new Date(Date.parse(d.date) + delay * 86400000).toISOString().slice(0, 10),
+      qty: d.qty,
+      line: "scenario",
+    }));
     const project = schedule(
-      { onHand: row.onHand, safety: row.safety || 0, deliveries },
+      { onHand: row.onHand, safety: row.safety || 0, service: row.service || 0, deliveries },
       demands,
       row.lead,
+      "", // the baseline already left out overdue receipts
     );
     if (project.net > row.net)
       result.push({

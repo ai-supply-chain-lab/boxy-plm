@@ -1,8 +1,11 @@
+import { compareExtras, isReference } from "./erpPacket.js";
 export const headers = {
   stock: "part,on_hand,safety_stock",
   deliveries: "part,po_line,quantity,arrival",
   market: "part,mpn,source,available,unit_price,lead_weeks,lifecycle,as_of",
 };
+/** The stock file may carry a fourth column. Files with three columns still import. */
+export const STOCK_SERVICE_HEADER = headers.stock + ",service_reserve";
 export function validDate(x) {
   return (
     /^\d{4}-\d\d-\d\d$/.test(x) &&
@@ -29,6 +32,9 @@ export function columns(row, separator = ",") {
   if (quote) throw Error("Unclosed quote");
   return [...out, field.trim()];
 }
+// Assemblies are stocked too, so their counts and open work orders can be loaded.
+const stocked = (s, id) =>
+  /assembly$/i.test(s.items.find((x) => x.id === id)?.category || "");
 export function validateFeed(s, type, text) {
   const errors = [],
     rows = [],
@@ -42,7 +48,8 @@ export function validateFeed(s, type, text) {
   const lines = text.trim().split(/\r?\n/);
   const header = lines.shift()?.trim().toLowerCase();
   const byMpn = type === "market" && header === headers.market.slice(5);
-  if (!byMpn && header !== headers[type])
+  const withService = type === "stock" && header === STOCK_SERVICE_HEADER;
+  if (!byMpn && !withService && header !== headers[type])
     return { errors: ["Expected header " + headers[type]], rows };
   if (lines.length > 3000)
     return { errors: ["Import up to 3,000 rows at a time."], rows };
@@ -79,18 +86,18 @@ export function validateFeed(s, type, text) {
         return +x;
       };
       if (
-        v.length !== headers[type].split(",").length ||
+        v.length !== (withService ? header : headers[type]).split(",").length ||
         v.some((x) => !x || x.length > 180)
       )
         throw Error("Check column count and blank fields");
       if (
         !parts.has(id) ||
-        (!s.stock[id] && !s.aml.some((t) => t.itemId === id))
+        (!s.stock[id] && !s.aml.some((t) => t.itemId === id) && !stocked(s, id))
       )
-        throw Error("Unknown purchased part " + id);
+        throw Error("Unknown stocked part " + id);
       let key = id,
         row;
-      if (type === "stock") row = { id, onHand: number(a), safety: number(b) };
+      if (type === "stock") row = { id, onHand: number(a), safety: number(b), ...(withService && { service: number(c) }) };
       if (type === "deliveries") {
         if (!validDate(c)) throw Error("Use YYYY-MM-DD for arrival");
         key = a.toUpperCase();
@@ -185,6 +192,12 @@ export function validateFeed(s, type, text) {
   }
   return { rows, errors };
 }
+/** An on-order update from the ERP or a planner replaces the orders Boxy was holding in its place. */
+export function confirmPlaced(s, itemId) {
+  const placed = (s.requisitions || []).filter((r) => r.item === itemId && r.status === "Ordered" && r.arrival && !r.confirmedAt);
+  for (const r of placed) r.confirmedAt = new Date().toISOString();
+  return placed;
+}
 export function importFeed(s, u, f, fail, log) {
   if (u.role !== "Admin" && u.approvalRole !== "Supply Chain")
     fail("Supply Chain or Admin required.");
@@ -242,6 +255,8 @@ export function importFeed(s, u, f, fail, log) {
         const r = rows.find((x) => x.id === id);
         st.onHand = r.onHand;
         st.safety = r.safety;
+        // a file without the service column leaves the service reserve alone
+        if (r.service !== undefined) st.service = r.service;
       } else {
         st.deliveries = rows
           .filter((x) => x.id === id && x.qty > 0)
@@ -249,6 +264,7 @@ export function importFeed(s, u, f, fail, log) {
         st.onOrder = st.deliveries.reduce((t, x) => t + x.qty, 0);
         st.eta = "";
       }
+      if (f.type === "deliveries") confirmPlaced(s, id);
     }
   }
   const info = {
@@ -260,13 +276,37 @@ export function importFeed(s, u, f, fail, log) {
   (s.imports ??= []).unshift(info);
   log(s, u, "Imported " + f.type, f.type, rows.length + " validated rows");
 }
-export function schedule(stock, demands, lead) {
-  const receipts =
-    stock.deliveries ??
-    (stock.onOrder
-      ? [{ date: stock.eta || "", qty: stock.onOrder, line: "Open order" }]
-      : []);
-  const reserve = stock.safety || 0;
+/** Every open receipt on a stock record, whether it came as PO lines or as one on-order figure. */
+export const openReceipts = (stock) =>
+  stock?.deliveries ??
+  (stock?.onOrder
+    ? [{ date: stock.eta || "", qty: stock.onOrder, line: "Open order" }]
+    : []);
+const localToday = () => new Date().toLocaleDateString("sv-SE");
+/**
+ * Split open receipts into the ones a plan can rely on and the ones it cannot. An order with no
+ * date, or a date already past, has no arrival anyone has promised.
+ */
+export function splitReceipts(stock, day = localToday()) {
+  const confirmed = [],
+    unconfirmed = [];
+  for (const r of openReceipts(stock)) {
+    if (!(r.qty > 0)) continue;
+    const why = !validDate(r.date || "") ? "No arrival date" : r.date < day ? "Overdue" : "";
+    if (why) unconfirmed.push({ ...r, why });
+    else confirmed.push(r);
+  }
+  return { confirmed, unconfirmed };
+}
+/** Units a plan must never spend: safety stock, plus spares set aside for service. */
+export function reserveOf(stock) {
+  const safety = stock?.safety || 0,
+    service = stock?.service || 0;
+  return { safety, service, reserve: safety + service };
+}
+export function schedule(stock, demands, lead, day = localToday()) {
+  const { confirmed: receipts, unconfirmed } = splitReceipts(stock, day);
+  const { safety, service, reserve } = reserveOf(stock);
   const daily = new Map();
   function entry(date) {
     if (!daily.has(date))
@@ -310,8 +350,14 @@ export function schedule(stock, demands, lead) {
     firstGap,
     firstShort,
     coverGap,
+    safety,
+    service,
     reserve,
-    onOrder: receipts.reduce((a, b) => a + b.qty, 0),
+    onOrder: [...receipts, ...unconfirmed].reduce((a, b) => a + b.qty, 0),
+    // open orders left out of the balance until someone confirms when they arrive
+    unconfirmed: unconfirmed.reduce((a, b) => a + b.qty, 0),
+    chase: unconfirmed,
+    confirmed: receipts,
     balance,
   };
 }
@@ -371,11 +417,14 @@ export function comparePacket(expected, actual) {
     const lines = index(r.lines, "part", item.id);
     for (const line of item.lines) {
       const y = lines.get(line.part);
+      // an ERP that says so may skip quantity 0 reference lines and designators
+      if (!y && r.referencesNotStored && isReference(line)) continue;
       if (!y) errors.push(item.id + " missing " + line.part);
-      else compare(line, y, ["qty", "ref"], item.id + " / " + line.part);
+      else compare(line, y, r.refsNotStored ? ["qty"] : ["qty", "ref"], item.id + " / " + line.part);
       lines.delete(line.part);
     }
     for (const k of lines.keys()) errors.push(item.id + " unexpected " + k);
+    errors.push(...compareExtras(item, r));
   }
   for (const k of items.keys()) errors.push("Unexpected " + k);
   return errors;

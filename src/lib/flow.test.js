@@ -146,7 +146,7 @@ it("validates exact provider matches, retains missing price and raises lifecycle
         : {
             Products: [
               {
-                ManufacturerProductNumber: "IVE-TWR-BH-KIT",
+                ManufacturerProductNumber: "IVE-TWR-HC-KIT",
                 QuantityAvailable: 0,
                 EndOfLife: true,
               },

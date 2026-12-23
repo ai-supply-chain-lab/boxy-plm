@@ -149,7 +149,7 @@ export default function Home() {
                 className={st.done ? "done" : i === nextIdx ? "next" : ""}
               >
                 <span className="dot" aria-hidden="true">
-                  {st.done ? <Icon name="check" size={14} /> : i + 1}
+                  {st.done ? <Icon name="check" size={16} /> : i + 1}
                 </span>
                 <div>
                   {st.prompt}
@@ -196,7 +196,7 @@ export default function Home() {
                   className={`mini-dot ${stats.per[i].done === stats.per[i].total ? "ok" : ""}`}
                 >
                   {stats.per[i].done === stats.per[i].total ? (
-                    <Icon name="check" size={12} />
+                    <Icon name="check" size={16} />
                   ) : (
                     i + 1
                   )}
@@ -224,7 +224,7 @@ export default function Home() {
               ))}
             </ul>
           ) : (
-            <Empty>
+            <Empty action={{ label: "Open all changes", to: "changes" }}>
               Nothing needs {user.name.split(" ")[0]}'s approval right now.
             </Empty>
           )}
@@ -238,7 +238,9 @@ export default function Home() {
               ))}
             </ul>
           ) : (
-            <Empty>None.</Empty>
+            <Empty action={{ label: "Start a change", to: "new-eco" }}>
+              No drafts. Changes you start appear here until they are submitted.
+            </Empty>
           )}
         </section>
 
@@ -275,8 +277,8 @@ export default function Home() {
               ))}
             </ul>
           ) : (
-            <Empty>
-              None. No Production product depends on an end-of-life part.
+            <Empty action={{ label: "Open the supply plan", to: "supply" }}>
+              No Production product depends on an end-of-life part.
             </Empty>
           )}
           <p className="muted">

@@ -1,16 +1,22 @@
+import { ItemCustomFields } from "../components/CustomFields.jsx";
+import { itemFields } from "../lib/fields.js";
 import { Input } from "../components/kit/input";
+import { PartFacts } from "./PartsData.jsx";
 import { entryWarnings } from "../lib/review.js";
 import { Button } from "../components/kit/button";
 import { Compare } from "./Flow.jsx";
 import { upload, ReplaceFile, VersionHistory, FileLink } from "./Workspace.jsx";
 import { useState } from "react";
+import { TitleBlock, RevBubble, Unbroken } from "../components/TitleBlock.jsx";
 import { DataTable } from "../components/DataTable.jsx";
+import { multiPlant, plantName } from "../lib/plants.js";
 import { useStore } from "../lib/store.jsx";
 import {
   ItemLink,
   ChangeLink,
   Lifecycle,
   Status,
+  RevStatus,
   Flags,
   Tabs,
   EditText,
@@ -44,6 +50,7 @@ import {
   isPurchased,
   sourcingFlags,
   changesForItem,
+  changeById,
   diffBom,
   diffAttrs,
   lineWarning,
@@ -52,14 +59,50 @@ import {
   shortDate,
   fileSize,
   parseBomCsv,
+  nextRev,
+  releasedRev,
+  effectiveRev,
+  scheduledRev,
+  revStatus,
+  plannedBuilds,
 } from "../lib/rules.js";
+import { SourceEdits } from "../components/SourceEdits.jsx";
 
+const dayText = (iso) => (iso ? shortDate(iso + "T12:00:00") : "Not dated");
 const needColumns = [
-  { id: "p", header: "Product", size: 120, accessorFn: (r) => r.item.number, cell: ({ row }) => <ItemLink id={row.original.item.id} /> },
+  { id: "p", header: "Product", size: 120, accessorFn: (r) => r.item?.number, cell: ({ row }) => <ItemLink id={row.original.item.id} /> },
   { id: "d", header: "Description", size: 260, accessorFn: (r) => r.rev?.description },
+  { id: "bd", header: "Build date", size: 110, accessorFn: (r) => r.buildDate, cell: ({ getValue }) => dayText(getValue()) },
+  { id: "nd", header: "Needed by", size: 110, accessorFn: (r) => r.date, cell: ({ getValue }) => dayText(getValue()) },
   { id: "b", header: "Still to build", size: 120, meta: { num: true }, accessorFn: (r) => r.builds, cell: ({ getValue }) => getValue().toLocaleString() },
   { id: "q", header: "Qty per product", size: 130, meta: { num: true }, accessorFn: (r) => r.per, cell: ({ getValue }) => getValue().toLocaleString() },
+  { id: "c", header: "From assembly stock", size: 150, meta: { num: true }, accessorFn: (r) => r.covered, cell: ({ getValue }) => getValue() ? getValue().toLocaleString() : "" },
   { id: "n", header: "Need", size: 100, meta: { num: true }, accessorFn: (r) => r.need, cell: ({ getValue }) => getValue().toLocaleString() },
+];
+const madeColumns = [
+  { id: "p", header: "Product", size: 120, accessorFn: (r) => r.product, cell: ({ getValue }) => <ItemLink id={getValue()} /> },
+  { id: "bd", header: "Product build date", size: 150, accessorFn: (r) => r.buildDate, cell: ({ getValue }) => dayText(getValue()) },
+  { id: "n", header: "Need", size: 90, meta: { num: true }, accessorFn: (r) => r.need, cell: ({ getValue }) => getValue().toLocaleString() },
+  { id: "f", header: "From stock", size: 100, meta: { num: true }, accessorFn: (r) => r.fromStock, cell: ({ getValue }) => getValue().toLocaleString() },
+  { id: "q", header: "To build", size: 90, meta: { num: true }, accessorFn: (r) => r.qty, cell: ({ getValue }) => <b>{getValue().toLocaleString()}</b> },
+  { id: "s", header: "Start by", size: 110, accessorFn: (r) => r.start, cell: ({ getValue }) => dayText(getValue()) },
+  { id: "d", header: "Ready by", size: 110, accessorFn: (r) => r.due, cell: ({ getValue }) => dayText(getValue()) },
+];
+/** Adds the plant in front of a table of demand or builds, when there is more than one. */
+const withPlant = (s, columns) =>
+  multiPlant(s)
+    ? [{ id: "pl", header: "Plant", size: 120, accessorFn: (r) => plantName(s, r.plant) }, ...columns]
+    : columns;
+const count = (id, header, get, size = 105) => ({
+  id, header, size, meta: { num: true }, accessorFn: get, cell: ({ getValue }) => getValue().toLocaleString(),
+});
+const siteColumns = [
+  count("g", "Needed", (r) => r.gross),
+  count("h", "On hand", (r) => r.onHand),
+  count("o", "On order", (r) => r.onOrder),
+  count("r", "Reserve", (r) => r.reserve),
+  { id: "n", header: "Short", size: 105, meta: { num: true }, accessorFn: (r) => r.net, cell: ({ getValue }) => getValue() ? <b className="short">{getValue().toLocaleString()}</b> : <span className="muted">covered</span> },
+  { id: "b", header: "Order by", size: 120, accessorFn: (r) => (r.net ? r.orderBy : ""), cell: ({ getValue }) => dayText(getValue()) },
 ];
 const usedColumns = [
   { id: "lv", header: "Level", size: 80, accessorFn: (n) => n.depth, cell: ({ row }) => <span className="lvl" style={{ paddingLeft: row.original.depth * 16 }}>{row.original.depth + 1}</span> },
@@ -137,7 +180,7 @@ export default function ItemDetail({ id }) {
       label: "Sourcing (AML/AVL)",
       count: amlOf(s, id).length,
     },
-    ...(isPurchased(s, id) ? [{ key: "supply", label: "Supply plan" }] : []),
+    { key: "supply", label: isPurchased(s, id) ? "Supply plan" : "Stock and builds" },
     { key: "files", label: "Files", count: files.length },
     { key: "changes", label: "Changes", count: changes.length },
     { key: "history", label: "History", count: allRevs.length },
@@ -145,51 +188,81 @@ export default function ItemDetail({ id }) {
 
   return (
     <>
-      <div className="page-head item-head">
-        <div>
-          <p className="crumb">
-            <Link to="items">Items</Link> / {item.category}
-          </p>
-          <h1>
-            <span className="pn-big">{item.number}</span> {rev.description}
-          </h1>
-          <div className="meta">
-            <label className="revpick">
-              Viewing revision
-              <select
-                value={rev.id}
-                onChange={(e) => setViewRevId(e.target.value)}
-                aria-label="Revision"
-              >
-                {allRevs.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.rev} · {r.status}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <Status value={rev.status} />
-            <Lifecycle value={rev.lifecycle} />
-            <span className="muted">Owner {item.owner}</span>
-            <Flags flags={flags} />
-          </div>
-        </div>
-        <div className="actions">
-          <Link to={`bom-${id}`} className="ghost btnlike">
-            BOM explorer
-          </Link>
-          {user.role !== "Viewer" && (
-            <Button
-              onClick={() => {
-                sessionStorage.setItem("plm-new-affected", id);
-                go("new-ecr");
-              }}
-            >
-              Raise ECR
-            </Button>
-          )}
-        </div>
-      </div>
+      <p className="crumb tb-crumb">
+        <Link to="items">Items</Link> / {item.category}
+      </p>
+      <TitleBlock
+        label="Part title block"
+        revLabel={<Term k="Rev">Rev</Term>}
+        rev={<RevBubble letter={rev.rev} pending={isUnreleased(rev)} />}
+        cells={[
+          {
+            key: "d",
+            label: "Description",
+            kind: "big",
+            children: <h1><Unbroken text={rev.description} /></h1>,
+          },
+          {
+            key: "pn",
+            label: "Part number",
+            kind: "code",
+            children: <span className="pn-big">{item.number}</span>,
+          },
+          {
+            key: "lc",
+            label: <Term k="Lifecycle">Lifecycle</Term>,
+            children: (
+              <span className="tb-chips">
+                <Lifecycle value={rev.lifecycle} />
+                <Flags flags={flags} />
+              </span>
+            ),
+          },
+          { key: "cat", label: "Category", children: item.category },
+          { key: "own", label: "Owner", children: item.owner },
+        ]}
+        bar={
+          <>
+            <div className="tb-bar-left">
+              <label className="revpick">
+                Viewing revision
+                <select
+                  value={rev.id}
+                  onChange={(e) => setViewRevId(e.target.value)}
+                  aria-label="Revision"
+                >
+                  {allRevs.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.rev} · {revStatus(s, r).text}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <RevStatus rev={rev} />
+            </div>
+            <div className="tb-bar-actions">
+              <Link to={`bom-${id}`} className="tb-quiet">
+                BOM explorer
+              </Link>
+              {user.role !== "Viewer" && (
+                <Button
+                  variant="outline"
+                  className={bannerHasPrimary(rev, pend, user) ? "tb-quiet" : "tb-primary"}
+                  onClick={() => {
+                    sessionStorage.setItem("plm-new-affected", id);
+                    go("new-ecr");
+                  }}
+                >
+                  Raise ECR
+                </Button>
+              )}
+            </div>
+          </>
+        }
+      >
+        <RevBanner rev={rev} pend={pend} itemId={id} onView={setViewRevId} />
+      </TitleBlock>
+      <RevisionPrint revs={allRevs} />
 
       <PageIntro
         id="item"
@@ -207,8 +280,6 @@ export default function ItemDetail({ id }) {
         ]}
       />
 
-      <RevBanner rev={rev} pend={pend} itemId={id} onView={setViewRevId} />
-
       <PlanningStrip
         item={item}
         rev={cur}
@@ -221,7 +292,11 @@ export default function ItemDetail({ id }) {
       />
 
       <Tabs tabs={tabs} active={tab} onChange={setTab}>
-        <p className="tabhelp">{TAB_HELP[tab]}</p>
+        <p className="tabhelp">
+          {tab === "supply" && !isPurchased(s, id)
+            ? "Units in stock, and what the build plan still has to build after using them."
+            : TAB_HELP[tab]}
+        </p>
         <div className="card">
           {tab === "specs" && (
             <Specs item={item} rev={rev} editable={editable} />
@@ -229,7 +304,8 @@ export default function ItemDetail({ id }) {
           {tab === "bom" && <Bom rev={rev} lines={lines} editable={editable} />}
           {tab === "where" && <WhereUsed nodes={wu} />}
           {tab === "sourcing" && <Sourcing item={item} />}
-          {tab === "supply" && <SupplyTab item={item} />}
+          {tab === "supply" &&
+            (isPurchased(s, id) ? <SupplyTab item={item} /> : <MadeTab item={item} />)}
           {tab === "files" && (
             <Files rev={rev} files={files} editable={editable} />
           )}
@@ -345,6 +421,60 @@ function PlanningStrip({ item, rev, flags, usedIn, openChanges, onTab }) {
   );
 }
 
+/** Stock of something we build ourselves, and the builds the plan still needs after using it. */
+function MadeTab({ item }) {
+  const { s, user, run } = useStore();
+  const st = s.stock[item.id] || { onHand: 0, onOrder: 0 };
+  const builds = plannedBuilds(s, item.id);
+  const canPlan = user.role === "Admin" || user.approvalRole === "Supply Chain";
+  const save = (patch) =>
+    run("setStock", { itemId: item.id, patch }, "Stock updated. Part shortages recalculated.");
+  return (
+    <>
+      <h3>1. What we have</h3>
+      <p className="muted">
+        Units already built and on the shelf are used before the plan builds more, so they also lower
+        the need for every part inside. Finished products on the build plan are not reduced: the build
+        plan already says how many are still to build.
+      </p>
+      <div className="calc">
+        {[
+          ["onHand", "On hand"],
+          ["safety", "Safety stock"],
+          ["service", "Service reserve"],
+        ].map(([k, label]) => (
+          <div key={k}>
+            <span>{label}</span>
+            <EditText
+              type="number"
+              value={st[k] || 0}
+              disabled={!canPlan}
+              onSave={(v) => save({ [k]: v })}
+              ariaLabel={label}
+            />
+          </div>
+        ))}
+      </div>
+      <h3>2. What the plan still builds</h3>
+      {builds.length ? (
+        <DataTable
+          inline
+          label="Planned builds"
+          data={builds}
+          getRowId={(r, i) => String(i)}
+          columns={withPlant(s, madeColumns)}
+        />
+      ) : (
+        <Empty>No product on the build plan uses this item. Nothing needs to be built.</Empty>
+      )}
+      <p className="muted small">
+        Start by is the ready date less the build time on the Specs tab. Parts have to be on hand by
+        then.
+      </p>
+    </>
+  );
+}
+
 function SupplyTab({ item }) {
   const { s, user, run } = useStore();
   const p = supplyPosition(s, item.id);
@@ -356,7 +486,7 @@ function SupplyTab({ item }) {
     <>
       {ltb && !ltb.passed && (
         <div className="banner edit">
-          <Icon name="clock" size={18} />
+          <Icon name="clock" size={20} />
           <div>
             <b>
               Last-time buy closes {shortDate(ltb.date + "T12:00:00")}, in{" "}
@@ -373,7 +503,7 @@ function SupplyTab({ item }) {
       )}
       {ltb?.passed && (
         <div className="banner quiet">
-          <Icon name="clock" size={18} />
+          <Icon name="clock" size={20} />
           <div>
             <b>
               The last-time buy closed on {shortDate(ltb.date + "T12:00:00")}.
@@ -390,11 +520,11 @@ function SupplyTab({ item }) {
           inline
           label="What the build plan needs"
           data={p.byProduct}
-          getRowId={(r) => r.item.id}
-          columns={needColumns}
+          getRowId={(r, i) => (r.item?.id || "") + i}
+          columns={withPlant(s, needColumns)}
           footer={
             <tr>
-              <td colSpan={4}>
+              <td colSpan={multiPlant(s) ? 8 : 7}>
                 <Term k="Gross requirement">Gross requirement</Term>
               </td>
               <td className="num">{p.gross.toLocaleString()}</td>
@@ -409,7 +539,8 @@ function SupplyTab({ item }) {
       )}
       <p className="muted small">
         Build quantities come from the <Link to="supply">Supply plan</Link>{" "}
-        page. Quantities per product come from the released BOMs.
+        page. Quantities per product come from the released BOMs. Needed by is earlier than the build
+        date, because the assemblies in between have to be built first.
       </p>
 
       <h3>2. What we have, and what to buy</h3>
@@ -418,7 +549,7 @@ function SupplyTab({ item }) {
         · Receipt{" "}
         {s.stock[item.id]?.deliveries
           ? "See receipt schedule"
-          : s.stock[item.id]?.eta || "assumed available"}{" "}
+          : s.stock[item.id]?.eta || "no date"}{" "}
         · <a href={"#scenario/" + item.id}>Compare options</a>
       </p>
       <div className="calc">
@@ -443,6 +574,7 @@ function SupplyTab({ item }) {
         <div>
           <span>
             less <Term k="On order">on order</Term>
+            {p.unconfirmed > 0 && `, ${(p.onOrder - p.unconfirmed).toLocaleString()} of it counted`}
           </span>
           <EditText
             type="number"
@@ -467,8 +599,49 @@ function SupplyTab({ item }) {
           <b>{p.buy ? p.buy.toLocaleString() : 0}</b>
         </div>
       </div>
-      <p className={`verdict ${p.buy ? "do" : ""}`}>
-        {p.buy ? (
+      {p.plants?.length > 1 && (
+        <>
+          <p className="muted">
+            The shortage is worked out at each plant and then added up, because stock at one plant does not cover another.
+          </p>
+          <DataTable
+            inline
+            label="Position by plant"
+            data={p.plants.filter((x) => x.gross || x.onHand || x.onOrder)}
+            getRowId={(r) => r.plant}
+            columns={withPlant(s, siteColumns)}
+          />
+        </>
+      )}
+      {p.unconfirmed > 0 && (
+        <div className="banner edit">
+          <Icon name="clock" size={20} />
+          <div>
+            <b>{p.unconfirmed.toLocaleString()} units on order are not counted.</b>{" "}
+            {p.chase
+              .map((r) => `${r.line || "Open order"}: ${r.qty.toLocaleString()}, ${r.why === "Overdue" ? "overdue since " + dayText(r.date) : "no arrival date"}`)
+              .join(". ")}
+            . Confirm the arrival with the supplier, then load the date on{" "}
+            <Link to="exchange">Import supply data</Link>.
+          </div>
+        </div>
+      )}
+      {p.onTheWay > 0 && (
+        <p className="muted">
+          {p.onTheWay.toLocaleString()} units you already ordered arrive after the first gap on{" "}
+          {dayText(p.firstGap)}. The buy below leaves them out, so ask the supplier to expedite.
+        </p>
+      )}
+      <p className={`verdict ${p.buy || p.blocked ? "do" : ""}`}>
+        {p.blocked ? (
+          <>
+            <Icon name="alert" />{" "}
+            <span>
+              <b>{p.uncovered.toLocaleString()} units have no approved source.</b> {p.blocked}. Approve
+              an alternate or redesign before the plan needs them.
+            </span>
+          </>
+        ) : p.buy ? (
           <>
             <Icon name="arrow" />{" "}
             <span>
@@ -477,6 +650,14 @@ function SupplyTab({ item }) {
                 ? `That is ${(p.buy - p.net).toLocaleString()} more than the shortage, because the supplier sells in lots of ${p.pack.toLocaleString()}.`
                 : "That matches the shortage exactly."}
               {p.lead ? ` Selected supplier lead time: ${p.lead} weeks.` : ""}
+            </span>
+          </>
+        ) : p.net ? (
+          <>
+            <Icon name="clock" />{" "}
+            <span>
+              <b>Nothing more to buy, but {p.net.toLocaleString()} arrive too late.</b> Expedite the
+              open order.
             </span>
           </>
         ) : (
@@ -495,22 +676,59 @@ function SupplyTab({ item }) {
   );
 }
 
+/** Not released yet: pending in an ECO, or a working draft. Drawn with a dashed circle. */
+const isUnreleased = (r) => r.status === "Pending" || r.status === "Working";
+
+/** True when the lock bar under the title block carries the page's amber action. */
+function bannerHasPrimary(rev, pend, user) {
+  if (rev.status === "Pending") return true;
+  if (rev.status === "Released" && !pend) return canEdit(user);
+  if (rev.status === "Working") return canEdit(user);
+  return false;
+}
+
 function RevBanner({ rev, pend, itemId, onView }) {
-  const { user } = useStore();
+  const { s, user } = useStore();
+  const next = scheduledRev(s, itemId),
+    inUse = effectiveRev(s, itemId);
   const startEco = () => {
     sessionStorage.setItem("plm-new-affected", itemId);
     go("new-eco");
   };
+  if (next && inUse && (rev.id === next.id || rev.id === inUse.id)) {
+    const other = rev.id === next.id ? inUse : next;
+    return (
+      <div className="banner info">
+        <Icon name="clock" size={20} />
+        <div>
+          <b>
+            Rev {inUse.rev} is in use until {dayText(next.effective)}. Rev {next.rev} takes over then.
+          </b>{" "}
+          Both are released and locked. Builds dated before the change use Rev {inUse.rev}. Later
+          builds, and the parts bought for them, use Rev {next.rev}.
+          {pend && (
+            <>
+              {" "}
+              A further Rev {pend.rev} is pending in <ChangeLink id={pend.ecoId} />.
+            </>
+          )}
+        </div>
+        <Button variant="outline" className="tb-quiet" onClick={() => onView(other.id)}>
+          View Rev {other.rev}
+        </Button>
+      </div>
+    );
+  }
   if (rev.status === "Released" && pend)
     return (
       <div className="banner info">
-        <Icon name="info" size={18} />
+        <Icon name="info" size={20} />
         <div>
           <b>A new revision is being prepared.</b> Rev {pend.rev} is pending in{" "}
           <ChangeLink id={pend.ecoId} />. Rev {rev.rev} stays in use until that
           change is released.
         </div>
-        <Button variant="outline" className="ghost" onClick={() => onView(pend.id)}>
+        <Button variant="outline" className="tb-quiet" onClick={() => onView(pend.id)}>
           View pending Rev {pend.rev}
         </Button>
       </div>
@@ -518,14 +736,14 @@ function RevBanner({ rev, pend, itemId, onView }) {
   if (rev.status === "Released")
     return (
       <div className="banner quiet">
-        <Icon name="lock" size={18} />
+        <Icon name="lock" size={20} />
         <div>
           <b>Rev {rev.rev} is in use and locked.</b> To change this part, start
           a change order (ECO). It makes a copy at Rev{" "}
-          {String.fromCharCode(rev.rev.charCodeAt(0) + 1)} for you to edit.
+          {nextRev(rev.rev, s.revisionScheme)} for you to edit.
         </div>
         {canEdit(user) && (
-          <Button variant="outline" className="ghost" onClick={startEco}>
+          <Button variant="outline" className="tb-primary" onClick={startEco}>
             Start an ECO for this part
           </Button>
         )}
@@ -534,14 +752,14 @@ function RevBanner({ rev, pend, itemId, onView }) {
   if (rev.status === "Pending")
     return (
       <div className="banner edit">
-        <Icon name="pencil" size={18} />
+        <Icon name="pencil" size={20} />
         <div>
           <b>Pending Rev {rev.rev}.</b> It belongs to{" "}
           <ChangeLink id={rev.ecoId} />. Edits here do not affect production
           until that ECO is released.
           {!canEdit(user) && " Switch to an Engineer to edit."}
         </div>
-        <Link to={`change-${rev.ecoId}`} className="btn">
+        <Link to={`change-${rev.ecoId}`} className="btn tb-primary">
           Back to {rev.ecoId}
         </Link>
       </div>
@@ -549,13 +767,13 @@ function RevBanner({ rev, pend, itemId, onView }) {
   if (rev.status === "Working")
     return (
       <div className="banner edit">
-        <Icon name="pencil" size={18} />
+        <Icon name="pencil" size={20} />
         <div>
           <b>New part, not yet released.</b> Rev {rev.rev} is a working draft:
           edit it freely. To make it official, add it to an ECO.
         </div>
         {canEdit(user) && (
-          <Button variant="outline" className="ghost" onClick={startEco}>
+          <Button variant="outline" className="tb-primary" onClick={startEco}>
             Release it through an ECO
           </Button>
         )}
@@ -563,7 +781,7 @@ function RevBanner({ rev, pend, itemId, onView }) {
     );
   return (
     <div className="banner quiet">
-      <Icon name="clock" size={18} />
+      <Icon name="clock" size={20} />
       <div>
         <b>Rev {rev.rev} is history.</b> A later revision replaced it.
         Read-only.
@@ -573,14 +791,14 @@ function RevBanner({ rev, pend, itemId, onView }) {
 }
 
 function Specs({ item, rev, editable }) {
-  const { run } = useStore();
+  const { s, run } = useStore();
   const save = (patch) => run("updateRev", { revId: rev.id, patch });
   const fields = [
     ...new Set([
       ...categoryOf(item.category).fields,
       ...Object.keys(rev.attrs || {}),
     ]),
-  ];
+  ].filter((k) => !itemFields(s, item.category).some((f) => f.name === k));
   const [newKey, setNewKey] = useState("");
   return (
     <>
@@ -645,6 +863,7 @@ function Specs({ item, rev, editable }) {
             />
           </Field>
         ))}
+        <ItemCustomFields category={item.category} attrs={rev.attrs} editable={editable} onChange={(attrs) => save({ attrs })} />
       </div>
       {editable && (
         <form
@@ -731,7 +950,7 @@ function Bom({ rev, lines, editable }) {
         <p className="muted">
           Single level. <Term k="Rolled-up cost">Rolled-up cost</Term> of Rev{" "}
           {rev.rev}: <b>{money(total)}</b>.{" "}
-          <Link to={`bom-${rev.itemId}`}>See all levels</Link>
+          <Link to={`bom-${rev.itemId}`}>See all levels</Link> · <Link to={`cad/${rev.itemId}`}>Import from CAD</Link>
         </p>
         {editable && (
           <Button variant="outline" className="ghost" onClick={() => setShowCsv(!showCsv)}>
@@ -1083,7 +1302,14 @@ function WhereUsed({ nodes }) {
 function Sourcing({ item }) {
   const { s, user, run } = useStore();
   const list = amlOf(s, item.id);
-  const edit = canEdit(user);
+  // Once an item is released its approved sources change only through a draft ECO.
+  const released = !!releasedRev(s, item.id),
+    pend = pendingRev(s, item.id),
+    eco = released && pend ? changeById(s, pend.ecoId) : null;
+  const edit = canEdit(user),
+    listEdit = edit && (!released || eco?.status === "Draft");
+  const added = eco ? `Added to ${eco.id}. It takes effect on release.` : "Added to AML.",
+    removed = eco ? `Removal added to ${eco.id}. It takes effect on release.` : "Removed from AML.";
   const [mfrId, setMfrId] = useState(s.manufacturers[0]?.id);
   const [mpn, setMpn] = useState("");
   const [pref, setPref] = useState("Alternate");
@@ -1101,6 +1327,22 @@ function Sourcing({ item }) {
         used for {item.number}. <b>AVL</b> (approved vendor list): who we may
         buy each one from.
       </p>
+      {released && edit && !listEdit && (
+        <div className="banner quiet">
+          <Icon name="lock" size={20} />
+          <div>
+            <b>The approved manufacturers are locked.</b>{" "}
+            {eco ? (
+              <>
+                <ChangeLink id={eco.id} /> is under review. Recall it to change them.
+              </>
+            ) : (
+              "This item is released, so adding or removing a manufacturer needs an ECO. Suppliers, prices and manufacturer status stay open."
+            )}
+          </div>
+        </div>
+      )}
+      <SourceEdits c={eco} itemId={item.id} />
       {list.map((a) => (
         <div key={a.id} className="aml">
           <div className="aml-head">
@@ -1138,11 +1380,11 @@ function Sourcing({ item }) {
                 </small>
               )}
               <span>RoHS {a.part.rohs}</span>
-              {edit && (
+              {listEdit && (
                 <Button variant="outline" size="sm"
                   className="ghost small"
                   onClick={() =>
-                    run("removeAml", { amlId: a.id }, "Removed from AML.")
+                    run("removeAml", { amlId: a.id }, removed)
                   }
                 >
                   Remove
@@ -1150,6 +1392,7 @@ function Sourcing({ item }) {
               )}
             </div>
           </div>
+          <PartFacts mfrPartId={a.part.id} />
           <Avl mfrPartId={a.part.id} edit={edit} />
         </div>
       ))}
@@ -1159,7 +1402,7 @@ function Sourcing({ item }) {
           one is added.
         </Empty>
       )}
-      {edit && (
+      {listEdit && (
         <form
           className="inline"
           onSubmit={(e) => {
@@ -1168,7 +1411,7 @@ function Sourcing({ item }) {
               run(
                 "addAml",
                 { itemId: item.id, mfrId, mpn, preference: pref },
-                "Added to AML.",
+                added,
               )
             )
               setMpn("");
@@ -1412,6 +1655,82 @@ function ChangesTab({ changes, itemId }) {
   );
 }
 
+function approvedBy(s, r) {
+  const c = changeById(s, r.ecoId);
+  const names = (c?.approvals || [])
+    .filter((a) => a.decision === "Approved" && a.by)
+    .map((a) => a.by);
+  if (names.length)
+    return [...new Set(names)].join(", ") + (isUnreleased(r) ? " (so far)" : "");
+  return r.releasedBy || (isUnreleased(r) ? "Not yet approved" : "");
+}
+
+function RevChange({ s, r, first }) {
+  const c = changeById(s, r.ecoId);
+  if (!r.ecoId)
+    return (
+      <span className="rb-what">
+        {r.status === "Working"
+          ? "New part, working draft"
+          : first
+            ? "First release"
+            : "No change order on record"}
+        <span className="muted">Lifecycle {r.lifecycle}</span>
+      </span>
+    );
+  return (
+    <span className="rb-what">
+      <span>
+        <ChangeLink id={r.ecoId} /> {c?.title}
+      </span>
+      <span className="muted">Lifecycle {r.lifecycle}</span>
+    </span>
+  );
+}
+
+function RevEffective({ s, r }) {
+  if (r.releasedAt) return shortDate(r.effective ? r.effective + "T12:00:00" : r.releasedAt);
+  const eff = changeById(s, r.ecoId)?.effectiveDate;
+  if (eff) return <span className="muted">Planned {shortDate(eff + "T12:00:00")}</span>;
+  return <span className="muted">Not released</span>;
+}
+
+/** Revision block for the printed drawing sheet only; on screen it lives in the History tab. */
+function RevisionPrint({ revs }) {
+  const { s } = useStore();
+  return (
+    <section className="print-only rb-print" hidden>
+      <h2>Revision block</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Rev</th>
+            <th>What changed</th>
+            <th>Effective</th>
+            <th>Approved by</th>
+          </tr>
+        </thead>
+        <tbody>
+          {revs.map((r, i) => (
+            <tr key={r.id} className={isUnreleased(r) ? "rb-pend" : ""}>
+              <td>
+                <RevBubble letter={r.rev} pending={isUnreleased(r)} size="sm" /> {revStatus(s, r).text}
+              </td>
+              <td>
+                <RevChange s={s} r={r} first={i === revs.length - 1} />
+              </td>
+              <td>
+                <RevEffective s={s} r={r} />
+              </td>
+              <td>{approvedBy(s, r)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  );
+}
+
 function History({ item, revs }) {
   const { s } = useStore();
   const [a, setA] = useState(revs[1]?.id || revs[0]?.id);
@@ -1430,16 +1749,46 @@ function History({ item, revs }) {
     <>
       <DataTable
         inline
+        toolbar={false}
         label="Revision history"
         data={revs}
         getRowId={(r) => r.id}
+        rowProps={(r) => (isUnreleased(r) ? { className: "rb-pend" } : {})}
         columns={[
-          { id: "rev", header: "Rev", size: 70, accessorFn: (r) => r.rev, cell: ({ getValue }) => <b>{getValue()}</b> },
-          { id: "st", header: "Status", size: 120, accessorFn: (r) => r.status, cell: ({ row }) => <Status value={row.original.status} /> },
-          { id: "lc", header: "Lifecycle", size: 130, accessorFn: (r) => r.lifecycle, cell: ({ row }) => <Lifecycle value={row.original.lifecycle} /> },
-          { id: "rel", header: "Released", size: 120, accessorFn: (r) => r.releasedAt || "", cell: ({ row }) => shortDate(row.original.releasedAt) },
-          { id: "by", header: "By", size: 140, accessorFn: (r) => r.releasedBy || "" },
-          { id: "eco", header: "Change", size: 110, accessorFn: (r) => r.ecoId || "", cell: ({ row }) => (row.original.ecoId ? <ChangeLink id={row.original.ecoId} /> : "") },
+          {
+            id: "rev",
+            header: "Rev",
+            size: 150,
+            accessorFn: (r) => r.rev,
+            cell: ({ row }) => (
+              <span className="rb-rev">
+                <RevBubble letter={row.original.rev} pending={isUnreleased(row.original)} size="sm" />
+                <RevStatus rev={row.original} />
+              </span>
+            ),
+          },
+          {
+            id: "what",
+            header: "What changed",
+            size: 340,
+            accessorFn: (r) => changeById(s, r.ecoId)?.title || "",
+            cell: ({ row }) => (
+              <RevChange s={s} r={row.original} first={row.original.id === revs[revs.length - 1]?.id} />
+            ),
+          },
+          {
+            id: "eff",
+            header: "Effective",
+            size: 130,
+            accessorFn: (r) => r.effective || r.releasedAt || changeById(s, r.ecoId)?.effectiveDate || "",
+            cell: ({ row }) => <RevEffective s={s} r={row.original} />,
+          },
+          {
+            id: "by",
+            header: "Approved by",
+            size: 200,
+            accessorFn: (r) => approvedBy(s, r),
+          },
         ]}
       />
       {revs.length > 1 && (
@@ -1496,83 +1845,95 @@ function History({ item, revs }) {
   );
 }
 
+const show = (v) => (v === undefined || v === null || v === "" ? "" : String(v));
+
+/** One value on the Was side: struck in late red when it changes, muted when it does not. */
+function WasVal({ v, changed }) {
+  if (!show(v)) return <span className="wi-none">None</span>;
+  return changed ? <del className="wi-was">{show(v)}</del> : <span className="wi-same">{show(v)}</span>;
+}
+/** One value on the Is side: teal when new, muted when unchanged. */
+function IsVal({ v, changed }) {
+  if (!show(v)) return <span className="wi-none">None</span>;
+  return changed ? <ins className="wi-is">{show(v)}</ins> : <span className="wi-same">{show(v)}</span>;
+}
+
+/** Quantity and reference designators of one BOM line on one side. */
+function BomSide({ d, side }) {
+  const Val = side === "was" ? WasVal : IsVal;
+  const gone = side === "was" ? d.type === "added" : d.type === "removed";
+  if (gone)
+    return <span className="wi-none">{side === "was" ? "Not in BOM" : "Removed from BOM"}</span>;
+  const qty = side === "was" ? d.fromQty : d.toQty;
+  const ref = side === "was" ? d.fromRef : d.toRef;
+  const whole = d.type !== "changed";
+  return (
+    <span className="wi-line">
+      <span className="wi-k">Qty</span>{" "}
+      <Val v={qty} changed={whole || d.fromQty !== d.toQty} />
+      {(show(d.fromRef) || show(d.toRef)) && (
+        <>
+          <span className="wi-k">Ref</span>{" "}
+          <Val v={ref} changed={whole || show(d.fromRef) !== show(d.toRef)} />
+        </>
+      )}
+    </span>
+  );
+}
+
+const KIND = { added: "Added", removed: "Removed", changed: "Changed" };
+
+/** Was / is redline of attribute and BOM changes, drawn like a drawing change notice. */
 export function Redlines({ attrs, bom }) {
   const { s } = useStore();
   if (!attrs.length && !bom.length) return <Empty>No differences.</Empty>;
   return (
-    <div className="redlines">
+    <div className="redlines wi">
       {attrs.length > 0 && (
-        <table className="stack">
+        <table className="wi-table wi-attrs">
+          <caption className="wi-cap">Attributes</caption>
           <thead>
             <tr>
-              <th>Field</th>
-              <th>Was</th>
-              <th>Becomes</th>
+              <th scope="col">Field</th>
+              <th scope="col" className="wi-h-was">Was</th>
+              <th scope="col" className="wi-h-is">Is</th>
             </tr>
           </thead>
           <tbody>
             {attrs.map((d) => (
               <tr key={d.field}>
-                <td>{d.field}</td>
-                <td className="del">{String(d.from ?? "")}</td>
-                <td className="add">{String(d.to ?? "")}</td>
+                <th scope="row" className="wi-field">{d.field}</th>
+                <td data-label="Was" className="wi-c-was"><WasVal v={d.from} changed /></td>
+                <td data-label="Is" className="wi-c-is"><IsVal v={d.to} changed /></td>
               </tr>
             ))}
           </tbody>
         </table>
       )}
       {bom.length > 0 && (
-        <table className="stack">
+        <table className="wi-table wi-bom">
+          <caption className="wi-cap">BOM lines</caption>
           <thead>
             <tr>
-              <th>BOM change</th>
-              <th>Part number</th>
-              <th>Description</th>
-              <th className="num">Qty</th>
-              <th>Ref des</th>
+              <th scope="col" className="num">Find</th>
+              <th scope="col">Part</th>
+              <th scope="col" className="wi-h-was">Was</th>
+              <th scope="col" className="wi-h-is">Is</th>
             </tr>
           </thead>
           <tbody>
             {bom.map((d) => (
-              <tr
-                key={d.childItemId}
-                className={
-                  d.type === "added"
-                    ? "row-add"
-                    : d.type === "removed"
-                      ? "row-del"
-                      : ""
-                }
-              >
-                <td>
-                  {d.type === "added"
-                    ? "Added"
-                    : d.type === "removed"
-                      ? "Removed"
-                      : "Changed"}
+              <tr key={d.childItemId} className={`wi-row wi-${d.type}`}>
+                <td data-label="Find" className="num wi-find">{d.find ?? ""}</td>
+                <td data-label="Part" className="wi-part">
+                  <span className="wi-pn">
+                    <ItemLink id={d.childItemId} />
+                    <span className={`wi-kind wi-kind-${d.type}`}>{KIND[d.type]}</span>
+                  </span>
+                  <span className="wi-desc">{currentRev(s, d.childItemId)?.description}</span>
                 </td>
-                <td>
-                  <ItemLink id={d.childItemId} />
-                </td>
-                <td>{currentRev(s, d.childItemId)?.description}</td>
-                <td className="num">
-                  {d.type === "changed" && d.fromQty !== d.toQty ? (
-                    <>
-                      <s>{d.fromQty}</s> {d.toQty}
-                    </>
-                  ) : (
-                    (d.toQty ?? d.fromQty)
-                  )}
-                </td>
-                <td>
-                  {d.type === "changed" && d.fromRef !== d.toRef ? (
-                    <>
-                      <s>{d.fromRef}</s> {d.toRef}
-                    </>
-                  ) : (
-                    (d.toRef ?? d.fromRef)
-                  )}
-                </td>
+                <td data-label="Was" className="wi-c-was"><BomSide d={d} side="was" /></td>
+                <td data-label="Is" className="wi-c-is"><BomSide d={d} side="is" /></td>
               </tr>
             ))}
           </tbody>

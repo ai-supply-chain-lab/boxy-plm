@@ -41,3 +41,4 @@ Set ERP_FIELD_MAP on the server to a JSON object mapping Boxy keys to unique par
 Mappings apply in both directions, including nested item and BOM rows. The ERP page lists configured aliases. Envelope keys action, parts, rows and complete stay fixed. Supported fields are order, effective, disposition, items, id, rev, description, uom, lifecycle, lines, part, qty, ref, onHand, averageCost, poLine, quantity and arrival. Avoid overlapping aliases. The same alias applies anywhere that field occurs. Use a gateway adapter for conversions, units or different object structures.
 
 Compare live ERP posts action = readback and order = ECO ID to the connector. Return the actual stored packet. Boxy records differences without resending the order. This action requires release access and ERP handoff permission. The read-back endpoint is POST /erp-readback. For release-only gateways use the existing file comparison.
+

@@ -127,7 +127,7 @@
   border: 1px solid var(--line);
   border-radius: 10px;
   padding: 12px;
-  font: 12px/1.5 "IBM Plex Mono", ui-monospace, monospace;
+  font: 12px/1.5 var(--code);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -172,3 +172,15 @@
 .entry-risk { display:flex; flex-wrap:wrap; gap:4px; margin-top:4px; }
 .entry-risk .flag { white-space:normal; }
 .picker li button:has(.entry-risk) { display: block; text-align: left; height: auto; }
+.agent-review textarea,
+.agent-notice {
+  width: 100%;
+  resize: vertical;
+}
+.agent-notice {
+  font-family: ui-monospace, monospace;
+  font-size: 13px;
+}
+.agent-review form > label {
+  margin-top: 12px;
+}
