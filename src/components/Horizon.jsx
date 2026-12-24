@@ -1,7 +1,7 @@
-import { multiPlant } from "../lib/plants.js";
+import { multiPlant, plantBuilds, plantName, plantsOf } from "../lib/plants.js";
 import { useState, useMemo } from "react";
 import { useStore } from "../lib/store.jsx";
-import { months, parseForecast, horizon } from "../lib/horizon.js";
+import { months, parseForecast, horizon, horizonByPlant } from "../lib/horizon.js";
 import { currentRev, isPurchased } from "../lib/rules.js";
 import { Button } from "./kit/button";
 import { Input } from "./kit/input";
@@ -78,15 +78,21 @@ export function Horizon() {
     () =>
       source
         ? source.rows.filter((x) => x.plant === plant)
-        : s.buildPlan
+        : plantBuilds(s)
             .filter((x) => x.date)
             .map((x) => ({
               month: x.date.slice(0, 7),
               material: x.itemId,
               qty: x.qty,
+              plant: x.plant,
             })),
     [source, plant, s],
   );
+  // An imported plant name that matches one of ours is planned as that plant. Any other name uses company stock.
+  const site = source && plantsOf(s).find((p) => [p.id, p.name].some((x) => x.toLowerCase() === plant.trim().toLowerCase()));
+  const many = multiPlant(s),
+    split = many && (!source || !!site),
+    only = source ? site?.id || "" : plant;
   const codes = unique(rows.map((r) => r.material));
   const ids = new Set(products.map((x) => x.id));
   const mapped = (id) =>
@@ -133,7 +139,9 @@ export function Horizon() {
       const included = rows
         .filter((x) => mapped(x.material) !== "skip")
         .map((x) => ({ ...x, material: mapped(x.material) }));
-      const result = horizon(s, included, {
+      const sited = site ? included.map((x) => ({ ...x, plant: site.id })) : included;
+      const result = (split ? horizonByPlant : horizon)(s, sited, {
+        ...(split && { only }),
         start,
         day,
         percent: scenarios[scenario],
@@ -147,7 +155,7 @@ export function Horizon() {
     } catch (e) {
       return { error: e.message };
     }
-  }, [rows, s, mapping, day, start, scenario, swap, change]);
+  }, [rows, s, mapping, day, start, scenario, swap, change, split, only, site]);
   const parts = preview.parts || [],
     chosen =
       parts.find((x) => x.id === part) ||
@@ -167,7 +175,10 @@ export function Horizon() {
     suggested: "Pack-adjusted receipts",
     closing: "Closing stock",
   };
-  const prefix = [source?.name || "Build plan", plant, scenario, mode];
+  const label = source ? plant : plant ? plantName(s, plant) : many ? "All plants" : "";
+  const prefix = [source?.name || "Build plan", label, scenario, mode];
+  // rows planned by plant end with the plant they belong to
+  const tagged = (r) => (split ? [prefix[0], plantName(s, r.at(-1)), ...prefix.slice(2), ...r.slice(0, -1)] : [...prefix, ...r]);
   const headers = ["Source", "Plant", "Scenario", "Basis"];
   const filename =
     "Boxy-" + start + "-" + scenario + (change ? "-PREVIEW" : "");
@@ -180,8 +191,12 @@ export function Horizon() {
             {source?.name || "Existing build dates only"} · {mode} · Preview
             only
           </p>
-          {multiPlant(s) && (
-            <p>All plants are added together here, on the main build dates and engineering BOMs. The build plan view plans each plant on its own, so its figures can differ.</p>
+          {many && (
+            <p>
+              {split
+                ? "Each plant is planned on its own stock, build dates and plant BOMs" + (only ? "." : ", then added up.")
+                : "This file names no plant of ours, so it is planned on company stock and engineering BOMs."}
+            </p>
           )}
         </div>
         <div className="hz-actions">
@@ -228,7 +243,8 @@ export function Horizon() {
         </p>
         <p>
           One build day per month. Balances start with workspace on-hand, shared
-          across the selected plant's products. Dated receipts through build day
+          across a plant's products and never between plants. One supplier order
+          serves every plant, so the minimum and pack apply to the total. Dated receipts through build day
           cover demand. Later receipts carry forward. Undated and overdue POs are excluded.
           Order dates use supplier lead time in calendar weeks. Net need
           includes the reserve, then MOQ and pack rounding are applied. No
@@ -295,6 +311,19 @@ export function Horizon() {
               {plants.map((x) => (
                 <option key={x} value={x}>
                   {x || "Unspecified"}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {!source && many && (
+          <label>
+            Plant
+            <select value={plant} onChange={(e) => setPlant(e.target.value)}>
+              <option value="">All plants</option>
+              {plantsOf(s).map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
                 </option>
               ))}
             </select>
@@ -513,6 +542,8 @@ export function Horizon() {
                 {chosen.terms.pack || 1} · Lead{" "}
                 {chosen.terms.leadTimeWeeks ?? "unknown"} weeks ·{" "}
                 {chosen.undated} undated or overdue units excluded
+                {chosen.plants.some((p) => p.net > 0) &&
+                  " · Short at " + chosen.plants.filter((p) => p.net > 0).map((p) => plantName(s, p.plant) + " " + number(p.net)).join(", ")}
               </p>
               <div className="hz-scroll" tabIndex={0}>
                 <table aria-label="Projected stock">
@@ -558,7 +589,7 @@ export function Horizon() {
               onClick={() =>
                 download(filename + "-products", [
                   [...headers, "Build_date", "Product", "Units", "Revision"],
-                  ...preview.inputs.map((r) => [...prefix, ...r]),
+                  ...preview.inputs.map(tagged),
                 ])
               }
             >
@@ -583,7 +614,7 @@ export function Horizon() {
                     "Gross",
                     "Proposed_cutover",
                   ],
-                  ...preview.trace.map((r) => [...prefix, ...r]),
+                  ...preview.trace.map(tagged),
                 ])
               }
             >

@@ -1,6 +1,9 @@
-import { columns, validDate, splitReceipts } from "./exchange.js";
-import { isPurchased, bomOf, chooseOffer, stockOf, addScrap, scrapCuts, todayIso } from "./rules.js";
-import { explode, scrapLeft } from "./mrp.js";
+import { columns, schedule, validDate, splitReceipts } from "./exchange.js";
+import { isPurchased, bomOf, chooseOffer, stockOf, addScrap, scrapCuts, todayIso, withScrap } from "./rules.js";
+import { explode, scrapLeft, shiftDate } from "./mrp.js";
+import { cutoverAt, plantsOf, termsAt } from "./plants.js";
+import { likeForLike, orderQty, plantView, wholeUp } from "./plantview.js";
+import { isLive } from "./deviations.js";
 const validMonth = (m) => /^\d{4}-(0[1-9]|1[0-2])$/.test(m);
 export function months(start) {
   if (!validMonth(start)) throw Error("Choose a starting month.");
@@ -74,7 +77,7 @@ export function parseForecast(text) {
  * Net one part month by month. Each demand row has the build day and, when the part goes into a
  * subassembly first, "by": the earlier day it must be on hand.
  */
-export function netMonths(demand, stock = {}, terms = {}, retire = "", { today = "", scrapFrom = "", scrapAll = false } = {}) {
+export function netMonths(demand, stock = {}, terms = {}, retire = "", { today = "", scrapFrom = "", scrapAll = false, needs = null } = {}) {
   let balance = stock.onHand ?? 0;
   const receipts =
     stock.deliveries ??
@@ -89,7 +92,7 @@ export function netMonths(demand, stock = {}, terms = {}, retire = "", { today =
     scrap = scrapFrom
       ? scrapLeft(balance, demand.filter((d) => d.day < scrapFrom).reduce((n, d) => n + d.qty, 0), scrapAll ? 0 : stock.service)
       : 0;
-  const series = demand.map(({ day, qty, by = day }) => {
+  const series = demand.map(({ day, qty, by = day }, k) => {
     if (scrap && day >= scrapFrom) {
       balance -= scrap;
       scrap = 0;
@@ -104,10 +107,10 @@ export function netMonths(demand, stock = {}, terms = {}, retire = "", { today =
     // gets no spares before its stock is scrapped, and good ones after that if builds still use it.
     const spares = scrapAll && (day < scrapFrom || retire) ? 0 : stock.service || 0;
     const reserve = (retire && day >= retire ? 0 : stock.safety || 0) + spares;
-    const net = qty ? Math.max(0, qty + reserve - opening - before) : 0;
+    const net = needs ? needs[k] : qty ? Math.max(0, qty + reserve - opening - before) : 0;
     const multiple = terms.pack || 1;
     const suggested = net
-      ? Math.ceil(Math.max(net, terms.moq || 1) / multiple) * multiple
+      ? Math.ceil(Math.max(net, terms.moq || 1) / multiple - 1e-6) * multiple
       : 0;
     const orderBy =
       suggested && terms.leadTimeWeeks != null
@@ -131,10 +134,55 @@ export function netMonths(demand, stock = {}, terms = {}, retire = "", { today =
   });
   return { series, undated };
 }
-export function horizon(
+export function horizon(s, rows, options) {
+  const run = explodeMonths(s, rows, options);
+  if (!run.builds.length && !run.inputs.length) throw Error("No forecast quantities in this horizon.");
+  const warnings = new Set(run.warnings);
+  const parts = [...run.demand.keys()].map((id) => partMonths(s, id, [run], warnings));
+  return { parts, trace: run.trace, axis: run.axis, inputs: run.inputs, warnings: [...warnings] };
+}
+
+/**
+ * The same forecast with every plant planned on its own stock, start dates and plant BOMs, then added up.
+ * Each row names its plant. A supplier takes one order for all plants, so the minimum and the pack are
+ * applied once a month to the total, as in the supply plan. What rounding adds is used by whichever
+ * plant needs it next. Pass `only` to see one plant by itself.
+ *
+ * Trace and input rows carry the plant as their last value.
+ */
+export function horizonByPlant(s, rows, { only = "", ...options }) {
+  const base = options.ecoId ? likeForLike(s, options.ecoId) : s;
+  const runs = plantsOf(s)
+    .filter((p) => !only || p.id === only)
+    .map(({ id }) => {
+      const view = plantView(base, id);
+      const eco = options.ecoId && s.changes.find((c) => c.id === options.ecoId);
+      if (eco)
+        view.changes = view.changes.map((c) =>
+          c.id === eco.id ? { ...c, effectiveDate: cutoverAt(s, eco, id).date } : c,
+        );
+      const mine = rows.filter((r) => r.plant === id);
+      return { plant: id, ...explodeMonths(view, mine, { ...options, terms: eco ? termsAt(s, eco, id) : null }) };
+    });
+  if (!runs.some((r) => r.inputs.length)) throw Error("No forecast quantities in this horizon.");
+  const warnings = new Set(runs.flatMap((r) => r.warnings));
+  if (s.deviations?.some((d) => d.substitute && isLive(d) && runs.some((r) => r.plant === d.plant)))
+    warnings.add("A live deviation swaps a part for now. The supply plan counts it. This forecast does not.");
+  const ids = [...new Set(runs.flatMap((r) => [...r.demand.keys()]))];
+  const tag = (key) => runs.flatMap((r) => r[key].map((row) => [...row, r.plant]));
+  return {
+    parts: ids.map((id) => partMonths(s, id, runs, warnings)),
+    trace: tag("trace"),
+    axis: runs[0].axis,
+    inputs: tag("inputs"),
+    warnings: [...warnings],
+  };
+}
+
+function explodeMonths(
   s,
   rows,
-  { start, day = 1, percent = 100, ecoId = "", swap = null },
+  { start, day = 1, percent = 100, ecoId = "", swap = null, terms: ecoTerms = null },
 ) {
   const axis = months(start);
   if (
@@ -184,7 +232,6 @@ export function horizon(
     t[r.firm ? "firm" : "plan"] += r.qty;
     totals.set(key, t);
   }
-  if (!totals.size) throw Error("No forecast quantities in this horizon.");
   const transitions = new Map(),
     previous = new Map();
   const items = new Set(s.items.map((x) => x.id));
@@ -338,7 +385,7 @@ export function horizon(
   // lead time earlier at each level. Quantities stay in the month of the finished build.
   const today = todayIso(),
     cuts = scrapCuts(s, today);
-  if (eco) addScrap(cuts, s, eco);
+  if (eco) addScrap(cuts, s, ecoTerms || eco);
   const { demand: needs } = explode({
     builds: builds.filter((b) => !isPurchased(s, b.itemId)),
     revisionOf: (b, id) => views[b.month].get(id)?.r,
@@ -365,51 +412,125 @@ export function horizon(
       };
     },
   });
-  for (const b of builds) if (isPurchased(s, b.itemId)) get(b.itemId)[b.month].qty += b.qty;
+  const asks = new Map(); // every dated need, so shortages are found in the order they happen
+  const ask = (id, row) => (asks.get(id) || asks.set(id, []).get(id)).push(row);
+  for (const b of builds)
+    if (isPurchased(s, b.itemId)) {
+      get(b.itemId)[b.month].qty += b.qty;
+      ask(b.itemId, { date: b.date, buildDate: b.date, need: b.qty, month: b.month });
+    }
   for (const [id, rows] of needs) {
     if (!isPurchased(s, id)) continue;
     for (const r of rows) {
+      ask(id, { date: r.date, buildDate: r.build.date, need: r.need, month: r.build.month });
       const bucket = get(id)[r.build.month];
       bucket.qty += r.need;
       if (r.need > 0 && !(bucket.by < r.date)) bucket.by = r.date;
     }
   }
-  const parts = [...demand].map(([id, buckets]) => {
-    const stock = stockOf(s, id);
-    const { offer, blocked } = chooseOffer(s, id, stock.offer);
-    const terms = offer || {};
-    if (blocked) warnings.add(blocked + ". Choose an alternate for " + id + ".");
-    const transition = transitions.get(id);
-    const retired =
-      transition?.type === "Removed" &&
-      !buckets.some((b) => b.day >= transition.when && b.qty > 0);
-    const { series, undated } = netMonths(
-      buckets,
-      stock,
-      terms,
-      retired ? transition.when : "",
-      { today, scrapFrom: cuts.get(id)?.date, scrapAll: !!cuts.get(id)?.faulty },
-    );
-    if (undated)
-      warnings.add("Undated and overdue receipts excluded. Confirm delivery dates in ERP.");
-    if (!offer)
-      warnings.add(
-        "Some parts lack supplier terms. Their order dates are unknown.",
-      );
-    if (!s.stock[id]) warnings.add("Missing inventory treated as zero.");
-    const buys = series.filter((b) => b.suggested);
+  return { state: s, demand, asks, transitions, cuts, empty, today, trace, axis, inputs, builds, warnings: [...warnings] };
+}
+
+/**
+ * Whole-unit months for several plants under one supplier order. Each plant's own need comes from
+ * netMonths(). `spare` is what earlier rounding left over.
+ */
+function poolMonths(list, terms) {
+  const near = 1e-6; // a scrap allowance can give part of a unit
+  let spare = 0;
+  return list[0].map((_, i) => {
+    const at = list.map((series) => series[i]);
+    const sum = (get) => at.reduce((n, b) => n + get(b), 0);
+    const floor = (key) => sum((b) => Math.floor(b[key] + near));
+    const need = sum((b) => b.suggested),
+      net = Math.max(0, need - spare),
+      suggested = orderQty(net, terms.moq || 1, terms.pack || 1);
+    const opening = floor("opening") + spare,
+      before = sum((b) => b.before),
+      late = sum((b) => b.late);
+    spare += suggested - need;
+    const closing = floor("closing") + spare;
+    const by = at.filter((b) => b.suggested).map((b) => b.by).sort()[0] || at.map((b) => b.by).sort()[0];
     return {
-      id,
-      transition,
-      series,
-      undated,
-      terms,
-      first: buys[0],
-      last: buys.at(-1),
-      retired,
-      // spares set aside for service are not leftovers, unless the part is faulty
-      remaining: Math.max(0, series.at(-1).closing - (retired && cuts.get(id)?.faulty ? 0 : stock.service || 0)),
+      day: at[0].day,
+      by,
+      qty: opening + before + suggested + late - closing,
+      opening,
+      before,
+      late,
+      net,
+      suggested,
+      orderBy: suggested && terms.leadTimeWeeks != null ? shiftDate(by, -7 * terms.leadTimeWeeks) : "",
+      closing,
     };
   });
-  return { parts, trace, axis, inputs, warnings: [...warnings] };
+}
+
+/**
+ * What one plant has to buy for each month's builds, in whole units. Found day by day like the supply
+ * plan: a later build with a longer lead time can need the part before an earlier build does, and an
+ * order that lands between the two covers only one of them. The months add up to the net shortage.
+ */
+function monthlyNeeds(r, id, stock, cut) {
+  const asks = (r.asks.get(id) || []).filter((x) => x.need > 0);
+  const { demands, scrapTerms } = withScrap(stock, cut, asks);
+  const { timeline } = schedule(scrapTerms ? { ...stock, scrapTerms } : stock, demands, 0, r.today);
+  const needs = r.empty().map(() => 0);
+  let sofar = 0,
+    month = 0;
+  for (const d of timeline) {
+    const at = asks.filter((x) => x.date === d.date).map((x) => x.month);
+    if (at.length) month = Math.max(...at);
+    const add = wholeUp(d.required) - sofar;
+    if (add > 0) {
+      needs[month] += add;
+      sofar += add;
+    }
+  }
+  return needs;
+}
+
+/** One part over the months, for one plant or for several added up. */
+function partMonths(s, id, runs, warnings) {
+  const { offer, blocked } = chooseOffer(s, id, stockOf(s, id).offer);
+  const terms = offer || {};
+  if (blocked) warnings.add(blocked + ". Choose an alternate for " + id + ".");
+  const moved = runs.map((r) => r.transitions.get(id)).filter(Boolean);
+  const transition = moved.sort((a, b) => a.when.localeCompare(b.when))[0];
+  const each = runs.map((r) => {
+    const buckets = r.demand.get(id) || r.empty(),
+      stock = stockOf(r.state, id),
+      own = r.transitions.get(id) || transition,
+      cut = r.cuts.get(id);
+    const retired = own?.type === "Removed" && !buckets.some((b) => b.day >= own.when && b.qty > 0);
+    const { series, undated } = netMonths(buckets, stock, {}, retired ? own.when : "", {
+      today: r.today,
+      scrapFrom: cut?.date,
+      scrapAll: !!cut?.faulty,
+      needs: monthlyNeeds(r, id, stock, cut),
+    });
+    // spares set aside for service are not leftovers, unless the part is faulty
+    const keep = retired && cut?.faulty ? 0 : stock.service || 0;
+    return { plant: r.plant, series, undated, retired, keep, net: series.reduce((n, b) => n + b.suggested, 0) };
+  });
+  const sum = (get) => each.reduce((n, x) => n + get(x), 0);
+  const series = poolMonths(each.map((x) => x.series), terms);
+  const undated = sum((x) => x.undated);
+  if (undated) warnings.add("Undated and overdue receipts excluded. Confirm delivery dates in ERP.");
+  if (!offer) warnings.add("Some parts lack supplier terms. Their order dates are unknown.");
+  if (!s.stock[id]) warnings.add("Missing inventory treated as zero.");
+  const buys = series.filter((b) => b.suggested);
+  return {
+    id,
+    transition,
+    series,
+    undated,
+    terms,
+    first: buys[0],
+    last: buys.at(-1),
+    retired: each.every((x) => x.retired),
+    remaining: Math.max(0, series.at(-1).closing - sum((x) => x.keep)),
+    // whole units each plant is short of, before the supplier's minimum and pack
+    plants: each.length > 1 ? each.map(({ plant, net }) => ({ plant, net })) : [],
+  };
 }

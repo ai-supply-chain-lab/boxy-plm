@@ -868,6 +868,33 @@ export const placedOrders = (s, itemId) =>
     .filter((r) => r.item === itemId && r.status === "Ordered" && r.arrival && !r.confirmedAt)
     .map((r) => ({ date: r.arrival, qty: r.qty, line: r.po || r.id, request: r.id }));
 
+/**
+ * Demand for one part, with the stock a change scraps taken out on the day it goes. `rows` are what
+ * builds need: { date, buildDate, need }. `cut` comes from scrapCuts(). The supply plan and the
+ * 18-month forecast both use this, so they treat scrap the same way.
+ */
+export function withScrap(st, cut, rows, extra = []) {
+  const demands = [...rows, ...extra];
+  if (!cut) return { lost: 0, scrapDate: "", scrapTerms: undefined, demands };
+  const before = rows.filter((r) => r.buildDate < cut.date).reduce((n, r) => n + r.need, 0);
+  const lost = scrapLeft(st.onHand || 0, before, cut.faulty ? 0 : st.service);
+  const after = rows.filter((r) => r.buildDate >= cut.date && r.need > 0).map((r) => r.date).sort();
+  const from = after[0] || cut.date;
+  if (lost) demands.push({ need: lost, scrap: true, date: from });
+  return {
+    lost,
+    scrapDate: lost ? from : "",
+    scrapTerms: {
+      from,
+      later: after.length > 0 || extra.some((r) => r.need > 0 && r.date >= cut.date),
+      faulty: !!cut.faulty,
+      safety: st.safety || 0,
+      service: st.service || 0,
+    },
+    demands,
+  };
+}
+
 /** Stock figures for one item with every open receipt in one list. */
 export function stockOf(s, itemId) {
   const st = (s.stock || {})[itemId] || { onHand: 0, onOrder: 0 };
@@ -1010,27 +1037,7 @@ export function supplyPosition(s, itemId, extraDemand = []) {
     pack = offer?.pack || 1;
   // a change that scraps this part removes whatever the earlier builds leave behind
   const cut = plan.cuts.get(itemId);
-  const lost = cut
-    ? scrapLeft(
-        st.onHand || 0,
-        byProduct.filter((r) => r.buildDate < cut.date).reduce((n, r) => n + r.need, 0),
-        cut.faulty ? 0 : st.service,
-      )
-    : 0;
-  const demands = [...byProduct, ...extraDemand];
-  const after = cut ? byProduct.filter((r) => r.buildDate >= cut.date && r.need > 0).map((r) => r.date).sort() : [];
-  const from = cut ? after[0] || cut.date : "";
-  const scrapDate = lost ? from : "";
-  const scrapTerms = cut
-    ? {
-        from,
-        later: after.length > 0 || extraDemand.some((r) => r.need > 0 && r.date >= cut.date),
-        faulty: !!cut.faulty,
-        safety: st.safety || 0,
-        service: st.service || 0,
-      }
-    : undefined;
-  if (lost) demands.push({ need: lost, scrap: true, date: scrapDate });
+  const { lost, scrapDate, scrapTerms, demands } = withScrap(st, cut, byProduct, extraDemand);
   const projection = schedule(scrapTerms ? { ...st, scrapTerms } : st, demands, lead);
   const { net } = projection;
   const roundBuy = (n) => orderQty(n, moq, pack);
