@@ -160,7 +160,7 @@ export function stress(rows, delay, growth) {
       line: "scenario",
     }));
     const project = schedule(
-      { onHand: row.onHand, safety: row.safety || 0, service: row.service || 0, scrapAll: row.scrapAll, deliveries },
+      { onHand: row.onHand, safety: row.safety || 0, service: row.service || 0, scrapTerms: row.scrapTerms, deliveries },
       demands,
       row.lead,
       "", // the baseline already left out overdue receipts

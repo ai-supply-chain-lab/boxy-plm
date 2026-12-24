@@ -479,7 +479,7 @@ function Scenario({ arg }) {
                         cx={cx}
                         cy={cy}
                         r="4.2"
-                        fill={t.balance < keepOn(x.scrapAll, t.date || "", x.reserve) ? "var(--bad)" : "var(--ok)"}
+                        fill={t.balance < keepOn(x.scrapTerms, t.date || "", x.reserve) ? "var(--bad)" : "var(--ok)"}
                         stroke="var(--panel)"
                         strokeWidth="1.5"
                       >
@@ -520,7 +520,7 @@ function Scenario({ arg }) {
             t.orders.join(", ") || "—",
             fmt(t.received),
             fmt(t.need),
-            <b className={t.balance < keepOn(x.scrapAll, t.date, x.reserve) ? "short" : ""}>
+            <b className={t.balance < keepOn(x.scrapTerms, t.date, x.reserve) ? "short" : ""}>
               {fmt(t.balance)}
             </b>,
             fmt(t.required),

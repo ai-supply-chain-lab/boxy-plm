@@ -1021,16 +1021,17 @@ export function supplyPosition(s, itemId, extraDemand = []) {
   const after = cut ? byProduct.filter((r) => r.buildDate >= cut.date && r.need > 0).map((r) => r.date).sort() : [];
   const from = cut ? after[0] || cut.date : "";
   const scrapDate = lost ? from : "";
-  const scrapAll = cut?.faulty
+  const scrapTerms = cut
     ? {
         from,
         later: after.length > 0 || extraDemand.some((r) => r.need > 0 && r.date >= cut.date),
+        faulty: !!cut.faulty,
         safety: st.safety || 0,
         service: st.service || 0,
       }
     : undefined;
   if (lost) demands.push({ need: lost, scrap: true, date: scrapDate });
-  const projection = schedule(scrapAll ? { ...st, scrapAll } : st, demands, lead);
+  const projection = schedule(scrapTerms ? { ...st, scrapTerms } : st, demands, lead);
   const { net } = projection;
   const roundBuy = (n) => orderQty(n, moq, pack);
   // Orders already placed from a purchase request are a decision made. If they land late the part
@@ -1081,7 +1082,7 @@ export function supplyPosition(s, itemId, extraDemand = []) {
     uncovered: blocked ? wanted : 0,
     scrapped: lost,
     scrapDate,
-    scrapAll,
+    scrapTerms,
     faulty: cut?.faulty || "", // the ECO that scraps this part as faulty
     onTheWay,
     surplus: Math.max(0, projection.balance - projection.service),
@@ -1113,7 +1114,7 @@ export function byBuild(p) {
       return {
         ...d,
         balance,
-        short: d.need > 0 && balance < keepOn(p.scrapAll, d.last, p.reserve),
+        short: d.need > 0 && balance < keepOn(p.scrapTerms, d.last, p.reserve),
         orderBy: d.needBy && p.lead > 0 ? shiftDate(d.needBy, -7 * p.lead) : "",
       };
     });

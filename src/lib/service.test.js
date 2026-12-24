@@ -310,4 +310,23 @@ describe("is this part faulty?", () => {
     expect(supplyPosition(done, OLD)).toMatchObject({ scrapped: 100, service: 10, onHand: 330 });
     expect(packet(done, done.changes.find((x) => x.id === start.c.id)).scrapServiceReserve).toEqual([{ plant: "SOUTH", items: [OLD] }]);
   });
+  it("never buys safety stock back for a scrapped part no build uses", () => {
+    const start = withEco(world({ onHand: 330, safety: 10, service: 15 }), SCRAP, [CARD, OLD]);
+    const no = answer(start.s, start.c, false);
+    // 315 are scrapped and the 15 good spares stay. Safety stock has no build left to protect.
+    const p = supplyPosition(release(no), OLD);
+    expect(p).toMatchObject({ gross: 0, net: 0, buy: 0, firstGap: "", scrapped: 315, safety: 0, service: 15, balance: 15, excess: 0 });
+    expect(stress([{ id: OLD, ...p }], 0, 10)).toEqual([]);
+    expect(line(assess(no.s, no.c.id, "2027-06-01"))).toMatchObject({ scrapQty: 315, newBuy: 0 });
+  });
+  it("still holds safety stock before the cutover, and again after it when builds use the part", () => {
+    // 205 on hand, May uses 200. Keeping 10 leaves May 5 short. June needs 320 and the 10 again.
+    const start = revised({ onHand: 205, safety: 10 });
+    expect(supplyPosition(release(start), OLD)).toMatchObject({ firstGap: MAY, scrapped: 5, net: 330, safety: 10 });
+  });
+  it("counts an order that lands after the scrap as left over in full", () => {
+    const s = world({ onHand: 290, safety: 10, deliveries: [{ line: "PO-1", qty: 40, date: "2027-07-01" }] });
+    const start = withEco(s, SCRAP, [CARD, OLD]);
+    expect(line(assess(start.s, start.c.id, "2027-06-01"))).toMatchObject({ stranded: 290 * 5, committed: 40 * 5 });
+  });
 });

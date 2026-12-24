@@ -105,7 +105,11 @@ function shortages(t, plant, today) {
     const into = [...p.arrivals.map((r) => [r.dueDate, r.quantity]), ...(cover.get(item) || []).filter(([d]) => d >= today)];
     const days = [...new Set([...rows.map((r) => r.date), ...(p.gone ? [p.gone] : [])])].sort();
     const later = p.after?.length || more.some((r) => r.qty > 0 && r.date >= p.cut);
-    const keepOn = (date) => (!p.faulty ? p.keep : date < p.from ? p.st.safetyStock : later ? p.keep : 0);
+    const keepOn = (date) => {
+      if (!p.cut || (later && date >= p.from)) return p.keep;
+      if (date < p.from) return p.faulty ? p.st.safetyStock : p.keep;
+      return p.faulty ? 0 : p.st.serviceReserve;
+    };
     return days.map((date) => {
       const out = rows.filter((r) => r.date <= date).reduce((n, r) => n + r.qty, 0) + (p.gone && p.gone <= date ? p.lost : 0);
       const inn = into.filter(([d]) => d <= date).reduce((n, [, q]) => n + q, 0);

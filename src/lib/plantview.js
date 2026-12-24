@@ -192,11 +192,12 @@ export function companyPosition(s, itemId, extra, epoch) {
     total[k] = plants.flatMap((p) => p[k].map((x) => ({ ...x, plant: p.plant })));
   for (const k of ["orderBy", "firstGap", "firstShort", "scrapDate"]) total[k] = first(k);
   // The stress test needs the scrap terms. They only add up when every plant scraps the part.
-  const terms = plants.map((p) => p.scrapAll);
-  const scrapAll = terms.every(Boolean)
+  const terms = plants.map((p) => p.scrapTerms);
+  const scrapTerms = terms.every(Boolean)
     ? {
         from: terms.map((t) => t.from).sort()[0],
         later: terms.some((t) => t.later),
+        faulty: terms.every((t) => t.faulty),
         safety: terms.reduce((n, t) => n + t.safety, 0),
         service: terms.reduce((n, t) => n + t.service, 0),
       }
@@ -204,7 +205,7 @@ export function companyPosition(s, itemId, extra, epoch) {
   return {
     ...one,
     ...total,
-    scrapAll,
+    scrapTerms,
     faulty: plants.map((p) => p.faulty).find(Boolean) || "",
     plant: undefined,
     deviations: [...new Set(plants.flatMap((p) => p.deviations))],
