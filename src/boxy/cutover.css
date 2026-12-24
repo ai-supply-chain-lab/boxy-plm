@@ -3,7 +3,7 @@
 .cx .bx-list + h3 { margin-top: 20px; }
 .cx-empty { margin-top: 16px; }
 .cx-timeline { margin-top: 14px; width: 100%; height: auto; display: block; }
-.cx-timeline text { font-family: "IBM Plex Sans", system-ui, sans-serif; font-size: 11px; fill: var(--bx-ink-3); }
+.cx-timeline text { font-family: var(--font); font-size: 11px; fill: var(--bx-ink-3); }
 .cx-timeline .grid { stroke: var(--bx-rule); stroke-width: 1; }
 .cx-timeline .lane { font-size: 13px; font-weight: 600; fill: var(--bx-ink); }
 .cx-timeline .old { fill: var(--bx-raise); stroke: var(--bx-line); }

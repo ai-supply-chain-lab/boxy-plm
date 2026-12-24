@@ -455,7 +455,7 @@ export function Horizon() {
                       <b>
                         {x.retired
                           ? "Last order by " +
-                            (x.last?.orderBy || (x.last ? "unknown" : "—"))
+                            (x.last?.orderBy || (x.last ? "unknown" : "-"))
                           : "Demand continues elsewhere"}
                       </b>
                       <span>
@@ -469,7 +469,7 @@ export function Horizon() {
                     <>
                       <b>
                         First order by{" "}
-                        {x.first?.orderBy || (x.first ? "unknown" : "—")}
+                        {x.first?.orderBy || (x.first ? "unknown" : "-")}
                       </b>
                       <span>
                         {number(x.first?.suggested || 0)} units in first receipt
@@ -573,7 +573,7 @@ export function Horizon() {
                             key={b.day}
                             className={k === "net" && b.net ? "hz-gap" : ""}
                           >
-                            {k === "orderBy" ? b[k] || "—" : number(b[k])}
+                            {k === "orderBy" ? b[k] || "-" : number(b[k])}
                           </td>
                         ))}
                       </tr>

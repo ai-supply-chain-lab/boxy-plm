@@ -327,7 +327,7 @@ export function Compare({ a, b }) {
     r.costSnapshot ||
     valuation(s, r, r.status === "Pending" ? changeById(s, r.ecoId) : null);
   const metadata=["description","lifecycle","uom","leadTimeWeeks",...new Set([...Object.keys(a.attrs||{}),...Object.keys(b.attrs||{})].map(k=>"Attribute · "+k))]
-  const value=(r,k)=>String((k.startsWith("Attribute · ")?r.attrs?.[k.slice(12)]:r[k])??"—")
+  const value=(r,k)=>String((k.startsWith("Attribute · ")?r.attrs?.[k.slice(12)]:r[k])??"-")
   const differences=metadata.filter(k=>value(a,k)!==value(b,k))
   const left = cost(a),
     right = cost(b);
@@ -350,11 +350,11 @@ export function Compare({ a, b }) {
       return [
         d.childItemId,
         change,
-        d.fromQty ?? "—",
-        d.fromRef || "—",
+        d.fromQty ?? "-",
+        d.fromRef || "-",
         x?.total ?? null,
-        d.toQty ?? "—",
-        d.toRef || "—",
+        d.toQty ?? "-",
+        d.toRef || "-",
         y?.total ?? null,
         x || y ? (y?.total || 0) - (x?.total || 0) : null,
       ];
@@ -404,7 +404,7 @@ export function Compare({ a, b }) {
               <span className={"flowmark " + v}>{v}</span>
             ) : [4, 7, 8].includes(i) ? (
               v == null ? (
-                "—"
+                "-"
               ) : (
                 money(v)
               )
@@ -518,7 +518,7 @@ export function Insights({ all }) {
       records.filter((x) => x.type === "SCAR" && x.state !== "Closed").length,
       records
         .filter((x) => x.type === "Qualification")
-        .sort((a, b) => b.at.localeCompare(a.at))[0]?.rating ?? "—",
+        .sort((a, b) => b.at.localeCompare(a.at))[0]?.rating ?? "-",
     ];
   });
   const costs = s.revisions
@@ -538,17 +538,17 @@ export function Insights({ all }) {
         x.id,
         x.status,
         age(x.createdAt, new Date().toISOString()),
-        x.due || "—",
+        x.due || "-",
         readySteps(x)
           .map((a) => (a.assignee ? nameOf(s, a.assignee) : a.role))
-          .join(", ") || "—",
+          .join(", ") || "-",
       ]),
       "change-",
     ],
     "Release cycle": [
       cycle.length
         ? (cycle.reduce((n, x) => n + x, 0) / cycle.length).toFixed(1) + " days"
-        : "—",
+        : "-",
       ["ECO", "Created", "Released", "Days to release"],
       released.map((x, i) => [
         x.id,
@@ -572,11 +572,11 @@ export function Insights({ all }) {
         x.id,
         x.net,
         x.buy,
-        x.orderBy || "—",
+        x.orderBy || "-",
         x.flags
           .filter((f) => f.level !== "info")
           .map((f) => f.text)
-          .join(", ") || (x.net ? "Shortage" : "—"),
+          .join(", ") || (x.net ? "Shortage" : "-"),
         amlOf(s, x.id)
           .filter((a) => a.part.lifecycle === "Active")
           .flatMap((a) =>
@@ -597,7 +597,7 @@ export function Insights({ all }) {
         x.owner,
         x.due < today() ? "Overdue" : x.state,
         x.due,
-        x.effectiveness || "—",
+        x.effectiveness || "-",
       ]),
     ],
     Suppliers: [

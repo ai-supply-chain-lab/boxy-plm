@@ -992,8 +992,8 @@ function Inventory() {
                   <td>{x.buy}</td>
                   <td>{money(x.amount)}</td>
                   <td>{money(x.excess)}</td>
-                  <td>{x.net ? x.deadline || "Unknown" : "—"}</td>
-                  <td>{x.risk || "—"}</td>
+                  <td>{x.net ? x.deadline || "Unknown" : "-"}</td>
+                  <td>{x.risk || "-"}</td>
                 </tr>
               ))}
             </tbody>

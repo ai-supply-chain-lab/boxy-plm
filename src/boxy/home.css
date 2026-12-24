@@ -3,11 +3,6 @@
    app's theme switch through light-dark(). One meaning per colour:
    cyan = good or primary, gold = attention, coral = shortage only, cardboard = material. */
 
-@font-face { font-family: "IBM Plex Sans"; font-weight: 400; font-display: swap; src: url("./fonts/ibm-plex-sans-latin-400-normal.woff2") format("woff2"); }
-@font-face { font-family: "IBM Plex Sans"; font-weight: 500; font-display: swap; src: url("./fonts/ibm-plex-sans-latin-500-normal.woff2") format("woff2"); }
-@font-face { font-family: "IBM Plex Sans"; font-weight: 600; font-display: swap; src: url("./fonts/ibm-plex-sans-latin-600-normal.woff2") format("woff2"); }
-@font-face { font-family: "IBM Plex Mono"; font-weight: 500; font-display: swap; src: url("./fonts/ibm-plex-mono-latin-500-normal.woff2") format("woff2"); }
-
 .bx {
   --bx-ground: light-dark(#f3f5f8, #050d15);
   --bx-paper: light-dark(#ffffff, #0a1622);
@@ -28,7 +23,7 @@
   --bx-material: light-dark(#8a5a24, #e8ad6c);
   --bx-navy: #0f2a44;
 
-  font-family: "IBM Plex Sans", "Archivo", system-ui, sans-serif;
+  font-family: var(--font);
   font-variant-numeric: tabular-nums;
   color: var(--bx-ink);
   background: var(--bx-ground);
@@ -40,7 +35,7 @@
 }
 .bx *, .bx *::before, .bx *::after { box-sizing: border-box; }
 .bx a { color: inherit; }
-.bx .mono { font-family: "IBM Plex Mono", "Spline Sans Mono", ui-monospace, monospace; font-weight: 500; letter-spacing: 0; }
+.bx .mono { font-family: var(--code); font-weight: 500; letter-spacing: 0; }
 .bx .muted { color: var(--bx-ink-3); }
 .bx .soft { color: var(--bx-ink-2); }
 
@@ -129,7 +124,7 @@
 .bx-canvas-head h2 .mono { font-size: 18px; }
 .bx-chart-wrap { overflow-x: auto; }
 .bx-chart { margin-top: 12px; width: 100%; height: auto; display: block; overflow: visible; }
-.bx-chart text { font-family: "IBM Plex Sans", system-ui, sans-serif; font-size: 11px; fill: var(--bx-ink-3); }
+.bx-chart text { font-family: var(--font); font-size: 11px; fill: var(--bx-ink-3); }
 .bx-chart .grid { stroke: var(--bx-rule); stroke-width: 1; }
 .bx-chart .zero { stroke: var(--bx-line); stroke-width: 1.5; }
 .bx-chart .need { fill: var(--bx-material); opacity: 0.55; }
@@ -173,7 +168,7 @@
 .bx-meter i { display: block; height: 100%; background: var(--bx-primary); border-radius: 999px; }
 .bx-compare { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .bx-keys { margin: 16px 0 0; padding-top: 12px; border-top: 1px solid var(--bx-rule); font-size: 12px; color: var(--bx-ink-3); display: flex; flex-wrap: wrap; gap: 6px 14px; }
-.bx-keys kbd { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 11px; padding: 1px 6px; border: 1px solid var(--bx-line); border-radius: 6px; color: var(--bx-ink-2); margin-right: 4px; }
+.bx-keys kbd { font-family: var(--code); font-size: 11px; padding: 1px 6px; border: 1px solid var(--bx-line); border-radius: 6px; color: var(--bx-ink-2); margin-right: 4px; }
 .bx-empty { padding: 28px 8px; text-align: center; color: var(--bx-ink-2); font-size: 14px; }
 .bx-open { margin-top: 14px; width: 100%; justify-content: center; }
 .bx-aff { list-style: none; margin: 0; padding: 0; }

@@ -51,7 +51,7 @@ const date = (d, long = false) =>
         day: "numeric",
         ...(long ? { year: "numeric" } : {}),
       })
-    : "—";
+    : "-";
 const today = () => new Date().toLocaleDateString("sv-SE");
 const deadline = (x) =>
   x.net ? [x.orderBy, x.ltb?.date].filter(Boolean).sort()[0] : "";
@@ -563,7 +563,7 @@ export function Planner({ all, reports, children }) {
       {
         id: "source",
         header: "Supplier",
-        accessorFn: (x) => x.offer?.supplier?.name || "—",
+        accessorFn: (x) => x.offer?.supplier?.name || "-",
       },
       {
         id: "required",
@@ -601,7 +601,7 @@ export function Planner({ all, reports, children }) {
         id: "lead",
         header: "Lead",
         accessorFn: (x) => x.lead,
-        cell: (c) => (c.getValue() ? c.getValue() + " wk" : "—"),
+        cell: (c) => (c.getValue() ? c.getValue() + " wk" : "-"),
       },
       {
         id: "cost",
