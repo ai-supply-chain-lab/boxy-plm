@@ -1,7 +1,9 @@
-import { columns, schedule, openReceipts, validDate } from "./exchange.js";
+import { columns, keepOn, schedule, openReceipts, validDate } from "./exchange.js";
 import { explode, scrapLeft, shiftDate } from "./mrp.js";
+import { during, forget } from "./steady.js";
 import { packetExtras } from "./erpPacket.js";
 import { packetSites } from "./plants.js";
+import { faultyAt } from "./faulty.js";
 import { companyBuilds, companyGaps, companyPosition, plannedByPlant, orderQty } from "./plantview.js";
 // Pure PLM rules: no React, no storage. Every function takes the state and returns data.
 
@@ -566,10 +568,23 @@ export function releaseProblems(s, change) {
   return problems;
 }
 
+/** Says so when a change starts before today, because releasing it changes the plan from that day. */
+export function pastDates(s, change, day = todayIso()) {
+  const past = (d) => validDate(d || "") && d < day;
+  const own = (change.sites || []).filter((x) => !x.fromLot && past(x.date));
+  // the ECO date still counts for every plant without a date of its own
+  const shared = past(change.effectiveDate) && !(s.plants?.length && s.plants.every((p) => change.sites?.some((x) => x.plant === p.id)));
+  const at = [
+    ...(shared ? [`The effective date, ${change.effectiveDate},`] : []),
+    ...own.map((x) => `The start date at ${s.plants?.find((p) => p.id === x.plant)?.name || x.plant}, ${x.date},`),
+  ];
+  return at.map((x) => `${x} has passed. Releasing now switches the plan from that day, not from today. ${change.status === "Draft" ? "Set a later date unless you mean to backdate it." : "To move it, recall the change and set a new date."}`);
+}
+
 /** Things a reviewer should know that do not stop a release. */
 export function releaseWarnings(s, change) {
   if (change?.type !== "ECO") return [];
-  const out = [];
+  const out = pastDates(s, change);
   for (const a of change.affected) {
     const rev = afterReleaseRev(s, change, a.itemId);
     if (!rev || rev.status !== "Pending") continue;
@@ -823,23 +838,38 @@ export function qtyPer(s, topId, itemId) {
 let epoch = 0;
 export const touch = () => {
   epoch += 1;
+  forget();
 };
 const planCache = new WeakMap();
 const NO_BOM_NEEDED = ["Software", "Document"];
 
+/** Add what one change scraps to a map of cuts. The earliest date wins. */
+export function addScrap(cuts, s, c) {
+  const faulty = faultyAt(s, c);
+  const scrapped = /^scrap/i.test(c.disposition || "")
+    ? c.affected.filter((a) => a.fromRev !== null).map((a) => a.itemId)
+    : [];
+  for (const id of new Set([...scrapped, ...faulty])) {
+    const had = cuts.get(id);
+    cuts.set(id, {
+      date: had && had.date < c.effectiveDate ? had.date : c.effectiveDate,
+      faulty: had?.faulty || (faulty.includes(id) ? c.id : ""),
+    });
+  }
+}
+
 /**
  * Stock of an item that a released change will scrap, keyed by item: the cutover date from which
  * new builds may no longer use it. Changes already in effect are left out, because their scrap
- * has left the stock count.
+ * has left the stock count. Each entry is { date, faulty }, where faulty is the ECO that calls the part
+ * faulty, so its service reserve is scrapped too. See faulty.js.
  */
 export function scrapCuts(s, day = todayIso()) {
   const cuts = new Map();
   for (const c of s.changes || []) {
-    if (c.type !== "ECO" || c.status !== "Released" || !/^scrap/i.test(c.disposition || "")) continue;
+    if (c.type !== "ECO" || c.status !== "Released") continue;
     if (!(c.effectiveDate > day) && !c.simulated) continue;
-    for (const a of c.affected)
-      if (a.fromRev !== null && (!cuts.has(a.itemId) || cuts.get(a.itemId) > c.effectiveDate))
-        cuts.set(a.itemId, c.effectiveDate);
+    addScrap(cuts, s, c);
   }
   return cuts;
 }
@@ -853,6 +883,33 @@ export const placedOrders = (s, itemId) =>
     .filter((r) => r.item === itemId && r.status === "Ordered" && r.arrival && !r.confirmedAt)
     .map((r) => ({ date: r.arrival, qty: r.qty, line: r.po || r.id, request: r.id }));
 
+/**
+ * Demand for one part, with the stock a change scraps taken out on the day it goes. `rows` are what
+ * builds need: { date, buildDate, need }. `cut` comes from scrapCuts(). The supply plan and the
+ * 18-month forecast both use this, so they treat scrap the same way.
+ */
+export function withScrap(st, cut, rows, extra = []) {
+  const demands = [...rows, ...extra];
+  if (!cut) return { lost: 0, scrapDate: "", scrapTerms: undefined, demands };
+  const before = rows.filter((r) => r.buildDate < cut.date).reduce((n, r) => n + r.need, 0);
+  const lost = scrapLeft(st.onHand || 0, before, cut.faulty ? 0 : st.service);
+  const after = rows.filter((r) => r.buildDate >= cut.date && r.need > 0).map((r) => r.date).sort();
+  const from = after[0] || cut.date;
+  if (lost) demands.push({ need: lost, scrap: true, date: from });
+  return {
+    lost,
+    scrapDate: lost ? from : "",
+    scrapTerms: {
+      from,
+      later: after.length > 0 || extra.some((r) => r.need > 0 && r.date >= cut.date),
+      faulty: !!cut.faulty,
+      safety: st.safety || 0,
+      service: st.service || 0,
+    },
+    demands,
+  };
+}
+
 /** Stock figures for one item with every open receipt in one list. */
 export function stockOf(s, itemId) {
   const st = (s.stock || {})[itemId] || { onHand: 0, onOrder: 0 };
@@ -860,7 +917,8 @@ export function stockOf(s, itemId) {
   return placed.length ? { ...st, deliveries: [...openReceipts(st), ...placed] } : st;
 }
 
-function planIndex(s) {
+const planIndex = (s) => during("plan", s, () => findPlan(s));
+function findPlan(s) {
   const sign =
     epoch +
     "|" +
@@ -915,7 +973,8 @@ function planIndex(s) {
         safety: st.safety || 0,
         service: st.service || 0,
         receipts: openReceipts(st).filter((r) => validDate(r.date) && r.date >= day),
-        scrapFrom: cuts.get(id),
+        scrapFrom: cuts.get(id)?.date,
+        scrapAll: !!cuts.get(id)?.faulty,
       };
     },
   });
@@ -994,19 +1053,8 @@ export function supplyPosition(s, itemId, extraDemand = []) {
     pack = offer?.pack || 1;
   // a change that scraps this part removes whatever the earlier builds leave behind
   const cut = plan.cuts.get(itemId);
-  const lost = cut
-    ? scrapLeft(
-        st.onHand || 0,
-        byProduct.filter((r) => r.buildDate < cut).reduce((n, r) => n + r.need, 0),
-        st.service,
-      )
-    : 0;
-  const demands = [...byProduct, ...extraDemand];
-  const scrapDate = lost
-    ? byProduct.filter((r) => r.buildDate >= cut && r.need > 0).map((r) => r.date).sort()[0] || cut
-    : "";
-  if (lost) demands.push({ need: lost, scrap: true, date: scrapDate });
-  const projection = schedule(st, demands, lead);
+  const { lost, scrapDate, scrapTerms, demands } = withScrap(st, cut, byProduct, extraDemand);
+  const projection = schedule(scrapTerms ? { ...st, scrapTerms } : st, demands, lead);
   const { net } = projection;
   const roundBuy = (n) => orderQty(n, moq, pack);
   // Orders already placed from a purchase request are a decision made. If they land late the part
@@ -1057,6 +1105,8 @@ export function supplyPosition(s, itemId, extraDemand = []) {
     uncovered: blocked ? wanted : 0,
     scrapped: lost,
     scrapDate,
+    scrapTerms,
+    faulty: cut?.faulty || "", // the ECO that scraps this part as faulty
     onTheWay,
     surplus: Math.max(0, projection.balance - projection.service),
     excess: Math.max(0, projection.balance - projection.reserve),
@@ -1087,7 +1137,7 @@ export function byBuild(p) {
       return {
         ...d,
         balance,
-        short: d.need > 0 && balance < p.reserve,
+        short: d.need > 0 && balance < keepOn(p.scrapTerms, d.last, p.reserve),
         orderBy: d.needBy && p.lead > 0 ? shiftDate(d.needBy, -7 * p.lead) : "",
       };
     });

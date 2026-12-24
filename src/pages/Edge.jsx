@@ -1,3 +1,4 @@
+import { steady } from "../lib/steady.js";
 import {Sessions} from "../components/Sessions.jsx"
 // Planning intelligence pages: financial ECO gate, price history, last-time buy,
 // alternates, bulk edit, permissions, API and integrations, audit trail.
@@ -529,6 +530,11 @@ function Ltb({ arg }) {
           )}
           Unit price {money(plan.price)} · minimum {fmt(plan.moq)} · pack {fmt(plan.pack)} · lead {plan.lead} wk
         </p>
+        {plan.faulty && (
+          <div className="note bad" role="status">
+            <b>{plan.faulty} scraps this part as faulty{plan.scrapDate && " on " + plan.scrapDate}.</b> Units left on the shelf by then are not counted as stock below. Buy more only if the supplier has fixed the fault.
+          </div>
+        )}
         <Grid
           heads={["", ...plan.scenarios.map((x) => x.name + " (× " + x.mult + ")")]}
           rows={[
@@ -575,7 +581,7 @@ const WLABEL = { qualification: "Qualification", availability: "Availability", l
 function Alternates({ arg }) {
   const { s, user, run } = useStore();
   const ids = bought(s);
-  const short = useMemo(() => ids.map((id) => ({ id, p: supplyPosition(s, id) })).filter((x) => x.p.net > 0), [s]);
+  const short = useMemo(() => steady(() => ids.map((id) => ({ id, p: supplyPosition(s, id) })).filter((x) => x.p.net > 0)), [s]);
   const [id, pick] = useState(ids.includes(arg) ? arg : short.find((x) => x.id === "320-00310")?.id || short[0]?.id || ids[0]);
   const saved = weightsOf(s);
   const [w, setW] = useState(saved);

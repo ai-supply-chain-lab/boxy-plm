@@ -41,6 +41,7 @@ const { chromium } = require("playwright"),
     );
     await p.goto("file://" + process.cwd() + "/dist/index.html#desk");
     await p.waitForTimeout(450);
+    await p.getByRole("tab", { name: "Planner board" }).click();
     const grid = p.locator(".matrix"),
       count = Number(
         await p.locator(".exceptions").getAttribute("aria-rowcount"),

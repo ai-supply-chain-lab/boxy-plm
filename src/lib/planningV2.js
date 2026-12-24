@@ -6,6 +6,7 @@
 import { validDate, openReceipts } from "./exchange.js";
 import { currentRev, stockOf } from "./rules.js";
 import { cutoverAt, dispositionAt, mainPlant, plantBuilds, plantById, plantsOf } from "./plants.js";
+import { faultyAt } from "./faulty.js";
 import { plantView } from "./plantview.js";
 import { mbomFor } from "./mbom.js";
 import { deviationState, isLive, remainingOf } from "./deviations.js";
@@ -33,9 +34,9 @@ const byPlant = (s, name) =>
       return { c, row: { ...rest, plant: p.id, effectiveDate: cutoverAt(s, c, p.id).date || null } };
     });
   });
-const withPlant = ([about, columns], more, rows) => [
+const withPlant = ([about, columns], more, rows, extra = []) => [
   about + more,
-  columns.toSpliced(columns[0] === "change" ? 1 : 0, 0, "plant"),
+  [...columns.toSpliced(columns[0] === "change" ? 1 : 0, 0, "plant"), ...extra],
   rows,
 ];
 
@@ -128,13 +129,23 @@ export const PLANNING_TABLES_V2 = {
         .filter((b) => !hidden(s, b.itemId))
         .map((b) => ({ plant: b.plant, item: b.itemId, date: b.date || null, quantity: b.qty, lot: b.lot })),
   ],
-  cutovers: withPlant(PLANNING_TABLES.cutovers, " One row per plant, with that plant's start date and what it does with leftover stock.", (s) =>
-    byPlant(s, "cutovers").map(({ c, row }) => ({ ...row, stockDisposition: dispositionAt(c, row.item, row.plant).action || "" })),
+  cutovers: withPlant(PLANNING_TABLES.cutovers, " One row per plant, with that plant's start date and what it does with leftover stock. When scrapServiceReserve is true the item is faulty and its spares are scrapped too.", (s) =>
+    byPlant(s, "cutovers").map(({ c, row }) => ({
+      ...row,
+      stockDisposition: dispositionAt(c, row.item, row.plant).action || "",
+      scrapServiceReserve: faultyAt(s, c, row.plant).includes(row.item),
+    })),
+    ["scrapServiceReserve"],
   ),
   "cutover-lines": withPlant(
     PLANNING_TABLES["cutover-lines"],
-    " One row per plant. These are engineering BOM changes; the bom table already has the plant's own lines.",
-    (s) => byPlant(s, "cutover-lines").map(({ row }) => row),
+    " One row per plant. These are engineering BOM changes; the bom table already has the plant's own lines. When scrapServiceReserve is true the removed component is faulty and all its stock is scrapped, spares included.",
+    (s) =>
+      byPlant(s, "cutover-lines").map(({ c, row }) => ({
+        ...row,
+        scrapServiceReserve: row.action === "Removed" && faultyAt(s, c, row.plant).includes(row.component),
+      })),
+    ["scrapServiceReserve"],
   ),
   "purchase-requests": withPlant(PLANNING_TABLES["purchase-requests"], " With the plant it is for.", (s) =>
     PLANNING_TABLES["purchase-requests"][2](s).map((row) => {

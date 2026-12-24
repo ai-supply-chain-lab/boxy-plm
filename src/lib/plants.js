@@ -10,6 +10,7 @@
 // rules.js imports this file, so keep it to rules.js and exchange.js. Anything heavier makes an
 // import loop that can leave constants in other files undefined. Actions are in plantOps.js.
 import { validDate } from "./exchange.js";
+import { faultyAt } from "./faulty.js";
 import {
   bomOf,
   changeById,
@@ -224,6 +225,7 @@ export function termsAt(s, c, plantId) {
     affected: scrapped.length ? scrapped : c.affected,
     sites: undefined,
     dispositions: undefined,
+    faultyHere: faultyAt(s, c, plantId),
   };
 }
 
@@ -260,8 +262,13 @@ export function siteProblems(s, c) {
 
 /** Plant start dates and dispositions for the ERP packet. Empty for a change without them. */
 export function packetSites(s, c) {
-  if (!hasSiteTerms(c)) return {};
+  const faulty = plantsOf(s)
+    .map((p) => ({ plant: p.id, items: faultyAt(s, c, p.id) }))
+    .filter((x) => x.items.length);
+  const spares = faulty.length ? { scrapServiceReserve: faulty } : {};
+  if (!hasSiteTerms(c)) return spares;
   return {
+    ...spares,
     sites: plantsOf(s).map((p) => {
       const at = cutoverAt(s, c, p.id);
       return { plant: p.id, effective: at.date, ...(at.lot ? { fromLot: at.lot } : {}) };

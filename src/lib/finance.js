@@ -35,6 +35,7 @@ export function fingerprint(s, c) {
       c.effectiveDate,
       c.disposition,
       c.financeInputs || {},
+      ...(c.faulty ? [c.faulty] : []),
       ...(c.sites || c.dispositions ? [c.sites || [], c.dispositions || []] : []),
       revs.map((r) => [r.id, r.cost, r.lifecycle]),
       s.bomLines

@@ -1058,13 +1058,13 @@ function Bom({ rev, lines, editable }) {
                           <EntryRisk id={x.childItemId} />
                         </td>
                         <td>
-                          {x.cadRevision||"—"} → {currentRev(s,x.childItemId)?.rev||"—"} {mismatch(x)?"· Conflict":""}
+                          {x.cadRevision||"-"} → {currentRev(s,x.childItemId)?.rev||"-"} {mismatch(x)?"· Conflict":""}
                         </td><td><select aria-label={"Resolve "+x.childItemId} value={choices[x.childItemId]||""} onChange={e=>resolve({...choices,[x.childItemId]:e.target.value})}><option value="">{mismatch(x)?"Choose…":"Import"}</option>{mismatch(x)&&<option value="plm">Use PLM revision</option>}<option value="skip">Skip row</option></select></td><td>
                           {lines.find((l) => l.childItemId === x.childItemId)
                             ?.qty ?? "New"}
                         </td>
                         <td>{x.qty}</td>
-                        <td>{x.refDes || "—"}</td>
+                        <td>{x.refDes || "-"}</td>
                       </tr>
                     ))}
                   </tbody>

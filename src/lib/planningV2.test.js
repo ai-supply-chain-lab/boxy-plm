@@ -63,10 +63,11 @@ function shortages(t, plant, today) {
     const start = back(date, rev(item, build)?.leadTimeWeeks);
     for (const l of lines(item, build)) ask(l.component, build, start, qty * l.quantity * (1 + l.scrapPercent / 100));
   };
-  const scrapFrom = (item) =>
-    here("cutovers")
-      .filter((c) => c.item === item && c.firm && c.fromRevision !== null && c.effectiveDate > today && /^scrap/i.test(c.stockDisposition))
-      .map((c) => c.effectiveDate).sort()[0];
+  const scraps = (item) => [
+    ...here("cutovers").filter((c) => c.item === item && c.fromRevision !== null && /^scrap/i.test(c.stockDisposition)),
+    ...here("cutover-lines").filter((c) => c.component === item && c.action === "Removed" && c.scrapServiceReserve),
+  ].filter((c) => c.firm && c.effectiveDate > today);
+  const scrapFrom = (item) => scraps(item).map((c) => c.effectiveDate).sort()[0];
   for (const b of builds) issue(b.item, b.date, b.date, b.quantity);
 
   const bought = new Map(); // item -> what its position needs
@@ -76,22 +77,23 @@ function shortages(t, plant, today) {
     const st = stock.get(item) || { onHand: 0, safetyStock: 0, serviceReserve: 0 };
     const keep = st.safetyStock + st.serviceReserve;
     const arrivals = (due.get(item) || []).filter((r) => r.dueDate && r.dueDate >= today);
-    const cut = scrapFrom(item);
-    const lost = cut ? Math.max(0, st.onHand - st.serviceReserve - rows.filter((r) => r.build < cut).reduce((n, r) => n + r.qty, 0)) : 0;
-    const gone = lost ? rows.filter((r) => r.build >= cut && r.qty > 0).map((r) => r.date).sort()[0] || cut : "";
+    const cut = scrapFrom(item), faulty = scraps(item).some((c) => c.scrapServiceReserve);
+    const lost = cut ? Math.max(0, st.onHand - (faulty ? 0 : st.serviceReserve) - rows.filter((r) => r.build < cut).reduce((n, r) => n + r.qty, 0)) : 0;
+    const after = rows.filter((r) => cut && r.build >= cut && r.qty > 0).map((r) => r.date).sort();
+    const from = after[0] || cut, gone = lost ? from : "";
     const got = (date) => arrivals.filter((r) => r.dueDate <= date).reduce((n, r) => n + r.quantity, 0);
     if (make.has(item)) {
       let used = 0, built = 0;
       for (const r of rows) {
         const free = st.onHand + got(r.date) - (cut && r.build >= cut ? lost : 0) + built - used;
-        const qty = Math.max(0, r.qty + keep - free);
+        const qty = Math.max(0, r.qty + (faulty && r.build < cut ? st.safetyStock : keep) - free);
         built += r.qty > 0 ? qty : 0;
         used += r.qty;
         issue(item, r.build, r.date, r.qty > 0 ? qty : 0);
       }
       continue;
     }
-    bought.set(item, { rows, st, keep, lost, gone, arrivals });
+    bought.set(item, { rows, st, keep, lost, gone, arrivals, faulty, cut, from, after });
   }
 
   // The gap below the reserve on every day with need. `cover` and `extra` come from substitutions.
@@ -102,11 +104,17 @@ function shortages(t, plant, today) {
     const rows = [...p.rows, ...more].filter((r) => r.qty > 0);
     const into = [...p.arrivals.map((r) => [r.dueDate, r.quantity]), ...(cover.get(item) || []).filter(([d]) => d >= today)];
     const days = [...new Set([...rows.map((r) => r.date), ...(p.gone ? [p.gone] : [])])].sort();
+    const later = p.after?.length || more.some((r) => r.qty > 0 && r.date >= p.cut);
+    const keepOn = (date) => {
+      if (!p.cut || (later && date >= p.from)) return p.keep;
+      if (date < p.from) return p.faulty ? p.st.safetyStock : p.keep;
+      return p.faulty ? 0 : p.st.serviceReserve;
+    };
     return days.map((date) => {
       const out = rows.filter((r) => r.date <= date).reduce((n, r) => n + r.qty, 0) + (p.gone && p.gone <= date ? p.lost : 0);
       const inn = into.filter(([d]) => d <= date).reduce((n, [, q]) => n + q, 0);
       const need = rows.filter((r) => r.date === date).reduce((n, r) => n + r.qty, 0) + (p.gone === date ? p.lost : 0);
-      return { date, need, gap: Math.max(0, p.keep - (p.st.onHand + inn - out)) };
+      return { date, need, gap: Math.max(0, keepOn(date) - (p.st.onHand + inn - out)) };
     });
   };
   const up = (n) => Math.ceil(n - 1e-6) + 0;
@@ -203,6 +211,19 @@ describe("planning feed, version 2", () => {
     expect(starts.map((r) => [r.plant, r.effectiveFrom])).toEqual([["NORTH", "2027-04-20"], ["SOUTH", "2027-08-01"]]);
   });
 
+  it("still matches when the scrapped part is faulty, so its spares go too", () => {
+    const { s, id } = withPlantDates(buildSeed());
+    const c = s.changes.find((x) => x.id === id);
+    s.stock["320-00310"].service = 40;
+    c.faulty = { "320-00310": true };
+    expect(sameAsPlantsPage(s)).toBeGreaterThan(0);
+    const t = load(s);
+    const flags = (name, plant) => t[name].filter((r) => r.change === id && r.plant === plant && r.scrapServiceReserve).map((r) => r.item || r.component);
+    // The part is on the ECO itself and is taken off both cards. Only North scraps it.
+    expect(new Set([...flags("cutovers", "NORTH"), ...flags("cutover-lines", "NORTH")])).toEqual(new Set(["320-00310"]));
+    expect([...flags("cutovers", "SOUTH"), ...flags("cutover-lines", "SOUTH")]).toEqual([]);
+  });
+
   it("still matches on 30 mixed cases of stock, reserves, orders, splits, dates, substitutions and shares above the total", () => {
     let short = 0;
     for (let seed = 1; seed <= 30; seed++) {
@@ -222,6 +243,12 @@ describe("planning feed, version 2", () => {
       for (const m of s.mboms) for (const l of m.lines) l.scrapPct = upTo(8);
       for (const b of s.buildPlan) b.sites = [{ plant: "SOUTH", qty: upTo(b.qty), date: `2027-0${1 + upTo(9)}-15` }];
       if (roll() < 0.3) s.buildPlan[0].sites[0].qty += 500;
+      if (seed % 4 === 1) {
+        // a faulty part: North scraps everything the ECO replaces, spares included
+        const c = s.changes.find((x) => x.dispositions?.length);
+        c.dispositions.push({ item: "", plant: "NORTH", action: "Scrap existing stock", unitCost: 0 });
+        c.faulty = Object.fromEntries([...c.affected.map((a) => a.itemId), "320-00310"].map((x) => [x, true]));
+      }
       const parts = s.items.filter((i) => isPurchased(s, i.id)).map((i) => i.id), pick = () => parts[upTo(parts.length)];
       for (let k = 0; k < 12; k++) {
         const item = pick(), substitute = pick();

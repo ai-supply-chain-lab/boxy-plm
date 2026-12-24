@@ -234,8 +234,8 @@ export function Executive({ rows }) {
             <div className="reviewLine" key={i}>
               <span>{new Date(r.at).toLocaleString()}</span>
               <progress max={max} value={r.short} />
-              {r.short} short · {r.executive?.open ?? "—"} open ECOs ·{" "}
-              {r.executive?.cycle ?? "—"} days
+              {r.short} short · {r.executive?.open ?? "-"} open ECOs ·{" "}
+              {r.executive?.cycle ?? "-"} days
             </div>
           ))}
         </details>

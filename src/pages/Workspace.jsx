@@ -18,7 +18,7 @@ import { Planner } from "./Planner.jsx";
 import { ReleaseSummary } from "./ReleaseSummary.jsx";
 import { BoxyHome } from "../boxy/Home.jsx";
 import { Mesh, Markup } from "./Drawing.jsx";
-import { headers, validateFeed, comparePacket } from "../lib/exchange.js";
+import { headers, keepOn, validateFeed, comparePacket } from "../lib/exchange.js";
 import { useState, useRef, useEffect, useMemo } from "react";
 import { useStore } from "../lib/store.jsx";
 import { Term } from "../components/ui.jsx";
@@ -96,7 +96,7 @@ const cellText = (c) => {
 };
 const sortKey = (raw) => {
   const s = cellText(raw).trim();
-  if (!s || s === "—") return "";
+  if (!s || s === "-") return "";
   const cleaned = s.replace(/[$,%\s]/g, "").replace(/,/g, "");
   if (/^-?\d+(\.\d+)?$/.test(cleaned)) return Number(cleaned);
   return s.toLowerCase();
@@ -230,7 +230,7 @@ function Board({ reports }) {
                 c.status,
                 dayLabel(ageDays(c.createdAt, c.releasedAt || today())),
                 c.approvals.filter((a) => a.decision === "Approved").length,
-                c.due || "—",
+                c.due || "-",
               ])}
             />
           </section>
@@ -436,7 +436,7 @@ function Scenario({ arg }) {
           </div>
           <div className="sim-stat">
             <small>Lead-time cutoff</small>
-            <strong>{x.orderBy || "—"}</strong>
+            <strong>{x.orderBy || "-"}</strong>
           </div>
         </div>
         {x.timeline.length > 1 && (() => {
@@ -479,7 +479,7 @@ function Scenario({ arg }) {
                         cx={cx}
                         cy={cy}
                         r="4.2"
-                        fill={t.balance < x.reserve ? "var(--bad)" : "var(--ok)"}
+                        fill={t.balance < keepOn(x.scrapTerms, t.date || "", x.reserve) ? "var(--bad)" : "var(--ok)"}
                         stroke="var(--panel)"
                         strokeWidth="1.5"
                       >
@@ -503,7 +503,7 @@ function Scenario({ arg }) {
         })()}
         <p>
           Reserve {fmt(x.reserve)} · First gap {x.firstGap || "None"} ·
-          Lead-time cutoff {x.orderBy || "—"} ·{" "}
+          Lead-time cutoff {x.orderBy || "-"} ·{" "}
           <a href={"#exchange/" + id}>Manage receipts</a>
         </p>
         <Grid
@@ -517,10 +517,10 @@ function Scenario({ arg }) {
           ]}
           rows={x.timeline.map((t) => [
             t.date,
-            t.orders.join(", ") || "—",
+            t.orders.join(", ") || "-",
             fmt(t.received),
             fmt(t.need),
-            <b className={t.balance < x.reserve ? "short" : ""}>
+            <b className={t.balance < keepOn(x.scrapTerms, t.date, x.reserve) ? "short" : ""}>
               {fmt(t.balance)}
             </b>,
             fmt(t.required),
@@ -1159,7 +1159,7 @@ function Records({ page }) {
                     ? (
                         a.reduce((n, x) => n + x.leadTimeWeeks, 0) / a.length
                       ).toFixed(1) + " wk"
-                    : "—",
+                    : "-",
                   r.filter(
                     (x) => actionTypes.includes(x.type) && x.state !== "Closed",
                   ).length,
@@ -1343,9 +1343,9 @@ function Configuration({ page, onSummary }) {
           ])
       : keys.map((k) => [
           k,
-          currentRev(d, k)?.rev || "—",
+          currentRev(d, k)?.rev || "-",
           a[k] || 0,
-          currentRev(b, k)?.rev || "—",
+          currentRev(b, k)?.rev || "-",
           z[k] || 0,
           (z[k] || 0) - (a[k] || 0),
         ]);
@@ -2994,7 +2994,7 @@ function Calendar() {
             </Tag>,
             fmt(x.reserve),
             fmt(x.buy),
-            x.expedite ? fmt(x.expedite) : "—",
+            x.expedite ? fmt(x.expedite) : "-",
             money(x.cost),
             <a href={"#scenario/" + x.id}>Review →</a>,
           ])}

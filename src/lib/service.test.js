@@ -1,13 +1,14 @@
 import { describe, it, expect } from "vitest";
 import { buildSeed } from "../data/seed.js";
 import { apply } from "./actions.js";
-import { assess } from "./finance.js";
+import { assess, financeState } from "./finance.js";
 import { runout } from "./review.js";
-import { supplyPosition } from "./rules.js";
+import { packet, supplyPosition } from "./rules.js";
 import { ltbPlan } from "./sourcing.js";
 import { stress } from "./readiness.js";
 import { horizon, months, netMonths } from "./horizon.js";
 import { explode } from "./mrp.js";
+import { faultyQuestions } from "./faulty.js";
 import { headers, STOCK_SERVICE_HEADER, validateFeed } from "./exchange.js";
 import { plantStockOf, splitProblems } from "./plants.js";
 import { assessPlant, assessSites, plantPlan } from "./plantplan.js";
@@ -188,5 +189,144 @@ describe("entering the reserve", () => {
     expect(s.stock[OLD].service).toBe(9);
     s = act(s, PLAN, "setStock", { itemId: OLD, patch: { service: 4 } });
     expect(s.stock[OLD].service).toBe(4);
+  });
+});
+
+describe("is this part faulty?", () => {
+  const SCRAP = "Scrap existing stock", MAY = "2027-05-03";
+  const answer = (s, c, value, who = ENG) => {
+    const next = act(s, who, "updateChange", { changeId: c.id, patch: { faulty: { [OLD]: value } } });
+    return { s: next, c: next.changes.find((x) => x.id === c.id) };
+  };
+  /** The same record with the ECO released for 1 June 2027, which is still ahead. */
+  const release = ({ s, c }) => ({
+    ...s,
+    changes: s.changes.map((x) => (x.id === c.id ? { ...x, status: "Released" } : x)),
+    revisions: s.revisions.map((r) =>
+      r.ecoId === c.id ? { ...r, status: "Released", effective: "2027-06-01", releasedAt: "2026-12-20T00:00:00.000Z" }
+        : c.affected.some((a) => a.itemId === r.itemId) ? { ...r, status: "Superseded" } : r),
+  });
+  /** An ECO that only revises OLD, so builds still need it afterwards. A build in May uses the old units. */
+  const revised = (stock) => {
+    const s = world(stock);
+    s.buildPlan.unshift({ itemId: CARD, qty: 100, date: MAY });
+    const r = apply(as(s, ENG), "createChange", { type: "ECO", title: "Fix", reason: "Quality", priority: "High", description: "", disposition: SCRAP, effectiveDate: "2027-06-01", affectedItemIds: [OLD] });
+    return { s: ok(r), c: r.state.changes.find((x) => x.id === r.result) };
+  };
+
+  it("scraps the spares on a yes and keeps them on a no", () => {
+    const start = withEco(world({ onHand: 330, service: 15 }), SCRAP, [CARD, OLD]);
+    const cost = ({ s, c }) => line(assess(s, c.id, "2027-06-01"));
+    expect(cost(answer(start.s, start.c, false))).toMatchObject({ scrapQty: 315, stranded: 315 * 5 });
+    expect(cost(answer(start.s, start.c, true))).toMatchObject({ scrapQty: 330, stranded: 330 * 5, scrap: 330 * 5 });
+  });
+  it("works for a part the ECO only takes off the BOM", () => {
+    const start = withEco(world({ onHand: 330, service: 15 }), SCRAP);
+    expect(faultyQuestions(start.s, start.c)).toEqual([{ id: OLD, onHand: 330, service: 15, answer: null }]);
+    const { s, c } = answer(start.s, start.c, true);
+    expect(line(assess(s, c.id, "2027-06-01"))).toMatchObject({ scrapQty: 330, stranded: 330 * 5 });
+  });
+  it("leaves nothing to keep or buy once the part is released out of the design", () => {
+    const start = withEco(world({ onHand: 330, safety: 10, service: 15 }), SCRAP);
+    const done = release(answer(start.s, start.c, true));
+    expect(supplyPosition(done, OLD)).toMatchObject({ gross: 0, net: 0, buy: 0, scrapped: 330, scrapDate: "2027-06-01", service: 0, surplus: 0, excess: 0, faulty: start.c.id });
+  });
+  it("buys good spares back when builds still use the part, and none before the cutover", () => {
+    // 205 on hand. May uses 200 and leaves 5. June needs 320 good units.
+    const start = revised({ onHand: 205, service: 15 });
+    const no = supplyPosition(release(answer(start.s, start.c, false)), OLD);
+    expect(no).toMatchObject({ firstGap: MAY, scrapped: 0 });
+    const yes = supplyPosition(release(answer(start.s, start.c, true)), OLD);
+    expect(yes).toMatchObject({ firstGap: BUILD, scrapped: 5, scrapDate: BUILD, net: 335, service: 15 });
+    // 10% more: May needs 220, 15 more than the shelf. June then needs 352 and 15 spares. No old unit is left to scrap,
+    // but the stress test keeps the 5 it was told about, so the total is 220 + 352 + 5 + 15 - 205.
+    expect(stress([{ id: OLD, ...yes }], 0, 10)[0]).toMatchObject({ projected: 387, gap: MAY });
+  });
+  it("agrees in the monthly plan and at subassemblies", () => {
+    const rows = [{ day: "2027-05-15", qty: 200 }, { day: "2027-06-15", qty: 320 }];
+    const net = (scrapAll) => netMonths(rows, { onHand: 205, service: 15 }, {}, "", { scrapFrom: "2027-06-01", scrapAll }).series.map((x) => x.net);
+    expect(net(true)).toEqual([0, 335]);
+    expect(net(false)).toEqual([10, 320]);
+    const build = (scrapAll) =>
+      explode({
+        builds: [{ itemId: "TOP", qty: 200, date: MAY }, { itemId: "TOP", qty: 320, date: BUILD }],
+        revisionOf: (b, id) => ({ id }), linesOf: (rev) => (rev.id === "TOP" ? [{ childItemId: "SUB", qty: 1 }] : []),
+        made: () => true, leadWeeks: () => 0,
+        stockOf: (id) => (id === "SUB" ? { onHand: 205, service: 15, scrapFrom: "2027-06-01", scrapAll } : {}),
+      }).orders.get("SUB").map((o) => o.qty);
+    expect(build(true)).toEqual([0, 335]);
+    expect(build(false)).toEqual([10, 320]);
+  });
+  it("does not count faulty units toward a last-time buy", () => {
+    const start = revised({ onHand: 230, service: 15 });
+    const plan = ltbPlan(release(answer(start.s, start.c, true)), OLD, { months: 0, monthly: 0, service: 0, yield: 0 });
+    // 30 of the 230 are scrapped. 520 + 15 spares - 200 = 335.
+    expect(plan.scenarios[1]).toMatchObject({ onHand: 200, serviceQty: 15, net: 335 });
+    expect(plan.faulty).toBe(start.c.id);
+  });
+  it("must be answered before submitting, but only where spares would be scrapped", () => {
+    const send = ({ s, c }) => apply(as(s, ENG), "submitChange", { changeId: c.id }).error;
+    const start = withEco(world({ onHand: 330, service: 15 }), SCRAP);
+    expect(send(start)).toMatch(/Say whether 320-09001 is faulty.*15 service spares/);
+    expect(send(answer(start.s, start.c, false))).toBeUndefined();
+    expect(send(answer(start.s, start.c, true))).toBeUndefined();
+    expect(send(withEco(world({ onHand: 330 }), SCRAP))).toBeUndefined();
+    const used = withEco(world({ onHand: 330, service: 15 }));
+    expect(faultyQuestions(used.s, used.c)).toEqual([]);
+    expect(send(used)).toBeUndefined();
+  });
+  it("ignores a yes when the old stock is not scrapped after all", () => {
+    const start = withEco(world({ onHand: 330, service: 15 }), SCRAP);
+    const yes = answer(start.s, start.c, true);
+    const s = act(yes.s, ENG, "updateChange", { changeId: yes.c.id, patch: { disposition: "Use up existing stock" } });
+    expect(line(assess(s, yes.c.id, "2027-06-01"))).toMatchObject({ scrapQty: 0, stranded: 315 * 5 });
+  });
+  it("voids the financial sign-off, is logged, and checks who and what", () => {
+    const start = withEco(world({ onHand: 330, service: 15 }), SCRAP);
+    const no = answer(start.s, start.c, false, PLAN); // Supply Chain can answer
+    const signed = ok(op(no.s, "financeSign", no.c.id, { note: "Scrap it" }));
+    const at = (s) => financeState(s, s.changes.find((x) => x.id === no.c.id));
+    expect(at(signed).valid).toBe(true);
+    const yes = answer(signed, no.c, true);
+    expect(at(yes.s)).toMatchObject({ valid: false, reason: expect.stringMatching(/edited after sign-off/) });
+    expect(JSON.stringify(yes.s.audit)).toContain(OLD + ": yes");
+    const bad = (faulty) => apply(as(start.s, ENG), "updateChange", { changeId: start.c.id, patch: { faulty } }).error;
+    expect(bad({ [NEW]: true })).toMatch(/does not replace or remove 320-09002/);
+    expect(bad({ [OLD]: "yes" })).toMatch(/yes or no/);
+    expect(answer(yes.s, no.c, null).c.faulty).toBeUndefined();
+  });
+  it("follows each plant's own terms, and tells the ERP which plant scraps its spares", () => {
+    let s = ok(op(world({ onHand: 330, service: 30 }), "plantSave", undefined, { code: "SOUTH", name: "South plant" }));
+    s = ok(op(s, "plantStock", OLD, { plant: "SOUTH", onHand: 100, service: 20 }));
+    s = ok(op(s, "plantBuild", CARD, { plant: "SOUTH", qty: 60, date: "2027-06-14" }));
+    const start = withEco(s);
+    s = ok(op(start.s, "plantDisposition", start.c.id, { item: OLD, plant: "SOUTH", action: SCRAP }));
+    expect(faultyQuestions(s, s.changes.find((x) => x.id === start.c.id))).toEqual([{ id: OLD, onHand: 100, service: 20, answer: null }]);
+    const yes = answer(s, start.c, true);
+    const at = (plant) => assessPlant(yes.s, start.c.id, plant).lines.find((x) => x.id === OLD);
+    expect(at("SOUTH")).toMatchObject({ scrapQty: 100, strandedUnits: 100 });
+    expect(at("MAIN")).toMatchObject({ scrapQty: 0, strandedUnits: 200 }); // 20 were spare before
+    const done = release(yes);
+    expect(supplyPosition(done, OLD)).toMatchObject({ scrapped: 100, service: 10, onHand: 330 });
+    expect(packet(done, done.changes.find((x) => x.id === start.c.id)).scrapServiceReserve).toEqual([{ plant: "SOUTH", items: [OLD] }]);
+  });
+  it("never buys safety stock back for a scrapped part no build uses", () => {
+    const start = withEco(world({ onHand: 330, safety: 10, service: 15 }), SCRAP, [CARD, OLD]);
+    const no = answer(start.s, start.c, false);
+    // 315 are scrapped and the 15 good spares stay. Safety stock has no build left to protect.
+    const p = supplyPosition(release(no), OLD);
+    expect(p).toMatchObject({ gross: 0, net: 0, buy: 0, firstGap: "", scrapped: 315, safety: 0, service: 15, balance: 15, excess: 0 });
+    expect(stress([{ id: OLD, ...p }], 0, 10)).toEqual([]);
+    expect(line(assess(no.s, no.c.id, "2027-06-01"))).toMatchObject({ scrapQty: 315, newBuy: 0 });
+  });
+  it("still holds safety stock before the cutover, and again after it when builds use the part", () => {
+    // 205 on hand, May uses 200. Keeping 10 leaves May 5 short. June needs 320 and the 10 again.
+    const start = revised({ onHand: 205, safety: 10 });
+    expect(supplyPosition(release(start), OLD)).toMatchObject({ firstGap: MAY, scrapped: 5, net: 330, safety: 10 });
+  });
+  it("counts an order that lands after the scrap as left over in full", () => {
+    const s = world({ onHand: 290, safety: 10, deliveries: [{ line: "PO-1", qty: 40, date: "2027-07-01" }] });
+    const start = withEco(s, SCRAP, [CARD, OLD]);
+    expect(line(assess(start.s, start.c.id, "2027-06-01"))).toMatchObject({ stranded: 290 * 5, committed: 40 * 5 });
   });
 });

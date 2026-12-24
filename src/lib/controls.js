@@ -1,3 +1,4 @@
+import { steady } from "./steady.js";
 import { validDate } from "./exchange.js";
 import {
   amlOf,
@@ -268,7 +269,8 @@ export function control(s, u, { kind, id, fields: f = {} }, fail, log) {
  * Assemblies held in stock, in the same shape as inventory(). They are built, not bought, so the
  * buy is always zero. Their value is the rolled-up cost of what went into them.
  */
-export function assemblies(s) {
+export const assemblies = (s) => steady(() => stockedAssemblies(s));
+function stockedAssemblies(s) {
   const memo = new Map();
   return s.items
     .filter((i) => !isPurchased(s, i.id) && (s.stock?.[i.id]?.onHand || s.stock?.[i.id]?.onOrder))
@@ -289,7 +291,8 @@ export function assemblies(s) {
       };
     });
 }
-export function inventory(s, scale = 100, blocked = "", delay = 0) {
+export const inventory = (...args) => steady(() => boughtParts(...args));
+function boughtParts(s, scale = 100, blocked = "", delay = 0) {
   const plan = {
     ...s,
     buildPlan: s.buildPlan.map((b) => ({

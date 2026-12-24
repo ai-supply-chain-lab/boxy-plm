@@ -8,6 +8,7 @@
 // while the files load. Keep it that way: no top-level constant may use an import.
 import { bomOf, changeById, plannedBuilds, planGaps, supplyPosition, todayIso } from "./rules.js";
 import { hasSiteTerms, mainPlant, multiPlant, plantBuilds, plantById, plantsOf, plantStart, plantStockOf, siteOf, termsAt } from "./plants.js";
+import { during } from "./steady.js";
 import { carryForward, mbomFor, stampOf } from "./mbom.js";
 import { isLive, substitutions, withReceipts } from "./deviations.js";
 
@@ -46,7 +47,7 @@ function frame(s, plantId) {
     revisions,
     bomLines,
     changes: s.changes.map((c) =>
-      c.type === "ECO" && c.status === "Released" && hasSiteTerms(c) ? termsAt(s, c, plantId) : c,
+      c.type === "ECO" && c.status === "Released" && (hasSiteTerms(c) || c.faulty) ? termsAt(s, c, plantId) : c,
     ),
     buildPlan: plantBuilds(s, plantId),
   };
@@ -83,7 +84,8 @@ const liveStock = (s, plantId) => {
 
 const viewCache = new WeakMap();
 /** One view per plant, kept while the parts of the record it was built from stay the same. `epoch` comes from rules.js. */
-export function plantViews(s, epoch) {
+export const plantViews = (s, epoch) => during("views", s, () => findViews(s, epoch));
+function findViews(s, epoch) {
   const sign = [
     epoch, todayIso(), s.revisions.length, s.bomLines.length, s.changes?.length,
     JSON.stringify([s.plants, s.buildPlan, s.mboms]),
@@ -128,7 +130,7 @@ export function plantPosition(s, view, plantId, id, covers, extra = []) {
 // Stock of each plant on every day something moves at any plant.
 function together(plants) {
   const dates = [...new Set(plants.flatMap((p) => p.timeline.map((d) => d.date)))].sort();
-  let required = 0;
+  const required = new Map(); // what each plant has had to buy so far
   return dates.map((date) => {
     const row = { date, need: 0, received: 0, orders: [], balance: 0, gap: 0 };
     for (const p of plants) {
@@ -139,8 +141,10 @@ function together(plants) {
       row.received += own.received;
       row.orders.push(...own.orders);
       row.gap += own.gap;
+      required.set(p.plant, wholeUp(own.required));
     }
-    row.required = required = Math.max(required, row.gap);
+    // A plant that is still short from an earlier day keeps counting, so the last row equals the net shortage.
+    row.required = [...required.values()].reduce((a, b) => a + b, 0);
     return row;
   });
 }
@@ -191,9 +195,22 @@ export function companyPosition(s, itemId, extra, epoch) {
   for (const k of ["byProduct", "chase", "confirmed"])
     total[k] = plants.flatMap((p) => p[k].map((x) => ({ ...x, plant: p.plant })));
   for (const k of ["orderBy", "firstGap", "firstShort", "scrapDate"]) total[k] = first(k);
+  // The stress test needs the scrap terms. They only add up when every plant scraps the part.
+  const terms = plants.map((p) => p.scrapTerms);
+  const scrapTerms = terms.every(Boolean)
+    ? {
+        from: terms.map((t) => t.from).sort()[0],
+        later: terms.some((t) => t.later),
+        faulty: terms.every((t) => t.faulty),
+        safety: terms.reduce((n, t) => n + t.safety, 0),
+        service: terms.reduce((n, t) => n + t.service, 0),
+      }
+    : undefined;
   return {
     ...one,
     ...total,
+    scrapTerms,
+    faulty: plants.map((p) => p.faulty).find(Boolean) || "",
     plant: undefined,
     deviations: [...new Set(plants.flatMap((p) => p.deviations))],
     timeline: together(plants),
