@@ -1,5 +1,6 @@
 // Read-only REST API and MCP server. Both are pure functions of (state, user),
 // and both see only what redact() allows that user to see.
+import { steady } from "./steady.js";
 import { redact, can, visible } from "./access.js";
 import { assess, financeState, exposures } from "./finance.js";
 import { alternates, priceStats, ltbPlan } from "./sourcing.js";
@@ -123,7 +124,9 @@ export const ROUTES = [
 ];
 
 /** Answer one REST request. Returns {status, body}. */
-export function api(full, user, method, url) {
+/** Answer a read. Nothing here edits the record, so the plan is checked once for the whole answer. */
+export const api = (full, user, method, url) => steady(() => read(full, user, method, url));
+function read(full, user, method, url) {
   if (method !== "GET") return { status: 405, body: { error: "This API is read-only. Use GET." } };
   const s = redact(full, user);
   const [path, query = ""] = url.split("?");

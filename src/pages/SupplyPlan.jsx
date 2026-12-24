@@ -1,3 +1,4 @@
+import { steady } from "../lib/steady.js";
 import {Horizon} from "../components/Horizon.jsx"
 import { Input } from "../components/kit/input";
 import { Button } from "../components/kit/button";
@@ -185,7 +186,7 @@ export default function SupplyPlan() {
   const [show, setShow] = useState("short");
   const canPlan = user.role==="Admin"||user.approvalRole==="Supply Chain";
   const rows = useMemo(
-    () =>
+    () => steady(() =>
       s.items
         .filter((i) => isPurchased(s, i.id))
         .map((i) => ({
@@ -201,7 +202,7 @@ export default function SupplyPlan() {
               (a.ltb && !a.ltb.passed ? 1 : 0) ||
             (b.p.net > 0) - (a.p.net > 0) ||
             b.p.lead - a.p.lead,
-        ),
+        )),
     [s],
   );
   const buildColumns = [

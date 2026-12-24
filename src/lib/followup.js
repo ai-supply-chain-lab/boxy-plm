@@ -1,6 +1,7 @@
 // Follow-through: the steps that stop work from being dropped between people and systems.
 // Duplicate check, request triage, fast-track, carried approvals, purchase requests,
 // deadlines and alerts, ERP pre-flight and structured supplier quotes.
+import { steady } from "./steady.js";
 import {
   currentRev,
   changeById,
@@ -190,7 +191,8 @@ export function dueAlerts(s, day = today()) {
 const priceOf = (s, id) => supplyPosition(s, id).offer?.unitPrice ?? currentRev(s, id)?.cost ?? 0;
 
 /** What changed in the supply plan since the planner last reviewed it. */
-export function planWatch(s, day = today()) {
+export const planWatch = (s, day = today()) => steady(() => watchPlan(s, day));
+function watchPlan(s, day) {
   const base = s.planWatch || null;
   const fresh = [],
     late = [],

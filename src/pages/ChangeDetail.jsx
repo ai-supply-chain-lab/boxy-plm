@@ -37,6 +37,7 @@ import {
   currentRev,
   releaseProblems,
   releaseWarnings,
+  pastDates,
   dutyConflict,
   todayIso,
   diffBom,
@@ -1026,6 +1027,7 @@ function ChangeNextStep({ c, problems }) {
                 title: `Release ${c.id}?`,
                 body:
                   `${c.affected.length} part${c.affected.length > 1 ? "s" : ""} move to a new revision and the plan switches on ${shortDate(c.effectiveDate + "T12:00:00")}. A release cannot be undone. A later correction needs a new change order.` +
+                  pastDates(s, c).map((x) => " Note: " + x).join("") +
                   (same.length
                     ? ` Note: ${same.join(", ")} ${same.length > 1 ? "have" : "has"} no differences and will still get a new revision letter.`
                     : ""),

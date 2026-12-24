@@ -1,5 +1,6 @@
 import { columns, keepOn, schedule, openReceipts, validDate } from "./exchange.js";
 import { explode, scrapLeft, shiftDate } from "./mrp.js";
+import { during, forget } from "./steady.js";
 import { packetExtras } from "./erpPacket.js";
 import { packetSites } from "./plants.js";
 import { faultyAt } from "./faulty.js";
@@ -567,10 +568,23 @@ export function releaseProblems(s, change) {
   return problems;
 }
 
+/** Says so when a change starts before today, because releasing it changes the plan from that day. */
+export function pastDates(s, change, day = todayIso()) {
+  const past = (d) => validDate(d || "") && d < day;
+  const own = (change.sites || []).filter((x) => !x.fromLot && past(x.date));
+  // the ECO date still counts for every plant without a date of its own
+  const shared = past(change.effectiveDate) && !(s.plants?.length && s.plants.every((p) => change.sites?.some((x) => x.plant === p.id)));
+  const at = [
+    ...(shared ? [`The effective date, ${change.effectiveDate},`] : []),
+    ...own.map((x) => `The start date at ${s.plants?.find((p) => p.id === x.plant)?.name || x.plant}, ${x.date},`),
+  ];
+  return at.map((x) => `${x} has passed. Releasing now switches the plan from that day, not from today. ${change.status === "Draft" ? "Set a later date unless you mean to backdate it." : "To move it, recall the change and set a new date."}`);
+}
+
 /** Things a reviewer should know that do not stop a release. */
 export function releaseWarnings(s, change) {
   if (change?.type !== "ECO") return [];
-  const out = [];
+  const out = pastDates(s, change);
   for (const a of change.affected) {
     const rev = afterReleaseRev(s, change, a.itemId);
     if (!rev || rev.status !== "Pending") continue;
@@ -824,6 +838,7 @@ export function qtyPer(s, topId, itemId) {
 let epoch = 0;
 export const touch = () => {
   epoch += 1;
+  forget();
 };
 const planCache = new WeakMap();
 const NO_BOM_NEEDED = ["Software", "Document"];
@@ -902,7 +917,8 @@ export function stockOf(s, itemId) {
   return placed.length ? { ...st, deliveries: [...openReceipts(st), ...placed] } : st;
 }
 
-function planIndex(s) {
+const planIndex = (s) => during("plan", s, () => findPlan(s));
+function findPlan(s) {
   const sign =
     epoch +
     "|" +

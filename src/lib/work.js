@@ -1,3 +1,4 @@
+import { steady } from "./steady.js";
 import { eligible, readySteps } from "./flow.js";
 import { noticeWork } from "./partsData.js";
 import { deadlines, planWatch, policyOf } from "./followup.js";
@@ -19,7 +20,8 @@ export function localTime(value) {
   if (!value || /^\d{4}-\d\d-\d\d$/.test(value)) return value || "";
   return new Date(value).toLocaleString();
 }
-export function waiting(s, user, day = new Date().toLocaleDateString("sv-SE")) {
+export const waiting = (...args) => steady(() => waitingFor(...args));
+function waitingFor(s, user, day = new Date().toLocaleDateString("sv-SE")) {
   const list = [],
     mine = (x) => !!x && [user.name, user.id].includes(x),
     supply = user.approvalRole === "Supply Chain";
@@ -158,7 +160,8 @@ export function waiting(s, user, day = new Date().toLocaleDateString("sv-SE")) {
         list.push({ id: "late-" + d.kind + d.id, page: d.page || "due", text: "Escalation · " + d.kind + " " + d.id + " is overdue since " + d.due + " · " + (d.owner || "no owner") });
   return list;
 }
-export function ask(s, question) {
+export const ask = (s, question) => steady(() => answer(s, question));
+function answer(s, question) {
   const q = question.toLowerCase();
   const lead = /lead[ -]?time/.test(q),
     cost = /\bcosts?\b|price|how much/.test(q),

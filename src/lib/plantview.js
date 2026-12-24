@@ -8,6 +8,7 @@
 // while the files load. Keep it that way: no top-level constant may use an import.
 import { bomOf, changeById, plannedBuilds, planGaps, supplyPosition, todayIso } from "./rules.js";
 import { hasSiteTerms, mainPlant, multiPlant, plantBuilds, plantById, plantsOf, plantStart, plantStockOf, siteOf, termsAt } from "./plants.js";
+import { during } from "./steady.js";
 import { carryForward, mbomFor, stampOf } from "./mbom.js";
 import { isLive, substitutions, withReceipts } from "./deviations.js";
 
@@ -83,7 +84,8 @@ const liveStock = (s, plantId) => {
 
 const viewCache = new WeakMap();
 /** One view per plant, kept while the parts of the record it was built from stay the same. `epoch` comes from rules.js. */
-export function plantViews(s, epoch) {
+export const plantViews = (s, epoch) => during("views", s, () => findViews(s, epoch));
+function findViews(s, epoch) {
   const sign = [
     epoch, todayIso(), s.revisions.length, s.bomLines.length, s.changes?.length,
     JSON.stringify([s.plants, s.buildPlan, s.mboms]),

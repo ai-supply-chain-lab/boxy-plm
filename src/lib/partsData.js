@@ -1,5 +1,6 @@
 // Parts data feed, step 2: apply facts and notices to the workspace, and draft the change
 // request. Rules only, no AI: every number comes from the last-time-buy calculator.
+import { steady } from "./steady.js";
 import { amlOf, avlOf, currentRev, flatBom, isPurchased, itemById, supplyPosition, topAssembliesUsing, categoryOf } from "./rules.js";
 import { ltbPlan } from "./sourcing.js";
 import { readFeed, keyOf, NOTICE_TYPES } from "./partsFeed.js";
@@ -443,7 +444,8 @@ export const noticeWork = (s) =>
   ) : [];
 
 /** Tariff code, origin and duty on what the plan still has to buy, for the source used to buy it. */
-export function tradeRows(s) {
+export const tradeRows = (s) => steady(() => trade(s));
+function trade(s) {
   return s.items.filter((i) => isPurchased(s, i.id)).map((i) => {
     const p = supplyPosition(s, i.id),
       sources = amlOf(s, i.id).filter((a) => a.part);

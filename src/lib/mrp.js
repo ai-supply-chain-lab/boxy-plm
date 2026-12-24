@@ -77,9 +77,15 @@ export function explode({ builds, revisionOf, linesOf, made, leadWeeks, stockOf 
 
   // open requirements, one entry per item, build and date
   const open = new Map();
+  // items waiting at each level, so the next one is found without looking through all of them
+  const waiting = [],
+    served = [];
   const ask = (id, build, date, need, per, depth) => {
     if (depth > MAX_DEPTH) return;
-    if (!open.has(id)) open.set(id, new Map());
+    if (!open.has(id)) {
+      open.set(id, new Map());
+      (waiting[level.get(id) || 0] ??= []).push(id);
+    }
     const rows = open.get(id),
       key = build + "|" + date,
       row = rows.get(key);
@@ -115,9 +121,9 @@ export function explode({ builds, revisionOf, linesOf, made, leadWeeks, stockOf 
 
   const shelf = new Map(); // running stock per made item
   while (open.size) {
-    let id = null;
-    for (const k of open.keys())
-      if (id === null || (level.get(k) || 0) < (level.get(id) || 0)) id = k;
+    const at = waiting.findIndex((q, n) => q && q.length > (served[n] || 0));
+    const id = waiting[at][served[at] || 0];
+    served[at] = (served[at] || 0) + 1;
     const rows = [...open.get(id).values()].sort(
       (a, b) => a.date.localeCompare(b.date) || builds[a.build].date.localeCompare(builds[b.build].date) || a.build - b.build,
     );

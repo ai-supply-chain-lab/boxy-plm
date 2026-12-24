@@ -1,5 +1,6 @@
 // Ask Boxy, cross-module questions. Each answer joins data from two or more
 // areas (changes, supply, sourcing, price) and lists the records it used.
+import { steady } from "./steady.js";
 import { exposures } from "./finance.js";
 import { alternates, ltbPlan, ltbParts } from "./sourcing.js";
 import { supplyPosition, isPurchased, currentRev, lastTimeBuy, sourcingFlags } from "./rules.js";
@@ -10,9 +11,9 @@ const usd = (n) => ({ money: n });
 const iso = (d) => d.toISOString().slice(0, 10);
 
 function positions(s) {
-  return s.items
+  return steady(() => s.items
     .filter((i) => isPurchased(s, i.id))
-    .map((i) => ({ id: i.id, rev: currentRev(s, i.id), ...supplyPosition(s, i.id) }));
+    .map((i) => ({ id: i.id, rev: currentRev(s, i.id), ...supplyPosition(s, i.id) })));
 }
 
 /** Returns null when the question is not one of the cross-module kinds. */

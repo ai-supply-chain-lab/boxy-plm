@@ -1,4 +1,5 @@
 // Price history, the last-time-buy calculator and the alternates engine.
+import { steady } from "./steady.js";
 import {
   amlOf,
   avlOf,
@@ -136,7 +137,8 @@ export function priceStats(s, itemId) {
 }
 
 /** Parts whose buying price moved the most. Used by the page and by Ask Boxy. */
-export function priceMovers(s) {
+export const priceMovers = (s) => steady(() => movers(s));
+function movers(s) {
   return s.items
     .filter((i) => isPurchased(s, i.id))
     .map((i) => {
