@@ -1,3 +1,4 @@
+import { multiPlant } from "../lib/plants.js";
 import { useState, useMemo } from "react";
 import { useStore } from "../lib/store.jsx";
 import { months, parseForecast, horizon } from "../lib/horizon.js";
@@ -179,6 +180,9 @@ export function Horizon() {
             {source?.name || "Existing build dates only"} · {mode} · Preview
             only
           </p>
+          {multiPlant(s) && (
+            <p>All plants are added together here, on the main build dates and engineering BOMs. The build plan view plans each plant on its own, so its figures can differ.</p>
+          )}
         </div>
         <div className="hz-actions">
           <Button

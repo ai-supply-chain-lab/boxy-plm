@@ -234,7 +234,7 @@ The sample builds are May and June 2027. Initial parts use an aggregated open qu
 
 ## Development and verification
 
-Use npm ci, npm test and npm run build to rebuild dist/index.html. The standalone build embeds DM Sans, IBM Plex Mono, Lucide icons and the TanStack Table worklist. Use npm install --no-save playwright with Google Chrome installed for optional node design-check.cjs, node check.cjs and node verify.cjs browser checks. Run tests in a disposable directory. The latter launches an in-memory pilot on port 4197 and creates temporary test codes.
+Use npm ci, npm test and npm run build to rebuild dist/index.html. The standalone build embeds its fonts (Archivo, Spline Sans Mono, IBM Plex Sans and IBM Plex Mono), Lucide icons and the TanStack Table worklist. Use npm install --no-save playwright with Google Chrome installed for optional node design-check.cjs, node check.cjs and node verify.cjs browser checks. Run tests in a disposable directory. The latter launches an in-memory pilot on port 4197 and creates temporary test codes.
 
 The delivery passed 114 automated rules and file tests. The Chrome smoke check visited 25 screens and the design check covers 27 screens. Browser workflow tests covered multi-delivery imports, order dates, follow-up tasks, supplier exposure, CAPA to ECR, file persistence, STL review, simulated ERP success and differences, stale edits, supplier isolation and staff account management. Run node control-check.mjs to test journal integrity and local database backups in a temporary directory. Live vendor endpoints, high-volume deployment, formal accessibility certification and end-user comfort studies remain untested.
 

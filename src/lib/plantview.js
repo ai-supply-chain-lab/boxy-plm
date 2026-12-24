@@ -128,7 +128,7 @@ export function plantPosition(s, view, plantId, id, covers, extra = []) {
 // Stock of each plant on every day something moves at any plant.
 function together(plants) {
   const dates = [...new Set(plants.flatMap((p) => p.timeline.map((d) => d.date)))].sort();
-  let required = 0;
+  const required = new Map(); // what each plant has had to buy so far
   return dates.map((date) => {
     const row = { date, need: 0, received: 0, orders: [], balance: 0, gap: 0 };
     for (const p of plants) {
@@ -139,8 +139,10 @@ function together(plants) {
       row.received += own.received;
       row.orders.push(...own.orders);
       row.gap += own.gap;
+      required.set(p.plant, wholeUp(own.required));
     }
-    row.required = required = Math.max(required, row.gap);
+    // A plant that is still short from an earlier day keeps counting, so the last row equals the net shortage.
+    row.required = [...required.values()].reduce((a, b) => a + b, 0);
     return row;
   });
 }

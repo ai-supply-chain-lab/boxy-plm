@@ -574,7 +574,7 @@ export function Shell({ h, nav, el }) {
   const [root, arg] = h.split("/"),
     edge = Object.hasOwn(EDGE_PAGES, root),
     key = custom.has(root) || edge ? root : nav;
-  const active = allPages.find((x) => x[0] === key),
+  const active = allPages.find((x) => x[0] === key) || Object.values(families).flat().find((x) => x[0] === key),
     section =
       (groups.find((g) =>
         g.slice(1).some((x) => x[0] === (primaryOf[key] || key)),
